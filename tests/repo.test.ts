@@ -142,4 +142,35 @@ describe('repo (pglite)', () => {
     expect(folders.find((f) => f.key === 'medico')?.name).toBe('Médico Clínico');
     expect(folders.find((f) => f.key === 'psicologa.temas')?.color).toBe('#7E5BEF');
   });
+
+  it('summarizes the home screen', async () => {
+    const soon = new Date(Date.now() + 3 * 86400000);
+    const p = { y: soon.getUTCFullYear(), m: soon.getUTCMonth() + 1, d: soon.getUTCDate() };
+    const ev = await repo.createNote({ clientId: 'h-ev', body: `Reunión con cliente ${p.d}/${p.m} 10:00`, source: 'web', unlocked: none });
+    expect(ev.note?.eventAt).not.toBeNull();
+    const ses = await repo.createNote({ clientId: 'h-ses', body: `Psicóloga sesión ${p.d}/${p.m} 9:00`, source: 'web', unlocked: none });
+    const g1 = await repo.createNote({ clientId: 'h-g1', body: 'Hacer ejercicio todos los días', source: 'web', unlocked: none });
+    const g2 = await repo.createNote({ clientId: 'h-g2', body: 'Leer diez páginas todos los días', source: 'web', unlocked: none });
+    expect(g1.note?.isTask).toBe(true);
+    await repo.updateNote(g2.note!.id, { done: true, unlocked: none });
+
+    const home = await repo.homeSummary(none);
+    expect(home.nextEvent?.eventAt).not.toBeNull();
+    expect(home.session?.id).toBe(ses.note?.id);
+    expect(home.goals.total).toBeGreaterThanOrEqual(2);
+    expect(home.goals.done).toBeGreaterThanOrEqual(1);
+    expect(home.goals.done).toBeLessThanOrEqual(home.goals.total);
+  });
+
+  it('keeps the design order of root folders, also after the order migration', async () => {
+    const { query } = await import('@/lib/db');
+    const { MIGRATIONS } = await import('@/lib/schema');
+    const expected = ['psicologa', 'objetivos', 'frases', 'musica', 'eventos', 'links', 'medico'];
+    const rootKeys = async () => (await repo.listFolders(none)).filter((f) => f.parentId === null && expected.includes(f.key ?? '')).map((f) => f.key);
+    expect(await rootKeys()).toEqual(expected);
+    await query(`UPDATE folders SET position = 500 - id WHERE parent_id IS NULL`);
+    expect(await rootKeys()).not.toEqual(expected);
+    for (const statement of MIGRATIONS[MIGRATIONS.length - 1]) await query(statement);
+    expect(await rootKeys()).toEqual(expected);
+  });
 });

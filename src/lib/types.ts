@@ -48,3 +48,9 @@ export interface StatsDto {
   unfiled: number;
   pending: number;
 }
+
+export interface HomeDto {
+  nextEvent: NoteDto | null;
+  session: NoteDto | null;
+  goals: { done: number; total: number };
+}

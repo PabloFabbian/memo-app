@@ -4,7 +4,8 @@ import { parseEvent } from './events';
 import { query, type Row } from './db';
 import { hashPassword, verifyPassword } from './session';
 import { clampText, escapeLike, normalize } from './text';
-import type { CreateResult, FolderDto, FolderSource, NoteDto, NoteFilter, NotesPage, Source } from './types';
+import { startOfDay } from './time';
+import type { CreateResult, FolderDto, FolderSource, HomeDto, NoteDto, NoteFilter, NotesPage, Source } from './types';
 
 export class RepoError extends Error {
   constructor(
@@ -150,6 +151,46 @@ export async function stats(unlocked: ReadonlySet<number>, folderId?: FolderScop
     args,
   );
   return { total: Number(rows[0].total), unfiled: Number(rows[0].unfiled), pending: Number(rows[0].pending) };
+}
+
+export async function homeSummary(unlocked: ReadonlySet<number>, now: Date = new Date()): Promise<HomeDto> {
+  const folders = await loadFolders();
+  const locked = lockedIds(folders, unlocked);
+  const visible = (key: string): number[] | null => {
+    const root = folders.find((f) => f.key === key);
+    return root && !locked.has(root.id) ? subtreeIds(folders, root.id).filter((id) => !locked.has(id)) : null;
+  };
+  const hidden = locked.size > 0 ? [...locked] : null;
+
+  const nextEventIn = async (ids: number[] | null | 'any'): Promise<NoteDto | null> => {
+    if (ids === null) return null;
+    const args: unknown[] = [now];
+    const where = ['event_at IS NOT NULL', 'event_at >= $1'];
+    if (ids === 'any') {
+      if (hidden) {
+        args.push(hidden);
+        where.push('(folder_id IS NULL OR NOT (folder_id = ANY($2::int[])))');
+      }
+    } else {
+      args.push(ids);
+      where.push('folder_id = ANY($2::int[])');
+    }
+    const rows = await query(`SELECT ${NOTE_COLUMNS} FROM notes WHERE ${where.join(' AND ')} ORDER BY event_at ASC, id ASC LIMIT 1`, args);
+    return rows[0] ? toNote(rows[0]) : null;
+  };
+
+  const goalIds = visible('objetivos.diarios');
+  let goals = { done: 0, total: 0 };
+  if (goalIds) {
+    const rows = await query(
+      `SELECT (count(*) FILTER (WHERE done))::int AS done, count(*)::int AS total FROM notes WHERE is_task = true AND folder_id = ANY($1::int[]) AND (done = false OR updated_at >= $2)`,
+      [goalIds, startOfDay(now)],
+    );
+    goals = { done: Number(rows[0].done), total: Number(rows[0].total) };
+  }
+
+  const [nextEvent, session] = await Promise.all([nextEventIn('any'), nextEventIn(visible('psicologa'))]);
+  return { nextEvent, session, goals };
 }
 
 export async function listNotes(params: ListParams): Promise<NotesPage> {

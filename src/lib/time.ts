@@ -63,3 +63,35 @@ export function formatDuration(seconds: number): string {
   const m = Math.floor(seconds / 60);
   return `${m}:${two(seconds % 60)}`;
 }
+
+const cap = (s: string) => `${s[0].toUpperCase()}${s.slice(1)}`;
+
+export function longDate(date: Date): string {
+  const p = toLocal(date);
+  return `${cap(DAYS[p.dow])} ${p.d} de ${MONTHS[p.m - 1]}`;
+}
+
+export function daysUntil(date: Date, now: Date): number {
+  return Math.round((startOfDay(date).getTime() - startOfDay(now).getTime()) / 86400000);
+}
+
+export function eventWhen(date: Date, hasTime: boolean, now: Date): string {
+  const p = toLocal(date);
+  const days = daysUntil(date, now);
+  const time = hasTime ? `${p.hh}:${two(p.mm)}` : null;
+  const day = days === 0 || days === 1 ? `${DAYS_SHORT[p.dow]} ${p.d}` : `${DAYS_SHORT[p.dow]} ${p.d}/${p.m}`;
+  return [days === 0 ? 'Hoy' : days === 1 ? 'Mañana' : null, day, time].filter(Boolean).join(' · ');
+}
+
+export function sessionLabel(date: Date, hasTime: boolean): string {
+  const p = toLocal(date);
+  const day = `${cap(DAYS_SHORT[p.dow])} ${p.d}`;
+  return hasTime ? `${day} · ${p.hh}:${two(p.mm)}` : day;
+}
+
+export function untilLabel(date: Date, now: Date): string {
+  const n = daysUntil(date, now);
+  if (n <= 0) return 'Es hoy';
+  if (n === 1) return 'Es mañana';
+  return `Faltan ${n} días`;
+}

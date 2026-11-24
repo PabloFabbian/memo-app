@@ -2,7 +2,8 @@
 
 Una web de notas, tareas y recordatorios para reemplazar el grupo de WhatsApp en el que estás solo.
 
-- **Un solo feed ("Todo")** con las notas ordenadas por día, como un chat. Escribís abajo y listo. Las carpetas funcionan como filtros, y "Sin carpeta" junta lo que no se clasificó.
+- **Inicio**: un campo grande para escribir, el resumen del día (próximo evento, objetivos de hoy, próxima sesión de la carpeta Psicóloga) y una grilla con tus carpetas. En el celular, la misma pantalla con pestañas Inicio, Bandeja, Eventos y Buscar.
+- **Todo** es el feed completo ordenado por día, como un chat. Cada carpeta es un filtro, y la **Bandeja** junta lo que no se clasificó.
 - **Se clasifica sola** en carpetas (médico por especialidad, psicóloga, música, links, frases, objetivos, eventos). Si se equivoca, la movés con un toque.
 - **Detecta fechas y horas** ("turno mañana 15:30", "cumple de Mati 3/12 21hs") y las marcan con una etiqueta de evento; las notas de evento se juntan en la carpeta **Eventos**.
 - **Telegram como entrada rápida**: le mandás un texto o una nota de voz al bot y aparece en la web. WhatsApp queda limpio.
@@ -138,7 +139,7 @@ Qué pasa con el grupo en sí: WhatsApp no permite que otra app lea o escriba ah
 
 **Tags opcionales** al escribir (se sacan del texto y fuerzan la carpeta): `#psico`, `#musica`, `#medico`, `#frase`, `#link`, `#obj`, `#tarea`.
 
-**Tareas:** frases que empiezan con un verbo ("comprar…", "llamar…", "hay que…") o con `[ ]` quedan como tarea con casillero. También podés convertir cualquier nota desde el menú ⋯. El botón **Pendientes · N** arriba de la lista filtra las tareas sin completar de la carpeta en la que estés.
+**Tareas:** frases que empiezan con un verbo ("comprar…", "llamar…", "hay que…") o con `[ ]` quedan como tarea con casillero (las de la carpeta Objetivos › Diarios cuentan en "Objetivos de hoy"). También podés convertir cualquier nota desde el menú ⋯. El botón **Pendientes · N** arriba de la lista filtra las tareas sin completar de la carpeta en la que estés.
 
 **Carpetas:** el **+** de la barra lateral crea carpetas y subcarpetas, con color propio o heredado. El ⋯ del encabezado de una carpeta permite renombrar, cambiar color, moverla o eliminarla (las notas no se borran: quedan sin carpeta).
 

@@ -1,4 +1,4 @@
-import type { FolderDto, NoteDto, StatsDto } from '../types';
+import type { FolderDto, HomeDto, NoteDto, StatsDto } from '../types';
 
 export interface OutboxItem {
   clientId: string;
@@ -32,6 +32,7 @@ export interface Snapshot {
   next: string | null;
   stats?: StatsDto;
   scope?: StatsDto;
+  home?: HomeDto;
 }
 
 export function saveSnapshot(key: string, snap: Snapshot): void {

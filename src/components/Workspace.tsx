@@ -1,25 +1,26 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { lockedIds, subtreeIds } from '@/lib/access';
 import * as api from '@/lib/client/api';
 import { ApiError, NetworkError } from '@/lib/client/api';
 import { clearSnapshots, newClientId, readOutbox, readSnapshot, saveSnapshot, writeOutbox, type OutboxItem } from '@/lib/client/storage';
 import { SEED_FOLDERS, UNFILED_COLOR } from '@/lib/seed';
-import { dayKey, dayLabel } from '@/lib/time';
-import type { FolderDto, NoteDto, StatsDto } from '@/lib/types';
+import { dayKey, dayLabel, formatTime } from '@/lib/time';
+import type { FolderDto, HomeDto, NoteDto, StatsDto } from '@/lib/types';
 import { Composer } from './Composer';
 import { FolderDialog } from './FolderDialog';
-import { FoldersScreen } from './FoldersScreen';
+import { Home } from './Home';
 import { ImportDialog } from './ImportDialog';
 import { MoveDialog } from './MoveDialog';
 import { NoteRow, type RowActions, type RowColors, type RowNote } from './NoteRow';
 import { Sidebar } from './Sidebar';
 import { ThemePicker } from './ThemePicker';
 import { UnlockDialog } from './UnlockDialog';
-import { IconBack, IconCloudOff, IconClock, IconFolders, IconLines, IconLock, IconMore, IconSearch } from './icons';
+import { IconBack, IconCalendar, IconHome, IconInbox, IconLock, IconMore, IconSearch } from './icons';
 
 export interface View {
+  home: boolean;
   folderId: number | null;
   unfiled: boolean;
   filter: 'tasks' | null;
@@ -27,13 +28,24 @@ export interface View {
 }
 
 type Status = 'loading' | 'ready' | 'offline' | 'locked' | 'error';
-type Tab = 'notes' | 'folders';
+const EMPTY_VIEW: View = { home: false, folderId: null, unfiled: false, filter: null, q: '' };
+const HOME_VIEW: View = { ...EMPTY_VIEW, home: true };
 
-const EMPTY_VIEW: View = { folderId: null, unfiled: false, filter: null, q: '' };
-
-const viewKey = (v: View) => `${v.unfiled ? 'none' : (v.folderId ?? 'all')}:${v.filter ?? ''}`;
+const viewKey = (v: View) => (v.home ? 'home' : `${v.unfiled ? 'none' : (v.folderId ?? 'all')}:${v.filter ?? ''}`);
 const scopeOf = (v: View): number | 'none' | null => (v.unfiled ? 'none' : v.folderId);
 const seedColor = (key: string) => SEED_FOLDERS.find((f) => f.key === key)?.color ?? UNFILED_COLOR;
+
+function useDesktop(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia('(min-width: 768px)');
+      m.addEventListener('change', cb);
+      return () => m.removeEventListener('change', cb);
+    },
+    () => window.matchMedia('(min-width: 768px)').matches,
+    () => true,
+  );
+}
 
 function mergeFirstPage(prev: NoteDto[], page: NoteDto[]): NoteDto[] {
   const fresh = new Map(page.map((n) => [n.id, n]));
@@ -51,8 +63,10 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
   const [scopeStats, setScopeStats] = useState<StatsDto | null>(null);
   const [status, setStatus] = useState<Status>('loading');
   const [outbox, setOutbox] = useState<OutboxItem[]>([]);
-  const [tab, setTab] = useState<Tab>('notes');
+  const [home, setHome] = useState<HomeDto | null>(null);
+  const [synced, setSynced] = useState<Date | null>(null);
   const [searchOpen, setSearchOpen] = useState(initialView.q !== '');
+  const desktop = useDesktop();
   const [toast, setToast] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [online, setOnline] = useState(true);
@@ -95,9 +109,14 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
   const refreshStats = useCallback(async () => {
     const v = viewRef.current;
     const scope = scopeOf(v);
-    const [all, part] = await Promise.all([api.fetchStats().catch(() => null), scope === null ? Promise.resolve(null) : api.fetchStats(scope).catch(() => null)]);
+    const [all, part, h] = await Promise.all([
+      api.fetchStats().catch(() => null),
+      scope === null ? Promise.resolve(null) : api.fetchStats(scope).catch(() => null),
+      api.fetchHome().catch(() => null),
+    ]);
     if (viewRef.current !== v) return;
     if (all) setStats(all);
+    if (h) setHome(h);
     setScopeStats(scope === null ? null : part);
   }, []);
 
@@ -108,26 +127,41 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
       const id = ++reqId.current;
       const scope = scopeOf(v);
       try {
-        const [page, fl, all, part] = await Promise.all([
-          api.fetchNotes({ ...v, limit: 40 }),
+        const [page, fl, all, part, h] = await Promise.all([
+          v.home ? Promise.resolve(null) : api.fetchNotes({ ...v, limit: 40 }),
           api.fetchFolders(),
           api.fetchStats().catch(() => null),
           scope === null ? Promise.resolve(null) : api.fetchStats(scope).catch(() => null),
+          api.fetchHome().catch(() => null),
         ]);
         if (id !== reqId.current) return;
         setFolders(fl);
         if (all) setStats(all);
+        if (h) setHome(h);
         setScopeStats(scope === null ? null : part);
-        if (mode === 'silent') setNotes((prev) => mergeFirstPage(prev, page.notes));
-        else {
-          setNext(page.next);
-          stickBottom.current = true;
-          setNotes(page.notes);
+        if (page) {
+          if (mode === 'silent') setNotes((prev) => mergeFirstPage(prev, page.notes));
+          else {
+            setNext(page.next);
+            stickBottom.current = true;
+            setNotes(page.notes);
+          }
+        } else {
+          setNotes([]);
+          setNext(null);
         }
         setStatus('ready');
         setOnline(true);
+        setSynced(new Date());
         if (!v.q && mode === 'initial') {
-          saveSnapshot(viewKey(v), { folders: fl, notes: page.notes, next: page.next, stats: all ?? undefined, scope: part ?? undefined });
+          saveSnapshot(viewKey(v), {
+            folders: fl,
+            notes: page?.notes ?? [],
+            next: page?.next ?? null,
+            stats: all ?? undefined,
+            scope: part ?? undefined,
+            home: h ?? undefined,
+          });
         }
       } catch (e) {
         if (id !== reqId.current) return;
@@ -147,6 +181,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
               setNotes(snap.notes);
               setNext(snap.next);
               if (snap.stats) setStats(snap.stats);
+              if (snap.home) setHome(snap.home);
               setScopeStats(snap.scope ?? null);
               stickBottom.current = true;
             } else setNotes([]);
@@ -167,6 +202,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
       setNotes(snap.notes);
       setNext(snap.next);
       if (snap.stats) setStats(snap.stats);
+      if (snap.home) setHome(snap.home);
       setScopeStats(snap.scope ?? null);
       setStatus('ready');
     }
@@ -180,12 +216,13 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
     else if (view.folderId !== null) params.set('f', String(view.folderId));
     if (view.filter) params.set('t', view.filter);
     if (view.q) params.set('q', view.q);
+    if (!view.home && params.size === 0) params.set('v', 'todo');
     const qs = params.toString();
     window.history.replaceState(null, '', qs ? `/?${qs}` : '/');
   }, [view, loadFirst]);
 
   useEffect(() => {
-    const t = setTimeout(() => setView((v) => (v.q === qInput.trim() ? v : { ...v, q: qInput.trim() })), 280);
+    const t = setTimeout(() => setView((v) => (v.q === qInput.trim() ? v : { ...v, q: qInput.trim(), home: qInput.trim() ? false : v.home })), 280);
     return () => clearTimeout(t);
   }, [qInput]);
 
@@ -193,7 +230,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
     (note: NoteDto) => {
       const v = viewRef.current;
       void refreshStats();
-      if (v.q) return;
+      if (v.home || v.q) return;
       if (v.filter === 'tasks' && !(note.isTask && !note.done)) return;
       if (v.unfiled && note.folderId !== null) return;
       if (v.folderId !== null && !subtreeIds(foldersRef.current, v.folderId).includes(note.folderId ?? -1)) return;
@@ -215,6 +252,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
           writeOutbox(rest);
           setOutbox(rest);
           setOnline(true);
+          setSynced(new Date());
           sent = true;
           if (r.hiddenIn) showToast(`Guardada en «${r.hiddenIn}» (protegida)`);
           else if (r.note) insertCreated(r.note);
@@ -272,10 +310,9 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
       el.scrollTop = el.scrollHeight - anchor.current;
       anchor.current = null;
     }
-  }, [notes, outbox, status, tab]);
+  }, [notes, outbox, status, view.home]);
 
   const select = (patch: Partial<View>) => {
-    setTab('notes');
     setView((v) => ({ ...EMPTY_VIEW, q: v.q, ...patch }));
   };
 
@@ -286,7 +323,6 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
       return;
     }
     setQInput('');
-    setTab('notes');
     setView({ ...EMPTY_VIEW, folderId: f.id });
   };
 
@@ -308,7 +344,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
     writeOutbox(list);
     setOutbox(list);
     stickBottom.current = true;
-    if (view.q) showToast('Nota guardada.');
+    if (view.q || view.home) showToast('Nota guardada.');
     void flush();
   };
 
@@ -425,7 +461,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
         setFolders(await api.deleteFolder(id));
         setFolderDialog(null);
         const gone = viewRef.current.folderId !== null && subtreeIds(foldersRef.current, id).includes(viewRef.current.folderId);
-        if (gone) setView(EMPTY_VIEW);
+        if (gone) setView(HOME_VIEW);
         else void loadFirst(viewRef.current, 'silent');
         return null;
       } catch (e) {
@@ -446,7 +482,6 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
     }
     setUnlockTarget(null);
     setQInput('');
-    setTab('notes');
     setView({ ...EMPTY_VIEW, folderId: unlockThen.current ?? target.id });
     unlockThen.current = null;
     return true;
@@ -462,7 +497,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
     clearSnapshots();
     setNotes([]);
     setQInput('');
-    setView(EMPTY_VIEW);
+    setView(HOME_VIEW);
   };
 
   const logout = async () => {
@@ -474,6 +509,11 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
     }
   };
 
+  const openHome = () => {
+    setQInput('');
+    setView(HOME_VIEW);
+  };
+
   const openUnfiled = () => {
     setQInput('');
     select({ unfiled: true, q: '' });
@@ -483,6 +523,19 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
     setQInput('');
     select({ q: '' });
   };
+
+  const openKey = (key: string) => {
+    const f = folders.find((x) => x.key === key);
+    if (f) openFolder(f);
+  };
+
+  const openSearch = () => {
+    setQInput('');
+    select({ q: '' });
+    setSearchOpen(true);
+  };
+
+  const focusComposer = () => document.querySelector<HTMLElement>('[aria-label="Nueva nota"]')?.focus();
 
   const ordered = [...notes].reverse();
   const pending: RowNote[] = outbox
@@ -515,7 +568,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
     else groups.push({ key, label: dayLabel(d, now), items: [n] });
   }
 
-  const title = view.q ? 'Resultados' : view.unfiled ? 'Sin carpeta' : currentFolder ? currentFolder.name : 'Todo';
+  const title = view.q ? 'Resultados' : view.unfiled ? 'Bandeja' : currentFolder ? currentFolder.name : 'Todo';
   const titleColor = view.unfiled ? UNFILED_COLOR : currentFolder?.color;
   const parentName = currentFolder?.parentId != null ? (byId.get(currentFolder.parentId)?.name ?? null) : null;
   const pillParent = currentFolder
@@ -532,29 +585,29 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
     : view.filter === 'tasks'
       ? 'No hay tareas pendientes.'
       : view.unfiled
-        ? 'No hay notas sin carpeta.'
+        ? 'La Bandeja está al día.'
         : currentFolder
           ? 'Esta carpeta está vacía.'
           : 'Todavía no hay notas. Escribí abajo o mandalas por Telegram.';
   const placeholder = currentFolder ? `Escribir en ${currentFolder.name}…` : 'Escribí una nota…';
 
-  const statusChip =
-    outbox.length > 0 || !online ? (
-      <span
-        role="status"
-        className="inline-flex flex-none items-center gap-1.5 rounded-full border border-line-strong px-2.5 py-1 text-[12px] font-medium"
-        title={online ? 'Enviando notas pendientes' : 'Sin conexión'}
-      >
-        {online ? <IconClock width={13} height={13} /> : <IconCloudOff width={13} height={13} />}
-        {outbox.length > 0 ? `${outbox.length} sin enviar` : 'Sin conexión'}
-      </span>
-    ) : null;
+  const stamp = synced ? formatTime(synced) : null;
+  const syncText = outbox.length > 0 ? `${outbox.length} sin enviar` : !online ? 'Sin conexión' : stamp ? `Sincronizado · ${stamp}` : 'Sincronizado';
+  const syncShort = outbox.length > 0 ? `${outbox.length} sin enviar` : !online ? 'Sin conexión' : stamp ? `Sync ${stamp}` : 'Sync';
+  const syncing = outbox.length > 0 || !online;
+  const syncMark = <span aria-hidden="true" className={`h-1.5 w-1.5 flex-none rounded-full ${syncing ? 'border border-fg' : 'bg-fg'}`} />;
+
+  const eventsFolder = folders.find((f) => f.key === 'eventos');
 
   const sidebarProps = {
     folders,
     stats,
+    home,
+    outboxCount: outbox.length,
     anyUnlocked,
     authEnabled,
+    onHome: openHome,
+    onAll: openAll,
     onUnfiled: openUnfiled,
     onFolder: openFolder,
     onNewFolder: () => setFolderDialog({ editing: null, parent: null }),
@@ -566,171 +619,206 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
-      <header className="hidden h-[72px] flex-none items-center border-b border-line md:flex">
-        <div className="w-[272px] flex-none truncate px-6 text-[22px] font-bold tracking-tight">{appName}</div>
-        <div className="flex flex-1 items-center justify-end px-12">
-          <div className="w-[360px] max-w-full">
-            <SearchField value={qInput} onChange={setQInput} />
-          </div>
+      <header className="hidden h-16 flex-none items-center gap-6 border-b border-line px-6 md:flex">
+        <button type="button" onClick={openHome} className="w-[240px] flex-none truncate text-left text-[20px] leading-none font-bold tracking-tight">
+          {appName}
+        </button>
+        <div className="max-w-[460px] flex-1">
+          <SearchField value={qInput} onChange={setQInput} placeholder="Buscar en todo" />
+        </div>
+        <div className="ml-auto flex items-center gap-5">
+          <span role="status" className="flex items-center gap-2 text-[13px] text-muted" title={online ? undefined : 'Sin conexión'}>
+            {syncMark}
+            {syncText}
+          </span>
+          <button type="button" className="btn-dark" onClick={focusComposer}>
+            Nueva nota
+          </button>
         </div>
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-[272px] flex-none border-r border-line md:block">
-          <Sidebar {...sidebarProps} folderId={view.folderId} unfiled={view.unfiled} onAll={openAll} />
+        <aside className="hidden w-[264px] flex-none border-r border-line md:block">
+          <Sidebar {...sidebarProps} atHome={view.home} atAll={!view.home && !scoped && view.filter === null} unfiled={view.unfiled && !view.home} folderId={view.home ? null : view.folderId} />
         </aside>
 
         <main className="flex min-w-0 flex-1 flex-col">
-          {tab === 'folders' && (
-            <header className="flex h-14 flex-none items-center border-b border-line px-5 pt-[env(safe-area-inset-top)] md:hidden">
-              <h1 className="text-[20px] font-bold tracking-tight">Carpetas</h1>
-            </header>
-          )}
-
-          <div className={`min-h-0 flex-1 flex-col md:hidden ${tab === 'folders' ? 'flex' : 'hidden'}`}>
-            <FoldersScreen {...sidebarProps} />
-          </div>
-
-          <div className={`min-h-0 flex-1 flex-col ${tab === 'folders' ? 'hidden md:flex' : 'flex'}`}>
-            <header className="flex-none border-b border-line pt-[env(safe-area-inset-top)] md:border-0">
-              <div className="flex h-14 items-center gap-2 px-3 md:h-auto md:px-12 md:pt-7 md:pb-3">
-                {scoped && (
-                  <button type="button" onClick={() => setTab('folders')} aria-label="Volver a carpetas" className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface md:hidden">
+          {view.home ? (
+            <>
+              <header className="flex h-14 flex-none items-center justify-between border-b border-line px-5 pt-[env(safe-area-inset-top)] md:hidden">
+                <span className="text-[18px] font-bold tracking-tight">{appName}</span>
+                <span role="status" className="flex items-center gap-2 text-[13px] text-muted">
+                  {syncMark}
+                  {syncShort}
+                </span>
+              </header>
+              <Home
+                desktop={desktop}
+                now={now}
+                folders={folders}
+                stats={stats}
+                home={home}
+                anyUnlocked={anyUnlocked}
+                authEnabled={authEnabled}
+                onSubmit={submit}
+                onUnfiled={openUnfiled}
+                onFolder={openFolder}
+                onKey={openKey}
+                onAll={openAll}
+                onNewFolder={sidebarProps.onNewFolder}
+                onTheme={sidebarProps.onTheme}
+                onImport={sidebarProps.onImport}
+                onLockAll={lockEverything}
+                onLogout={logout}
+              />
+            </>
+          ) : (
+            <>
+              <header className="flex-none border-b border-line pt-[env(safe-area-inset-top)] md:border-0">
+                <div className="flex h-14 items-center gap-2 px-3 md:h-auto md:px-12 md:pt-7 md:pb-3">
+                  <button type="button" onClick={openHome} aria-label="Volver al inicio" className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface md:hidden">
                     <IconBack />
                   </button>
-                )}
-                <div className={`min-w-0 flex-1 ${scoped ? '' : 'pl-2 md:pl-0'}`}>
-                  {parentName && !view.q && <div className="truncate text-[12px] leading-3 text-faint md:text-[13px]">{parentName}</div>}
-                  <h1 className="flex items-center gap-2.5 truncate text-[20px] font-bold tracking-tight md:text-[34px] md:leading-[1.15]">
-                    {titleColor && !view.q && <span className="kd" style={{ ['--a' as string]: titleColor }} />}
-                    <span className="truncate">{title}</span>
-                    {currentFolder?.hasPassword && !view.q && <IconLock width={16} height={16} className="flex-none text-faint" />}
-                  </h1>
-                </div>
-                {statusChip}
-                <button
-                  type="button"
-                  onClick={() => setSearchOpen((v) => !v)}
-                  aria-label="Buscar"
-                  aria-expanded={searchOpen}
-                  className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface md:hidden"
-                >
-                  <IconSearch />
-                </button>
-                {currentFolder && !currentFolder.locked && !view.q && (
+                  <div className="min-w-0 flex-1">
+                    {parentName && !view.q && <div className="truncate text-[12px] leading-3 text-faint md:text-[13px]">{parentName}</div>}
+                    <h1 className="flex items-center gap-2.5 truncate text-[20px] font-bold tracking-tight md:text-[36px] md:leading-[1.1]">
+                      {titleColor && !view.q && <span className="kd" style={{ ['--a' as string]: titleColor }} />}
+                      <span className="truncate">{title}</span>
+                      {currentFolder?.hasPassword && !view.q && <IconLock width={16} height={16} className="flex-none text-faint" />}
+                    </h1>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setFolderDialog({ editing: currentFolder, parent: null })}
-                    aria-label="Opciones de la carpeta"
-                    className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface"
+                    onClick={() => setSearchOpen((v) => !v)}
+                    aria-label="Buscar"
+                    aria-expanded={searchOpen}
+                    className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface md:hidden"
                   >
-                    <IconMore />
+                    <IconSearch />
                   </button>
-                )}
-              </div>
-              {searchOpen && (
-                <div className="px-3 pb-2.5 md:hidden">
-                  <SearchField value={qInput} onChange={setQInput} autoFocus />
+                  {currentFolder && !currentFolder.locked && !view.q && (
+                    <button
+                      type="button"
+                      onClick={() => setFolderDialog({ editing: currentFolder, parent: null })}
+                      aria-label="Opciones de la carpeta"
+                      className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface"
+                    >
+                      <IconMore />
+                    </button>
+                  )}
                 </div>
-              )}
-              {!view.q && status !== 'locked' && (
-                <div className="scroll-thin flex gap-2 overflow-x-auto px-3 pb-3 md:px-12 md:pb-4">
-                  <button
-                    type="button"
-                    className="pill"
-                    aria-pressed={view.filter === 'tasks'}
-                    onClick={() => setView((v) => ({ ...v, filter: v.filter === 'tasks' ? null : 'tasks' }))}
-                  >
-                    Pendientes · {pendingCount}
-                  </button>
-                  {pillParent && (
-                    <>
-                      <span aria-hidden="true" className="my-2.5 w-px flex-none bg-line-strong" />
-                      <button type="button" className="pill" aria-pressed={currentFolder?.id === pillParent.id && view.filter === null} onClick={() => openFolder(pillParent)}>
-                        Todas
-                      </button>
-                      {pillChildren.map((c) => (
-                        <button key={c.id} type="button" className="pill" aria-pressed={currentFolder?.id === c.id && view.filter === null} onClick={() => openFolder(c)}>
-                          {c.name}
+                {searchOpen && (
+                  <div className="px-3 pb-2.5 md:hidden">
+                    <SearchField value={qInput} onChange={setQInput} autoFocus placeholder="Buscar en todo" />
+                  </div>
+                )}
+                {!view.q && status !== 'locked' && (
+                  <div className="scroll-thin flex gap-2 overflow-x-auto px-3 pb-3 md:px-12 md:pb-4">
+                    <button
+                      type="button"
+                      className="pill"
+                      aria-pressed={view.filter === 'tasks'}
+                      onClick={() => setView((v) => ({ ...v, filter: v.filter === 'tasks' ? null : 'tasks' }))}
+                    >
+                      Pendientes · {pendingCount}
+                    </button>
+                    {pillParent && (
+                      <>
+                        <span aria-hidden="true" className="my-2.5 w-px flex-none bg-line-strong" />
+                        <button type="button" className="pill" aria-pressed={currentFolder?.id === pillParent.id && view.filter === null} onClick={() => openFolder(pillParent)}>
+                          Todas
                         </button>
+                        {pillChildren.map((c) => (
+                          <button key={c.id} type="button" className="pill" aria-pressed={currentFolder?.id === c.id && view.filter === null} onClick={() => openFolder(c)}>
+                            {c.name}
+                          </button>
+                        ))}
+                      </>
+                    )}
+                  </div>
+                )}
+              </header>
+
+              <div ref={scrollRef} className="scroll-thin min-h-0 flex-1 overflow-y-auto">
+                <div className="flex w-full flex-col px-5 pb-4 md:px-12">
+                  {status === 'locked' ? (
+                    <div className="mt-16 flex flex-col items-center gap-3 text-center">
+                      <IconLock width={28} height={28} className="text-faint" />
+                      <p className="text-[15px] font-medium">Carpeta protegida</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const f = view.folderId !== null ? byId.get(view.folderId) : undefined;
+                          if (f) {
+                            unlockThen.current = f.id;
+                            setUnlockTarget(lockGateFor(f));
+                          }
+                        }}
+                        className="h-11 rounded-[var(--rc)] bg-btn px-5 text-[14px] font-medium text-btn-fg"
+                      >
+                        Ingresar contraseña
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      {next && (
+                        <button type="button" onClick={loadMore} disabled={loadingMore} className="pill mx-auto mt-4">
+                          {loadingMore ? 'Cargando…' : 'Ver anteriores'}
+                        </button>
+                      )}
+                      {status === 'loading' && notes.length === 0 && <p className="mt-16 text-center text-[14px] text-faint">Cargando…</p>}
+                      {status === 'error' && (
+                        <div className="mt-16 text-center">
+                          <p className="text-[14px] text-muted">No se pudo cargar.</p>
+                          <button type="button" onClick={() => void loadFirst(view)} className="pill mt-2">
+                            Reintentar
+                          </button>
+                        </div>
+                      )}
+                      {status === 'offline' && notes.length === 0 && <p className="mt-16 text-center text-[14px] text-muted">Sin conexión y sin datos guardados en este dispositivo.</p>}
+                      {empty && status === 'ready' && <p className="mt-16 text-center text-[14px] text-faint">{emptyText}</p>}
+                      {groups.map((g) => (
+                        <section key={g.key} aria-label={g.label}>
+                          <h2 className="dsep">
+                            <span>{g.label}</span>
+                          </h2>
+                          {g.items.map((n) => (
+                            <NoteRow
+                              key={n.pending ? n.clientId : n.id}
+                              note={n}
+                              label={n.folderId !== null && !view.unfiled && n.folderId !== view.folderId ? (byId.get(n.folderId) ?? null) : null}
+                              showUnfiled={n.folderId === null && !scoped}
+                              colors={colors}
+                              actions={actions}
+                            />
+                          ))}
+                        </section>
                       ))}
                     </>
                   )}
                 </div>
-              )}
-            </header>
-
-            <div ref={scrollRef} className="scroll-thin min-h-0 flex-1 overflow-y-auto">
-              <div className="flex w-full flex-col px-5 pb-4 md:px-12">
-                {status === 'locked' ? (
-                  <div className="mt-16 flex flex-col items-center gap-3 text-center">
-                    <IconLock width={28} height={28} className="text-faint" />
-                    <p className="text-[15px] font-medium">Carpeta protegida</p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const f = view.folderId !== null ? byId.get(view.folderId) : undefined;
-                        if (f) {
-                          unlockThen.current = f.id;
-                          setUnlockTarget(lockGateFor(f));
-                        }
-                      }}
-                      className="h-11 rounded-[var(--rc)] bg-btn px-5 text-[14px] font-medium text-btn-fg"
-                    >
-                      Ingresar contraseña
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    {next && (
-                      <button type="button" onClick={loadMore} disabled={loadingMore} className="pill mx-auto mt-4">
-                        {loadingMore ? 'Cargando…' : 'Ver anteriores'}
-                      </button>
-                    )}
-                    {status === 'loading' && notes.length === 0 && <p className="mt-16 text-center text-[14px] text-faint">Cargando…</p>}
-                    {status === 'error' && (
-                      <div className="mt-16 text-center">
-                        <p className="text-[14px] text-muted">No se pudo cargar.</p>
-                        <button type="button" onClick={() => void loadFirst(view)} className="pill mt-2">
-                          Reintentar
-                        </button>
-                      </div>
-                    )}
-                    {status === 'offline' && notes.length === 0 && <p className="mt-16 text-center text-[14px] text-muted">Sin conexión y sin datos guardados en este dispositivo.</p>}
-                    {empty && status === 'ready' && <p className="mt-16 text-center text-[14px] text-faint">{emptyText}</p>}
-                    {groups.map((g) => (
-                      <section key={g.key} aria-label={g.label}>
-                        <h2 className="dsep">
-                          <span>{g.label}</span>
-                        </h2>
-                        {g.items.map((n) => (
-                          <NoteRow
-                            key={n.pending ? n.clientId : n.id}
-                            note={n}
-                            label={n.folderId !== null && !view.unfiled && n.folderId !== view.folderId ? (byId.get(n.folderId) ?? null) : null}
-                            showUnfiled={n.folderId === null && !scoped}
-                            colors={colors}
-                            actions={actions}
-                          />
-                        ))}
-                      </section>
-                    ))}
-                  </>
-                )}
               </div>
-            </div>
 
-            {status !== 'locked' && <Composer placeholder={placeholder} onSubmit={submit} />}
-          </div>
+              {status !== 'locked' && <Composer placeholder={placeholder} onSubmit={submit} />}
+            </>
+          )}
 
           <nav aria-label="Secciones" className="flex flex-none border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] md:hidden">
-            <button type="button" className="tab" aria-current={tab === 'notes'} onClick={() => setTab('notes')}>
-              <IconLines width={22} height={22} />
-              Notas
+            <button type="button" className="tab" aria-current={view.home} onClick={openHome}>
+              <IconHome width={24} height={24} />
+              Inicio
             </button>
-            <button type="button" className="tab" aria-current={tab === 'folders'} onClick={() => setTab('folders')}>
-              <IconFolders width={22} height={22} />
-              Carpetas
+            <button type="button" className="tab" aria-current={view.unfiled} onClick={openUnfiled}>
+              <IconInbox width={24} height={24} />
+              Bandeja
+            </button>
+            <button type="button" className="tab" aria-current={Boolean(eventsFolder && view.folderId === eventsFolder.id)} onClick={() => openKey('eventos')}>
+              <IconCalendar width={24} height={24} />
+              Eventos
+            </button>
+            <button type="button" className="tab" aria-current={!view.home && !scoped && searchOpen} onClick={openSearch}>
+              <IconSearch width={24} height={24} />
+              Buscar
             </button>
           </nav>
         </main>
@@ -761,7 +849,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
   );
 }
 
-function SearchField({ value, onChange, autoFocus }: { value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
+function SearchField({ value, onChange, autoFocus, placeholder }: { value: string; onChange: (v: string) => void; autoFocus?: boolean; placeholder: string }) {
   return (
     <label className="relative block">
       <span className="sr-only">Buscar notas</span>
@@ -771,7 +859,7 @@ function SearchField({ value, onChange, autoFocus }: { value: string; onChange: 
         value={value}
         autoFocus={autoFocus}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Buscar"
+        placeholder={placeholder}
         className="pillinput h-11 pr-4 pl-11 text-[15px] placeholder:text-faint"
       />
     </label>

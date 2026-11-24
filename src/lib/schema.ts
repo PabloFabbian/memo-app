@@ -46,4 +46,15 @@ export const MIGRATIONS: string[][] = [
     `UPDATE folders SET name = 'Frases sueltas' WHERE key = 'frases' AND name = 'Frases'`,
     `UPDATE folders SET name = 'Médico Clínico' WHERE key = 'medico' AND name = 'Médico'`,
   ],
+  [
+    `UPDATE folders SET position = CASE key
+      WHEN 'psicologa' THEN -7
+      WHEN 'objetivos' THEN -6
+      WHEN 'frases' THEN -5
+      WHEN 'musica' THEN -4
+      WHEN 'eventos' THEN -3
+      WHEN 'links' THEN -2
+      WHEN 'medico' THEN -1
+    END WHERE key IN ('psicologa', 'objetivos', 'frases', 'musica', 'eventos', 'links', 'medico') AND parent_id IS NULL`,
+  ],
 ];

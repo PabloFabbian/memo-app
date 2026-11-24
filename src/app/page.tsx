@@ -9,11 +9,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const raw = one(sp.f);
   const unfiled = raw === 'none';
   const f = Number(raw);
+  const q = (one(sp.q) ?? '').slice(0, 100);
+  const home = raw === undefined && one(sp.t) === undefined && q === '' && one(sp.v) !== 'todo';
   const initialView: View = {
+    home,
     folderId: !unfiled && Number.isInteger(f) && f > 0 ? f : null,
     unfiled,
     filter: one(sp.t) === 'tasks' ? 'tasks' : null,
-    q: (one(sp.q) ?? '').slice(0, 100),
+    q,
   };
   return <Workspace appName={APP_NAME} initialView={initialView} authEnabled={Boolean(process.env.APP_PASSWORD)} />;
 }

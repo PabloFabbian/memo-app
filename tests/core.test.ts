@@ -110,3 +110,17 @@ describe('whatsapp', () => {
     expect(r.messages.length).toBe(1);
   });
 });
+
+describe('home time labels', () => {
+  const now = fromLocal(2026, 11, 23, 12, 0);
+  it('formats dates relative to today', async () => {
+    const t = await import('@/lib/time');
+    expect(t.longDate(now)).toBe('Lunes 23 de noviembre');
+    expect(t.eventWhen(fromLocal(2026, 11, 24, 10, 0), true, now)).toBe('Mañana · mar 24 · 10:00');
+    expect(t.eventWhen(fromLocal(2026, 11, 23, 18, 0), true, now)).toBe('Hoy · lun 23 · 18:00');
+    expect(t.eventWhen(fromLocal(2026, 12, 3, 15, 30), true, now)).toBe('jue 3/12 · 15:30');
+    expect(t.sessionLabel(fromLocal(2026, 11, 27, 9, 0), true)).toBe('Vie 27 · 9:00');
+    expect(t.untilLabel(fromLocal(2026, 11, 27, 9, 0), now)).toBe('Faltan 4 días');
+    expect(t.untilLabel(fromLocal(2026, 11, 24, 9, 0), now)).toBe('Es mañana');
+  });
+});

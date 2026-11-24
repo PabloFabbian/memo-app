@@ -1,4 +1,4 @@
-import type { CreateResult, FolderDto, NoteDto, NoteFilter, NotesPage, StatsDto } from '../types';
+import type { CreateResult, FolderDto, HomeDto, NoteDto, NoteFilter, NotesPage, StatsDto } from '../types';
 
 export class ApiError extends Error {
   constructor(
@@ -49,6 +49,8 @@ export function fetchNotes(p: NotesQuery): Promise<NotesPage> {
 
 export const fetchStats = (folder?: number | 'none' | null) =>
   request<StatsDto>(`/api/stats${folder === undefined || folder === null ? '' : `?folder=${folder}`}`);
+
+export const fetchHome = () => request<HomeDto>('/api/home');
 
 export const fetchFolders = () => request<{ folders: FolderDto[] }>('/api/folders').then((r) => r.folders);
 
