@@ -5,7 +5,7 @@ import { subtreeIds } from '@/lib/access';
 import type { FolderDto } from '@/lib/types';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
 
-export const SWATCHES = ['#C9821A', '#3F8F4F', '#C94A44', '#2F8F83', '#7C5CBF', '#B8497A', '#3B78CC', '#6B6B6B'];
+export const SWATCHES = ['#3B6FE0', '#1FA7D8', '#12A38F', '#2FA866', '#E0A100', '#F2762E', '#EE5A47', '#DB4F96', '#7E5BEF', '#6B7280'];
 
 export function flatTree(folders: FolderDto[], exclude: Set<number> = new Set()): { folder: FolderDto; depth: number }[] {
   const children = new Map<number | null, FolderDto[]>();

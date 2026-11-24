@@ -3,9 +3,9 @@
 import { Fragment, useState } from 'react';
 import { leadingChords } from '@/lib/chords';
 import { formatDuration, formatEvent, formatTime } from '@/lib/time';
-import { hostOf, pathPreview } from '@/lib/text';
+import { hostOf, pathPreview, stripUrls } from '@/lib/text';
 import type { FolderDto, NoteDto } from '@/lib/types';
-import { IconCalendar, IconClock, IconMic, IconMore } from './icons';
+import { IconCheck, IconMic, IconMore } from './icons';
 
 export interface RowNote extends NoteDto {
   pending?: boolean;
@@ -20,8 +20,19 @@ export interface RowActions {
   openFolder: (id: number) => void;
 }
 
+export interface RowColors {
+  links: string;
+  music: string;
+  events: string;
+}
+
 const URL_SPLIT = /(https?:\/\/[^\s<>"]+)/gi;
+const URL_ONLY = /https?:\/\/[^\s<>"]+/gi;
 const TRAILING = /[).,;:!?\]}'"]+$/;
+
+function cleanUrl(raw: string): string {
+  return raw.replace(TRAILING, '');
+}
 
 function RichText({ text }: { text: string }) {
   const parts = text.split(URL_SPLIT);
@@ -29,14 +40,13 @@ function RichText({ text }: { text: string }) {
     <>
       {parts.map((part, i) => {
         if (i % 2 === 0) return <Fragment key={i}>{part}</Fragment>;
-        const trail = part.match(TRAILING)?.[0] ?? '';
-        const url = trail ? part.slice(0, -trail.length) : part;
-        const path = pathPreview(url, 48);
+        const url = cleanUrl(part);
+        const trail = part.slice(url.length);
         return (
           <Fragment key={i}>
             <a href={url} target="_blank" rel="noopener noreferrer" className="break-all underline decoration-line-strong underline-offset-2 hover:decoration-fg">
-              <span className="font-medium">{hostOf(url)}</span>
-              {path && <span className="text-muted">{path}</span>}
+              {hostOf(url)}
+              <span className="text-muted">{pathPreview(url, 48)}</span>
             </a>
             {trail}
           </Fragment>
@@ -46,15 +56,33 @@ function RichText({ text }: { text: string }) {
   );
 }
 
+function LinkCard({ url, color }: { url: string; color: string }) {
+  const host = hostOf(url);
+  const path = pathPreview(url, 72);
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" className="lkc" style={{ ['--a' as string]: color }}>
+      <span aria-hidden="true" className="tint ink grid h-9 w-9 flex-none place-items-center rounded-[var(--rc)] text-[15px] font-bold">
+        {host.charAt(0).toUpperCase()}
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="truncate text-[15px] font-bold">{host}</span>
+        {path && <span className="truncate text-[13px] text-muted">{path}</span>}
+      </span>
+    </a>
+  );
+}
+
 export function NoteRow({
   note,
-  folder,
-  showFolder,
+  label,
+  showUnfiled,
+  colors,
   actions,
 }: {
   note: RowNote;
-  folder: FolderDto | null;
-  showFolder: boolean;
+  label: FolderDto | null;
+  showUnfiled: boolean;
+  colors: RowColors;
   actions: RowActions;
 }) {
   const [menu, setMenu] = useState(false);
@@ -63,10 +91,11 @@ export function NoteRow({
   const [expanded, setExpanded] = useState(false);
 
   const chords = leadingChords(note.body);
+  const urls = (note.body.match(URL_ONLY) ?? []).map(cleanUrl);
+  const linkOnly = urls.length > 0 && stripUrls(note.body).trim() === '';
   const long = note.body.length > 700 || note.body.split('\n').length > 12;
   const eventDate = note.eventAt ? new Date(note.eventAt) : null;
   const past = eventDate ? eventDate.getTime() < Date.now() - 3600 * 1000 : false;
-  const interactive = !note.pending;
 
   const saveEdit = async () => {
     if (editing === null) return;
@@ -75,202 +104,192 @@ export function NoteRow({
     if (await actions.edit(note, body)) setEditing(null);
   };
 
-  return (
-    <article
-      className={`group relative max-w-[min(100%,44rem)] rounded-2xl border border-line bg-surface px-3.5 py-2.5 ${note.pending ? 'opacity-70' : ''}`}
-      data-note-id={note.id}
-    >
-      {(showFolder && folder) || eventDate ? (
-        <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-          {showFolder && folder && (
-            <button
-              type="button"
-              onClick={() => actions.openFolder(folder.id)}
-              style={{ ['--a' as string]: folder.color }}
-              className="tint ink inline-flex max-w-full items-center gap-1.5 rounded-full border border-line px-2 py-0.5 text-[12px] font-medium"
-            >
-              <span className="dot h-1.5 w-1.5 shrink-0 rounded-full" />
-              <span className="truncate">{folder.name}</span>
-            </button>
-          )}
-          {eventDate && (
-            <span
-              className={`inline-flex items-center gap-1 rounded-full border border-line-strong px-2 py-0.5 text-[12px] font-medium ${past ? 'text-faint' : 'text-fg'}`}
-            >
-              <IconCalendar width={13} height={13} />
-              {formatEvent(eventDate, note.eventHasTime)}
+  const text = (
+    <div className={`tx ${note.done ? 'text-faint line-through' : ''} ${long && !expanded ? 'line-clamp-[10]' : ''}`}>
+      {chords ? (
+        <span className="mb-1 flex flex-wrap items-center gap-1.5" style={{ ['--a' as string]: colors.music }}>
+          {chords.chords.map((c, i) => (
+            <span key={i} className="chd tint ink">
+              {c}
             </span>
-          )}
-        </div>
-      ) : null}
+          ))}
+          {chords.rest && <span className="pl-1 text-[16px]">{chords.rest}</span>}
+        </span>
+      ) : (
+        <RichText text={note.body} />
+      )}
+    </div>
+  );
 
-      <div className="flex items-start gap-2.5">
-        {note.isTask && (
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={note.done}
-            aria-label={note.done ? 'Marcar como pendiente' : 'Marcar como hecha'}
-            disabled={!interactive}
-            onClick={() => actions.toggleDone(note)}
-            className={`mt-[3px] grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border ${note.done ? 'border-fg bg-btn text-btn-fg' : 'border-line-strong bg-bg'}`}
-          >
-            {note.done && (
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="m5 12.5 4.5 4.5L19 7.5" />
-              </svg>
-            )}
-          </button>
-        )}
+  return (
+    <article className={`fn group ${note.pending ? 'opacity-60' : ''}`} data-note-id={note.id}>
+      <time dateTime={note.createdAt} className="tm">
+        {formatTime(new Date(note.createdAt))}
+      </time>
 
-        <div className="min-w-0 flex-1">
-          {editing !== null ? (
-            <div className="flex flex-col gap-2">
-              <textarea
-                autoFocus
-                value={editing}
-                onChange={(e) => setEditing(e.target.value)}
-                rows={Math.min(10, Math.max(3, editing.split('\n').length))}
-                aria-label="Editar nota"
-                className="w-full resize-y rounded-lg border border-line-strong bg-bg px-2.5 py-2 text-[16px] leading-6 focus:border-fg focus:outline-none"
-              />
-              <div className="flex gap-2">
-                <button type="button" onClick={saveEdit} className="h-8 rounded-lg bg-btn px-3 text-[13px] font-medium text-btn-fg">
-                  Guardar
+      <div className="tc">
+        {editing !== null ? (
+          <div className="flex flex-col gap-2">
+            <textarea
+              autoFocus
+              value={editing}
+              onChange={(e) => setEditing(e.target.value)}
+              rows={Math.min(10, Math.max(3, editing.split('\n').length))}
+              aria-label="Editar nota"
+              className="w-full resize-y rounded-[var(--rc)] border border-line-strong bg-bg px-3 py-2 text-[16px] leading-6 focus:border-fg focus:outline-none"
+            />
+            <div className="flex gap-2">
+              <button type="button" onClick={saveEdit} className="h-9 rounded-[var(--rc)] bg-btn px-4 text-[14px] font-medium text-btn-fg">
+                Guardar
+              </button>
+              <button type="button" onClick={() => setEditing(null)} className="h-9 rounded-[var(--rc)] border border-line-strong px-4 text-[14px] font-medium">
+                Cancelar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-start gap-3">
+              {note.isTask && (
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={note.done}
+                  aria-label={note.done ? 'Marcar como pendiente' : 'Marcar como hecha'}
+                  disabled={note.pending}
+                  onClick={() => actions.toggleDone(note)}
+                  className="cb"
+                >
+                  {note.done && <IconCheck width={14} height={14} strokeWidth={3} />}
                 </button>
-                <button type="button" onClick={() => setEditing(null)} className="h-8 rounded-lg border border-line-strong px-3 text-[13px] font-medium">
-                  Cancelar
-                </button>
+              )}
+              <div className="min-w-0 flex-1">
+                {linkOnly ? (
+                  <div className="flex flex-col gap-2">
+                    {urls.map((u, i) => (
+                      <LinkCard key={i} url={u} color={colors.links} />
+                    ))}
+                  </div>
+                ) : (
+                  text
+                )}
+                {long && (
+                  <button type="button" onClick={() => setExpanded((v) => !v)} className="mt-1.5 text-[13px] text-muted underline underline-offset-2">
+                    {expanded ? 'Ver menos' : 'Ver más'}
+                  </button>
+                )}
               </div>
             </div>
-          ) : (
-            <div
-              className={`whitespace-pre-wrap break-words text-[16px] leading-[1.5] ${note.done ? 'text-faint line-through decoration-faint/60' : ''} ${
-                long && !expanded ? 'line-clamp-[10]' : ''
-              }`}
-            >
-              {chords && (
-                <span className="mb-1 flex flex-wrap gap-1">
-                  {chords.chords.map((c, i) => (
-                    <span key={i} className="rounded-md border border-line-strong bg-bg px-1.5 font-mono text-[13px] font-medium leading-5">
-                      {c}
-                    </span>
-                  ))}
-                </span>
-              )}
-              <RichText text={chords ? chords.rest : note.body} />
-            </div>
-          )}
-          {long && editing === null && (
-            <button type="button" onClick={() => setExpanded((v) => !v)} className="mt-1 text-[13px] font-medium text-muted underline underline-offset-2">
-              {expanded ? 'Ver menos' : 'Ver más'}
-            </button>
-          )}
-          {note.hasAudio && editing === null && (
-            <div className="mt-2 flex items-center gap-2">
-              <audio controls preload="none" src={`/api/audio/${note.id}`} className="h-9 w-full max-w-xs" />
-              {note.audioSeconds !== null && (
-                <span className="inline-flex items-center gap-1 text-[12px] text-faint">
-                  <IconMic width={13} height={13} />
-                  {formatDuration(note.audioSeconds)}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="-mr-1 flex shrink-0 items-center gap-0.5 self-start">
-          {note.pending ? (
-            <span className="inline-flex items-center gap-1 pt-0.5 text-[12px] text-faint" title="Sin enviar">
-              <IconClock width={13} height={13} />
-              Sin enviar
-            </span>
-          ) : (
-            <>
-              <time dateTime={note.createdAt} className="pt-0.5 text-[12px] tabular-nums text-faint">
-                {formatTime(new Date(note.createdAt))}
-              </time>
-              <button
-                type="button"
-                aria-label="Opciones de la nota"
-                aria-haspopup="menu"
-                aria-expanded={menu}
-                onClick={() => {
-                  setMenu((v) => !v);
-                  setConfirm(false);
-                }}
-                className="grid h-7 w-7 place-items-center rounded-full text-faint hover:bg-surface-2 hover:text-fg"
-              >
-                <IconMore />
-              </button>
-            </>
-          )}
-        </div>
+            {note.hasAudio && (
+              <div className="mt-2 flex items-center gap-2 pl-0">
+                <audio controls preload="none" src={`/api/audio/${note.id}`} className="h-9 w-full max-w-xs" />
+                {note.audioSeconds !== null && (
+                  <span className="inline-flex items-center gap-1 text-[12px] text-faint">
+                    <IconMic width={13} height={13} />
+                    {formatDuration(note.audioSeconds)}
+                  </span>
+                )}
+              </div>
+            )}
+          </>
+        )}
       </div>
 
-      {menu && (
-        <>
-          <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
-          <div role="menu" className="absolute top-9 right-2 z-20 w-52 overflow-hidden rounded-xl border border-line-strong bg-bg py-1 text-[14px] shadow-xl">
-            {confirm ? (
-              <div className="px-3 py-2">
-                <p className="mb-2 text-[13px]">¿Eliminar esta nota?</p>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    role="menuitem"
+      <div className="fr">
+        <div className="lab">
+          {label && (
+            <button type="button" onClick={() => actions.openFolder(label.id)} className="ft" style={{ ['--a' as string]: label.color }}>
+              <span className="kd" />
+              {label.name}
+            </button>
+          )}
+          {!label && showUnfiled && <span className="ft none">Sin carpeta</span>}
+          {eventDate && (
+            <span className={`tag tint ink ${past ? 'opacity-60' : ''}`} style={{ ['--a' as string]: colors.events }}>
+              Evento · {formatEvent(eventDate, note.eventHasTime)}
+            </span>
+          )}
+          {note.pending && <span className="text-[12px] text-faint">Sin enviar</span>}
+        </div>
+        {!note.pending && (
+          <button
+            type="button"
+            aria-label="Opciones de la nota"
+            aria-haspopup="menu"
+            aria-expanded={menu}
+            onClick={() => {
+              setMenu((v) => !v);
+              setConfirm(false);
+            }}
+            className="more"
+          >
+            <IconMore />
+          </button>
+        )}
+        {menu && (
+          <>
+            <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
+            <div role="menu" className="absolute top-7 right-0 z-20 w-52 overflow-hidden rounded-[var(--r)] border border-line-strong bg-bg py-1 text-[14px] shadow-xl">
+              {confirm ? (
+                <div className="px-3 py-2">
+                  <p className="mb-2 text-[13px]">¿Eliminar esta nota?</p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenu(false);
+                        actions.remove(note);
+                      }}
+                      className="h-9 flex-1 rounded-[var(--rc)] bg-btn text-[13px] font-medium text-btn-fg"
+                    >
+                      Eliminar
+                    </button>
+                    <button type="button" onClick={() => setConfirm(false)} className="h-9 flex-1 rounded-[var(--rc)] border border-line-strong text-[13px] font-medium">
+                      No
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <MenuItem
                     onClick={() => {
                       setMenu(false);
-                      actions.remove(note);
+                      actions.move(note);
                     }}
-                    className="h-8 flex-1 rounded-lg bg-btn text-[13px] font-medium text-btn-fg"
                   >
-                    Eliminar
-                  </button>
-                  <button type="button" onClick={() => setConfirm(false)} className="h-8 flex-1 rounded-lg border border-line-strong text-[13px] font-medium">
-                    No
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <>
-                <MenuItem
-                  onClick={() => {
-                    setMenu(false);
-                    actions.move(note);
-                  }}
-                >
-                  Mover a carpeta…
-                </MenuItem>
-                <MenuItem
-                  onClick={() => {
-                    setMenu(false);
-                    actions.toggleTask(note);
-                  }}
-                >
-                  {note.isTask ? 'Quitar de tareas' : 'Convertir en tarea'}
-                </MenuItem>
-                <MenuItem
-                  onClick={() => {
-                    setMenu(false);
-                    setEditing(note.body);
-                  }}
-                >
-                  Editar
-                </MenuItem>
-                <MenuItem onClick={() => setConfirm(true)}>Eliminar</MenuItem>
-              </>
-            )}
-          </div>
-        </>
-      )}
+                    Mover a carpeta…
+                  </MenuItem>
+                  <MenuItem
+                    onClick={() => {
+                      setMenu(false);
+                      actions.toggleTask(note);
+                    }}
+                  >
+                    {note.isTask ? 'Quitar de tareas' : 'Convertir en tarea'}
+                  </MenuItem>
+                  <MenuItem
+                    onClick={() => {
+                      setMenu(false);
+                      setEditing(note.body);
+                    }}
+                  >
+                    Editar
+                  </MenuItem>
+                  <MenuItem onClick={() => setConfirm(true)}>Eliminar</MenuItem>
+                </>
+              )}
+            </div>
+          </>
+        )}
+      </div>
     </article>
   );
 }
 
 function MenuItem({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
   return (
-    <button type="button" role="menuitem" onClick={onClick} className="block w-full px-3 py-2 text-left hover:bg-surface">
+    <button type="button" role="menuitem" onClick={onClick} className="block w-full px-3 py-2.5 text-left hover:bg-surface">
       {children}
     </button>
   );

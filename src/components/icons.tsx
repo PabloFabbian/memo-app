@@ -116,3 +116,66 @@ export const IconCloudOff = (p: SVGProps<SVGSVGElement>) => (
     <path d="M3 3l18 18M8 8.2A5.5 5.5 0 0 0 6.5 18H17a4 4 0 0 0 1.6-.3M17.6 12.2A5 5 0 0 0 10.5 6.4" />
   </Svg>
 );
+
+export const IconSendPlane = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M4 12l16-8-6 16-3-7z" />
+  </Svg>
+);
+export const IconBack = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="m15 6-6 6 6 6" />
+  </Svg>
+);
+export const IconFolders = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z" />
+  </Svg>
+);
+export const IconLines = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M5 6h14M5 12h14M5 18h9" />
+  </Svg>
+);
+export const IconChat = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 10h8M8 13h5" />
+  </Svg>
+);
+export const IconTarget = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="5" />
+    <circle cx="12" cy="12" r="1" />
+  </Svg>
+);
+export const IconQuote = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <circle cx="7.5" cy="15" r="2.5" />
+    <path d="M5 15c0-4 2-6.5 5-7.5" />
+    <circle cx="16.5" cy="15" r="2.5" />
+    <path d="M14 15c0-4 2-6.5 5-7.5" />
+  </Svg>
+);
+export const IconMusic = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M9 18V5l12-2v13" />
+    <circle cx="6" cy="18" r="3" />
+    <circle cx="18" cy="16" r="3" />
+  </Svg>
+);
+export const IconLink = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+  </Svg>
+);
+export const IconBriefcase = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM8 7V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M12 11v6M9 14h6" />
+  </Svg>
+);
+export const IconFolder = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+  </Svg>
+);

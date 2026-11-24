@@ -35,4 +35,15 @@ export const MIGRATIONS: string[][] = [
       value text NOT NULL
     )`,
   ],
+  [
+    `UPDATE folders SET color = '#2FA866' WHERE key LIKE 'objetivos%' AND color = '#C9821A'`,
+    `UPDATE folders SET color = '#1FA7D8' WHERE key = 'eventos' AND color = '#3F8F4F'`,
+    `UPDATE folders SET color = '#12A38F' WHERE key LIKE 'medico%' AND color = '#C94A44'`,
+    `UPDATE folders SET color = '#7E5BEF' WHERE key LIKE 'psicologa%' AND color = '#2F8F83'`,
+    `UPDATE folders SET color = '#EE5A47' WHERE key = 'musica' AND color = '#7C5CBF'`,
+    `UPDATE folders SET color = '#E0A100' WHERE key = 'frases' AND color = '#B8497A'`,
+    `UPDATE folders SET color = '#DB4F96' WHERE key = 'links' AND color = '#3B78CC'`,
+    `UPDATE folders SET name = 'Frases sueltas' WHERE key = 'frases' AND name = 'Frases'`,
+    `UPDATE folders SET name = 'Médico Clínico' WHERE key = 'medico' AND name = 'Médico'`,
+  ],
 ];

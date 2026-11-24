@@ -100,8 +100,10 @@ export async function listFolders(unlocked: ReadonlySet<number>): Promise<Folder
   });
 }
 
+export type FolderScope = number | 'none' | null | undefined;
+
 export interface ListParams {
-  folderId?: number | null;
+  folderId?: FolderScope;
   q?: string;
   filter?: NoteFilter;
   cursor?: string | null;
@@ -117,6 +119,39 @@ function parseCursor(cursor: string | null | undefined): { at: Date; id: number 
   return Number.isNaN(date.getTime()) || !Number.isInteger(num) ? null : { at: date, id: num };
 }
 
+function scopeClause(folders: FolderRow[], locked: Set<number>, folderId: FolderScope, bind: (v: unknown) => string): string | null {
+  if (folderId === 'none') return 'folder_id IS NULL';
+  if (folderId !== undefined && folderId !== null) {
+    if (!folders.some((f) => f.id === folderId)) throw new RepoError('not_found', 'folder');
+    if (locked.has(folderId)) throw new RepoError('locked', 'folder is locked');
+    return `folder_id = ANY(${bind(subtreeIds(folders, folderId))}::int[])`;
+  }
+  if (locked.size > 0) return `(folder_id IS NULL OR NOT (folder_id = ANY(${bind([...locked])}::int[])))`;
+  return null;
+}
+
+export interface Stats {
+  total: number;
+  unfiled: number;
+  pending: number;
+}
+
+export async function stats(unlocked: ReadonlySet<number>, folderId?: FolderScope): Promise<Stats> {
+  const folders = await loadFolders();
+  const locked = lockedIds(folders, unlocked);
+  const args: unknown[] = [];
+  const bind = (v: unknown) => {
+    args.push(v);
+    return `$${args.length}`;
+  };
+  const scope = scopeClause(folders, locked, folderId, bind);
+  const rows = await query(
+    `SELECT count(*)::int AS total, (count(*) FILTER (WHERE folder_id IS NULL))::int AS unfiled, (count(*) FILTER (WHERE is_task AND NOT done))::int AS pending FROM notes ${scope ? 'WHERE ' + scope : ''}`,
+    args,
+  );
+  return { total: Number(rows[0].total), unfiled: Number(rows[0].unfiled), pending: Number(rows[0].pending) };
+}
+
 export async function listNotes(params: ListParams): Promise<NotesPage> {
   const folders = await loadFolders();
   const locked = lockedIds(folders, params.unlocked);
@@ -128,13 +163,8 @@ export async function listNotes(params: ListParams): Promise<NotesPage> {
     return `$${args.length}`;
   };
 
-  if (params.folderId !== undefined && params.folderId !== null) {
-    if (!folders.some((f) => f.id === params.folderId)) throw new RepoError('not_found', 'folder');
-    if (locked.has(params.folderId)) throw new RepoError('locked', 'folder is locked');
-    where.push(`folder_id = ANY(${bind(subtreeIds(folders, params.folderId))}::int[])`);
-  } else if (locked.size > 0) {
-    where.push(`(folder_id IS NULL OR NOT (folder_id = ANY(${bind([...locked])}::int[])))`);
-  }
+  const scope = scopeClause(folders, locked, params.folderId, bind);
+  if (scope) where.push(scope);
 
   if (params.filter === 'tasks') where.push('is_task = true AND done = false');
   if (params.filter === 'events') where.push(`event_at IS NOT NULL AND event_at >= ${bind(new Date(Date.now() - 6 * 3600 * 1000))}`);

@@ -16,7 +16,7 @@ describe('repo (pglite)', () => {
     const f = await repo.listFolders(none);
     expect(f.length).toBeGreaterThan(15);
     expect(f.find((x) => x.key === 'musica')).toBeTruthy();
-    expect(f.find((x) => x.key === 'medico.traumatologia')?.color).toBe('#C94A44');
+    expect(f.find((x) => x.key === 'medico.traumatologia')?.color).toBe('#12A38F');
   });
 
   it('creates idempotently and classifies', async () => {
@@ -110,5 +110,36 @@ describe('repo (pglite)', () => {
     await expect(repo.updateFolder(parent.id, { parentId: child.id, unlocked: none })).rejects.toThrow();
     await repo.setSetting('k', 'v');
     expect(await repo.getSetting('k')).toBe('v');
+  });
+
+  it('scopes stats and lists to unfiled notes', async () => {
+    const plain = await repo.createNote({ clientId: 'un1', body: 'algo sin clasificar para stats', source: 'web', unlocked: none });
+    expect(plain.note?.folderId).toBeNull();
+    const task = await repo.createNote({ clientId: 'un2', body: 'Comprar pan para stats', source: 'web', unlocked: none });
+    expect(task.note?.isTask).toBe(true);
+
+    const all = await repo.stats(none);
+    const unfiled = await repo.stats(none, 'none');
+    expect(all.total).toBeGreaterThan(unfiled.total);
+    expect(unfiled.unfiled).toBe(unfiled.total);
+    expect(all.pending).toBeGreaterThan(0);
+
+    const list = await repo.listNotes({ folderId: 'none', limit: 200, unlocked: none });
+    expect(list.notes.length).toBe(unfiled.total);
+    expect(list.notes.every((n) => n.folderId === null)).toBe(true);
+    expect(list.notes.some((n) => n.id === plain.note!.id)).toBe(true);
+
+    const folders = await repo.listFolders(none);
+    const objetivos = folders.find((f) => f.key === 'objetivos')!;
+    const scoped = await repo.stats(none, objetivos.id);
+    const inFolder = await repo.listNotes({ folderId: objetivos.id, limit: 200, unlocked: none });
+    expect(scoped.total).toBe(inFolder.notes.length);
+  });
+
+  it('seeds the new names and colors', async () => {
+    const folders = await repo.listFolders(none);
+    expect(folders.find((f) => f.key === 'frases')?.name).toBe('Frases sueltas');
+    expect(folders.find((f) => f.key === 'medico')?.name).toBe('Médico Clínico');
+    expect(folders.find((f) => f.key === 'psicologa.temas')?.color).toBe('#7E5BEF');
   });
 });

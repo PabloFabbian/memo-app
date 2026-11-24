@@ -27,7 +27,7 @@ describe('bot', () => {
   it('saves text and replies with folder', async () => {
     sent.length = 0;
     await bot.handleUpdate({ update_id: 1, message: { ...base, message_id: 1, text: 'Turno dentista mañana 10:00' } });
-    expect(sent[0]).toContain('Médico · Odontología');
+    expect(sent[0]).toContain('Médico Clínico · Odontología');
     expect(sent[0]).toContain('🗓');
   });
 

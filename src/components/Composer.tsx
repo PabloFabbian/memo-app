@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { IconSend } from './icons';
+import { IconSendPlane } from './icons';
 
 const DRAFT = 'mn_draft';
 
-export function Composer({ target, color, onSubmit }: { target: string | null; color: string | null; onSubmit: (body: string) => void }) {
+export function Composer({ placeholder, onSubmit }: { placeholder: string; onSubmit: (body: string) => void }) {
   const [value, setValue] = useState('');
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -40,43 +40,33 @@ export function Composer({ target, color, onSubmit }: { target: string | null; c
   };
 
   return (
-    <div className="border-t border-line bg-bg px-3 pt-2.5 pb-[max(12px,env(safe-area-inset-bottom))] md:px-6">
-      <div className="mx-auto w-full max-w-3xl">
-        {target && (
-          <div className="mb-1.5 flex items-center gap-1.5 px-1 text-[12px] text-muted" style={{ ['--a' as string]: color ?? 'var(--muted)' }}>
-            <span className="dot h-2 w-2 rounded-full" />
-            Se guarda en <span className="font-medium text-fg">{target}</span>
-          </div>
-        )}
-        <div className="flex items-end gap-2 rounded-2xl border border-line-strong bg-bg p-1.5 pl-3.5 focus-within:border-fg">
-          <textarea
-            ref={ref}
-            value={value}
-            rows={1}
-            onChange={(e) => change(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
-              const fine = window.matchMedia('(pointer: fine)').matches;
-              if ((fine && !e.shiftKey) || e.metaKey || e.ctrlKey) {
-                e.preventDefault();
-                send();
-              }
-            }}
-            aria-label="Nueva nota"
-            placeholder="Escribí una nota…"
-            className="max-h-[180px] min-h-[36px] flex-1 resize-none bg-transparent py-1.5 text-[16px] leading-6 text-fg placeholder:text-faint focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={send}
-            disabled={!value.trim()}
-            aria-label="Guardar nota"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-btn text-btn-fg disabled:opacity-30"
-          >
-            <IconSend />
-          </button>
-        </div>
-      </div>
-    </div>
+    <form
+      className="flex flex-none items-end gap-2 border-t border-line bg-bg px-3 pt-2.5 pb-2.5 md:gap-3 md:px-12 md:pt-4 md:pb-6"
+      onSubmit={(e) => {
+        e.preventDefault();
+        send();
+      }}
+    >
+      <textarea
+        ref={ref}
+        value={value}
+        rows={1}
+        onChange={(e) => change(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+          const fine = window.matchMedia('(pointer: fine)').matches;
+          if ((fine && !e.shiftKey) || e.metaKey || e.ctrlKey) {
+            e.preventDefault();
+            send();
+          }
+        }}
+        aria-label="Nueva nota"
+        placeholder={placeholder}
+        className="pillinput max-h-[180px] min-h-12 flex-1 resize-none px-5 py-3 text-[16px] leading-6 placeholder:text-faint md:min-h-14 md:px-6 md:py-[15px] md:text-[18px]"
+      />
+      <button type="submit" disabled={!value.trim()} aria-label="Guardar nota" className="roundbtn h-12 w-12 md:h-14 md:w-14">
+        <IconSendPlane width={22} height={22} />
+      </button>
+    </form>
   );
 }

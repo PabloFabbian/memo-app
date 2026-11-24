@@ -42,3 +42,9 @@ export interface CreateResult {
   duplicate: boolean;
   hiddenIn: string | null;
 }
+
+export interface StatsDto {
+  total: number;
+  unfiled: number;
+  pending: number;
+}

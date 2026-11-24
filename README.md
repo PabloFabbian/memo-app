@@ -2,9 +2,9 @@
 
 Una web de notas, tareas y recordatorios para reemplazar el grupo de WhatsApp en el que estás solo.
 
-- **Un solo feed ("Todo")** con las notas ordenadas por día, como un chat. Escribís abajo y listo.
+- **Un solo feed ("Todo")** con las notas ordenadas por día, como un chat. Escribís abajo y listo. Las carpetas funcionan como filtros, y "Sin carpeta" junta lo que no se clasificó.
 - **Se clasifica sola** en carpetas (médico por especialidad, psicóloga, música, links, frases, objetivos, eventos). Si se equivoca, la movés con un toque.
-- **Detecta fechas y horas** ("turno mañana 15:30", "cumple de Mati 3/12 21hs") y las muestra en la **Agenda**.
+- **Detecta fechas y horas** ("turno mañana 15:30", "cumple de Mati 3/12 21hs") y las marcan con una etiqueta de evento; las notas de evento se juntan en la carpeta **Eventos**.
 - **Telegram como entrada rápida**: le mandás un texto o una nota de voz al bot y aparece en la web. WhatsApp queda limpio.
 - **Funciona sin conexión**: lo que escribís sin internet queda en el dispositivo y se envía solo cuando vuelve.
 - **5 temas** (Blanco, Papel, Grafito, Medianoche, Contraste) que se recuerdan en cada dispositivo.
@@ -138,7 +138,7 @@ Qué pasa con el grupo en sí: WhatsApp no permite que otra app lea o escriba ah
 
 **Tags opcionales** al escribir (se sacan del texto y fuerzan la carpeta): `#psico`, `#musica`, `#medico`, `#frase`, `#link`, `#obj`, `#tarea`.
 
-**Tareas:** frases que empiezan con un verbo ("comprar…", "llamar…", "hay que…") o con `[ ]` quedan como tarea con casillero. También podés convertir cualquier nota desde el menú ⋯.
+**Tareas:** frases que empiezan con un verbo ("comprar…", "llamar…", "hay que…") o con `[ ]` quedan como tarea con casillero. También podés convertir cualquier nota desde el menú ⋯. El botón **Pendientes · N** arriba de la lista filtra las tareas sin completar de la carpeta en la que estés.
 
 **Carpetas:** el **+** de la barra lateral crea carpetas y subcarpetas, con color propio o heredado. El ⋯ del encabezado de una carpeta permite renombrar, cambiar color, moverla o eliminarla (las notas no se borran: quedan sin carpeta).
 

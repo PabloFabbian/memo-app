@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
     const p = req.nextUrl.searchParams;
     const filter = p.get('filter');
     const page = await listNotes({
-      folderId: asInt(p.get('folder')),
+      folderId: p.get('folder') === 'none' ? 'none' : asInt(p.get('folder')),
       q: p.get('q') ?? undefined,
       filter: filter === 'tasks' || filter === 'events' ? (filter as NoteFilter) : undefined,
       cursor: p.get('cursor'),

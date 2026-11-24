@@ -1,4 +1,4 @@
-import type { CreateResult, FolderDto, NoteDto, NoteFilter, NotesPage } from '../types';
+import type { CreateResult, FolderDto, NoteDto, NoteFilter, NotesPage, StatsDto } from '../types';
 
 export class ApiError extends Error {
   constructor(
@@ -29,6 +29,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export interface NotesQuery {
   folderId: number | null;
+  unfiled?: boolean;
   filter: NoteFilter | null;
   q: string;
   cursor?: string | null;
@@ -37,13 +38,17 @@ export interface NotesQuery {
 
 export function fetchNotes(p: NotesQuery): Promise<NotesPage> {
   const sp = new URLSearchParams();
-  if (p.folderId !== null) sp.set('folder', String(p.folderId));
+  if (p.unfiled) sp.set('folder', 'none');
+  else if (p.folderId !== null) sp.set('folder', String(p.folderId));
   if (p.filter) sp.set('filter', p.filter);
   if (p.q) sp.set('q', p.q);
   if (p.cursor) sp.set('cursor', p.cursor);
   if (p.limit) sp.set('limit', String(p.limit));
   return request<NotesPage>(`/api/notes?${sp}`);
 }
+
+export const fetchStats = (folder?: number | 'none' | null) =>
+  request<StatsDto>(`/api/stats${folder === undefined || folder === null ? '' : `?folder=${folder}`}`);
 
 export const fetchFolders = () => request<{ folders: FolderDto[] }>('/api/folders').then((r) => r.folders);
 
