@@ -1,0 +1,201 @@
+# Mis notas
+
+Una web de notas, tareas y recordatorios para reemplazar el grupo de WhatsApp en el que estás solo.
+
+- **Un solo feed ("Todo")** con las notas ordenadas por día, como un chat. Escribís abajo y listo.
+- **Se clasifica sola** en carpetas (médico por especialidad, psicóloga, música, links, frases, objetivos, eventos). Si se equivoca, la movés con un toque.
+- **Detecta fechas y horas** ("turno mañana 15:30", "cumple de Mati 3/12 21hs") y las muestra en la **Agenda**.
+- **Telegram como entrada rápida**: le mandás un texto o una nota de voz al bot y aparece en la web. WhatsApp queda limpio.
+- **Funciona sin conexión**: lo que escribís sin internet queda en el dispositivo y se envía solo cuando vuelve.
+- **5 temas** (Blanco, Papel, Grafito, Medianoche, Contraste) que se recuerdan en cada dispositivo.
+- **Carpetas con contraseña** opcional, elegida al crear la carpeta.
+- Se instala como app en el celular y la compu (PWA).
+
+Stack: Next.js 16, React 19, Tailwind 4, Neon (Postgres), Vercel.
+
+---
+
+## 1. Probarlo en tu compu (opcional, sin cuentas)
+
+Necesitás Node 22 (o 20.12+).
+
+```bash
+npm install
+npm run dev
+```
+
+Abrí http://localhost:3000. Si no definís `DATABASE_URL`, usa una base local en `.data/` (no se sube a GitHub). Con eso ya podés usar todo menos el bot de Telegram.
+
+Tests: `npm test`. Chequeo de tipos: `npm run typecheck`.
+
+## 2. Subirlo a GitHub
+
+1. Creá un repositorio nuevo en https://github.com/new (privado recomendado). No agregues README ni .gitignore.
+2. En la carpeta del proyecto:
+
+```bash
+git init
+git add .
+git commit -m "Mis notas"
+git branch -M main
+git remote add origin https://github.com/TU_USUARIO/TU_REPO.git
+git push -u origin main
+```
+
+El `.gitignore` ya excluye `node_modules`, `.next`, `.data` y los archivos `.env*`, así que no se filtra ningún secreto.
+
+## 3. Base de datos en Neon
+
+1. Entrá a https://neon.tech y creá una cuenta (el plan gratis alcanza).
+2. **Create project**. Nombre a gusto. En **Region** elegí **AWS South America East 1 (São Paulo)**: es la más cercana a Buenos Aires.
+3. En el panel del proyecto tocá **Connect** y copiá la **connection string** (empieza con `postgresql://` y termina con `?sslmode=require`).
+4. Guardala: es tu `DATABASE_URL`.
+
+No hace falta crear tablas a mano: la app las crea sola (y las carpetas iniciales) la primera vez que se usa.
+
+## 4. Bot de Telegram
+
+1. En Telegram abrí **@BotFather** y mandá `/newbot`. Elegí un nombre y un usuario que termine en `bot`. Te da un **token**: es tu `TELEGRAM_BOT_TOKEN`.
+2. Generá un secreto para el webhook (en la terminal): `openssl rand -hex 24`. Es tu `TELEGRAM_WEBHOOK_SECRET`. (Sin openssl: cualquier texto aleatorio de 24+ letras y números.)
+3. Tu **ID de Telegram** (`TELEGRAM_ALLOWED_USER_ID`): después del paso 6 mandale cualquier mensaje a tu bot. Mientras esa variable esté vacía, el bot te responde tu ID. Cargalo en Vercel y redesplegá. Así solo vos podés escribirle: los mensajes de otras personas se ignoran.
+
+## 5. Publicar en Vercel
+
+1. Entrá a https://vercel.com, creá cuenta con GitHub y tocá **Add New → Project**. Elegí tu repositorio.
+2. Framework: Next.js (se detecta solo). Antes de desplegar, abrí **Environment Variables** y cargá:
+
+| Variable | Valor |
+|---|---|
+| `DATABASE_URL` | la connection string de Neon |
+| `SESSION_SECRET` | texto aleatorio de 32+ caracteres (`openssl rand -hex 32`) |
+| `TELEGRAM_BOT_TOKEN` | el token de BotFather |
+| `TELEGRAM_WEBHOOK_SECRET` | el secreto del paso 4.2 |
+| `TELEGRAM_ALLOWED_USER_ID` | tu ID (puede quedar para después) |
+| `NEXT_PUBLIC_APP_NAME` | el nombre que quieras (por defecto "Mis notas") |
+| `APP_PASSWORD` | opcional: contraseña global, ver "Seguridad" |
+
+3. **Deploy**. Cuando termine, Vercel te da una URL como `https://tu-app.vercel.app`.
+4. Verificá que la base responda: abrí `https://tu-app.vercel.app/api/health` → debe decir `{"ok":true}`.
+
+El archivo `vercel.json` fija la región de las funciones en São Paulo (`gru1`) para que quede cerca de Neon.
+
+Si cambiás una variable más adelante, hay que **redesplegar** (Deployments → ⋯ → Redeploy) para que tome efecto.
+
+## 6. Conectar el bot con la web
+
+Hay que avisarle a Telegram a qué URL mandar los mensajes. Una sola vez:
+
+**Opción A: con el proyecto en tu compu.** Creá un archivo `.env.local` con:
+
+```
+TELEGRAM_BOT_TOKEN=...
+TELEGRAM_WEBHOOK_SECRET=...
+```
+
+y corré:
+
+```bash
+npm run telegram:webhook -- https://tu-app.vercel.app
+```
+
+**Opción B: con curl** (reemplazá los valores):
+
+```bash
+curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook" \
+  -d "url=https://tu-app.vercel.app/api/telegram" \
+  -d "secret_token=<TELEGRAM_WEBHOOK_SECRET>"
+```
+
+Probalo: mandale "Comprar yerba" al bot. Responde `✓ …` y la nota aparece en la web.
+
+### Qué entiende el bot
+
+- Texto: lo guarda y te dice en qué carpeta quedó.
+- Nota de voz: la guarda con el audio, que se reproduce en la web.
+- `/hoy`: eventos de las próximas 48 hs.
+- `/pendientes`: tareas sin completar.
+- Las carpetas con contraseña nunca se muestran por el bot.
+
+## 7. Instalarla como app
+
+- **Android (Chrome):** menú ⋮ → *Instalar app*.
+- **iPhone (Safari):** Compartir → *Agregar a pantalla de inicio*.
+- **Compu (Chrome/Edge):** ícono de instalar en la barra de direcciones.
+
+Abrila una vez con internet para que quede disponible sin conexión.
+
+## 8. Pasar tu grupo de WhatsApp
+
+1. En WhatsApp: abrí el grupo → ⋮ → **Más → Exportar chat → Sin multimedia**.
+2. Si te llega un `.zip`, descomprimilo para obtener el `.txt`.
+3. En la web: **Importar de WhatsApp** (barra lateral) → elegí el `.txt`. Ves cuántas notas se van a importar, de qué fechas, y confirmás.
+
+Se respetan las fechas originales. Si importás dos veces el mismo archivo, no se duplica nada. Se entienden los formatos de iPhone (`[14:22, 18/11/2026] Nombre: texto`) y de Android (`18/11/2026 14:22 - Nombre: texto`), con fechas día/mes/año.
+
+Qué pasa con el grupo en sí: WhatsApp no permite que otra app lea o escriba ahí, así que **el reemplazo es manual**: a partir de ahora anotás en el bot o en la web, y el grupo queda como archivo.
+
+## 9. Uso diario
+
+**Tags opcionales** al escribir (se sacan del texto y fuerzan la carpeta): `#psico`, `#musica`, `#medico`, `#frase`, `#link`, `#obj`, `#tarea`.
+
+**Tareas:** frases que empiezan con un verbo ("comprar…", "llamar…", "hay que…") o con `[ ]` quedan como tarea con casillero. También podés convertir cualquier nota desde el menú ⋯.
+
+**Carpetas:** el **+** de la barra lateral crea carpetas y subcarpetas, con color propio o heredado. El ⋯ del encabezado de una carpeta permite renombrar, cambiar color, moverla o eliminarla (las notas no se borran: quedan sin carpeta).
+
+**Con contraseña:** al crear la carpeta podés ponerle una (mínimo 4 caracteres). Mientras esté bloqueada, sus notas no aparecen en Todo, búsqueda, conteos ni bot. Se desbloquea 8 horas en ese navegador, o hasta tocar *Bloquear carpetas*. La contraseña no se puede cambiar después.
+
+**Sin conexión:** podés escribir notas nuevas. Quedan marcadas "Sin enviar" y se mandan solas al volver internet. Editar, mover o borrar notas sí requiere conexión. Sin internet ves lo último que cargaste en ese dispositivo.
+
+## 10. Seguridad: leelo
+
+- **Sin `APP_PASSWORD`, cualquiera que conozca la URL puede ver tus notas** (excepto las carpetas con contraseña). La URL no está enlazada ni indexada, pero no es un secreto fuerte. Para cerrarla del todo cargá `APP_PASSWORD` en Vercel y redesplegá: la web pide la contraseña una vez por dispositivo (180 días).
+- Las carpetas con contraseña **ocultan** las notas dentro de la app, pero no las **cifran**: en la base de Neon el texto está en claro. Sirve para que nadie las vea desde la web, no contra alguien con acceso a tu cuenta de Neon o Vercel.
+- Los intentos fallidos de contraseña solo se frenan con una espera de menos de un segundo. Usá contraseñas largas.
+- El bot solo acepta tu ID de Telegram y exige el secreto del webhook.
+- No subas nunca `.env.local` a GitHub (ya está ignorado).
+
+## 11. Límites que conviene conocer
+
+- La clasificación es por reglas, no por IA: acierta con lo habitual y falla con lo ambiguo. Corregís moviendo la nota y el cambio queda.
+- Las fechas se interpretan en hora de Argentina (UTC-3). Una fecha sin año que ya pasó se ignora.
+- Las notas de voz son audio de Telegram (formato Ogg/Opus): se reproducen en Chrome, Edge y Firefox. Si tu navegador no lo soporta, escuchalas en Telegram.
+- El bot guarda texto y notas de voz; fotos y archivos todavía no.
+- Todo está probado con tests y una base local; la conexión real con Neon, Vercel y Telegram se valida recién con tu primer despliegue (por eso el paso de `/api/health`).
+
+## Variables de entorno
+
+| Variable | Obligatoria | Para qué |
+|---|---|---|
+| `DATABASE_URL` | sí (en producción) | Conexión a Neon |
+| `SESSION_SECRET` | sí (en producción) | Firma las cookies de carpetas desbloqueadas y de sesión |
+| `TELEGRAM_BOT_TOKEN` | para el bot | Token de BotFather |
+| `TELEGRAM_WEBHOOK_SECRET` | para el bot | Autentica los mensajes que llegan de Telegram |
+| `TELEGRAM_ALLOWED_USER_ID` | para el bot | Único usuario autorizado |
+| `APP_PASSWORD` | no | Contraseña global de la web |
+| `NEXT_PUBLIC_APP_NAME` | no | Nombre visible (por defecto "Mis notas") |
+
+Para forzar la base local aunque tengas `DATABASE_URL` en `.env.local`: `MN_DB=pglite npm run dev` (en Windows PowerShell: `$env:MN_DB="pglite"; npm run dev`).
+
+## Comandos
+
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Servidor de desarrollo |
+| `npm run build` / `npm start` | Compila y sirve en modo producción |
+| `npm test` | Tests (lógica, base de datos, bot) |
+| `npm run typecheck` | Verifica tipos |
+| `npm run db:migrate` | Crea tablas en la base de `DATABASE_URL` (opcional: se hace sola) |
+| `npm run telegram:webhook -- <url>` | Registra el webhook del bot |
+
+## Estructura
+
+```
+src/app            páginas y rutas de la API
+src/components     interfaz (feed, barra lateral, diálogos, temas)
+src/lib            clasificador, fechas, acordes, importador de WhatsApp, base de datos, bot
+src/proxy.ts       contraseña global opcional
+public/sw.js       service worker (modo sin conexión)
+tests              tests con Vitest
+```
+
+Los temas viven en `src/app/globals.css` (variables CSS) y `src/lib/themes.ts`. Las carpetas iniciales, en `src/lib/seed.ts`; las reglas de clasificación, en `src/lib/classify.ts`.

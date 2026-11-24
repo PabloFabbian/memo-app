@@ -1,0 +1,59 @@
+import type { FolderDto, NoteDto } from '../types';
+
+export interface OutboxItem {
+  clientId: string;
+  body: string;
+  folderId: number | null;
+  createdAt: string;
+}
+
+const OUTBOX = 'mn_outbox';
+const SNAP = 'mn_snap:';
+
+export function readOutbox(): OutboxItem[] {
+  try {
+    const raw = localStorage.getItem(OUTBOX);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? (parsed as OutboxItem[]).filter((i) => i && typeof i.clientId === 'string' && typeof i.body === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeOutbox(items: OutboxItem[]): void {
+  try {
+    localStorage.setItem(OUTBOX, JSON.stringify(items));
+  } catch {}
+}
+
+export interface Snapshot {
+  folders: FolderDto[];
+  notes: NoteDto[];
+  next: string | null;
+}
+
+export function saveSnapshot(key: string, snap: Snapshot): void {
+  try {
+    localStorage.setItem(SNAP + key, JSON.stringify({ ...snap, notes: snap.notes.slice(0, 60) }));
+  } catch {}
+}
+
+export function readSnapshot(key: string): Snapshot | null {
+  try {
+    const raw = localStorage.getItem(SNAP + key);
+    return raw ? (JSON.parse(raw) as Snapshot) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearSnapshots(): void {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith(SNAP)) localStorage.removeItem(k);
+  } catch {}
+}
+
+export function newClientId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return `web:${crypto.randomUUID()}`;
+  return `web:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+}

@@ -1,0 +1,452 @@
+import { lockedIds, subtreeIds, type FolderAccessRow } from './access';
+import { classify } from './classify';
+import { parseEvent } from './events';
+import { query, type Row } from './db';
+import { hashPassword, verifyPassword } from './session';
+import { clampText, escapeLike, normalize } from './text';
+import type { CreateResult, FolderDto, FolderSource, NoteDto, NoteFilter, NotesPage, Source } from './types';
+
+export class RepoError extends Error {
+  constructor(
+    public code: 'locked' | 'not_found' | 'invalid' | 'conflict',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const MAX_BODY = 20000;
+const DEFAULT_COLOR = '#6B6B6B';
+
+interface FolderRow extends FolderAccessRow {
+  key: string | null;
+  name: string;
+  color: string | null;
+  position: number;
+  passwordHash: string | null;
+}
+
+function toFolderRow(r: Row): FolderRow {
+  return {
+    id: Number(r.id),
+    parentId: r.parent_id === null ? null : Number(r.parent_id),
+    key: (r.key as string | null) ?? null,
+    name: String(r.name),
+    color: (r.color as string | null) ?? null,
+    position: Number(r.position),
+    passwordHash: (r.password_hash as string | null) ?? null,
+    hasPassword: r.password_hash !== null,
+  };
+}
+
+async function loadFolders(): Promise<FolderRow[]> {
+  const rows = await query('SELECT id, parent_id, key, name, color, position, password_hash FROM folders ORDER BY position, id');
+  return rows.map(toFolderRow);
+}
+
+function effectiveColor(folders: Map<number, FolderRow>, id: number): string {
+  let cursor: FolderRow | undefined = folders.get(id);
+  for (let i = 0; cursor && i < 32; i += 1) {
+    if (cursor.color) return cursor.color;
+    cursor = cursor.parentId === null ? undefined : folders.get(cursor.parentId);
+  }
+  return DEFAULT_COLOR;
+}
+
+const iso = (v: unknown): string => (v instanceof Date ? v : new Date(String(v))).toISOString();
+
+function toNote(r: Row): NoteDto {
+  return {
+    id: Number(r.id),
+    clientId: String(r.client_id),
+    body: String(r.body),
+    folderId: r.folder_id === null ? null : Number(r.folder_id),
+    folderSource: String(r.folder_source) as FolderSource,
+    source: String(r.source) as Source,
+    isTask: Boolean(r.is_task),
+    done: Boolean(r.done),
+    eventAt: r.event_at ? iso(r.event_at) : null,
+    eventHasTime: Boolean(r.event_has_time),
+    hasAudio: r.audio_file_id !== null && r.audio_file_id !== undefined,
+    audioSeconds: r.audio_seconds === null || r.audio_seconds === undefined ? null : Number(r.audio_seconds),
+    createdAt: iso(r.created_at),
+    updatedAt: iso(r.updated_at),
+  };
+}
+
+const NOTE_COLUMNS =
+  'id, client_id, body, folder_id, folder_source, source, is_task, done, event_at, event_has_time, audio_file_id, audio_seconds, created_at, updated_at';
+
+export async function listFolders(unlocked: ReadonlySet<number>): Promise<FolderDto[]> {
+  const folders = await loadFolders();
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  const locked = lockedIds(folders, unlocked);
+  const counts = await query('SELECT folder_id, count(*)::int AS n FROM notes WHERE folder_id IS NOT NULL GROUP BY folder_id');
+  const direct = new Map(counts.map((r) => [Number(r.folder_id), Number(r.n)]));
+  return folders.map((f) => {
+    const isLocked = locked.has(f.id);
+    const total = isLocked ? 0 : subtreeIds(folders, f.id).reduce((sum, id) => sum + (locked.has(id) ? 0 : (direct.get(id) ?? 0)), 0);
+    return {
+      id: f.id,
+      parentId: f.parentId,
+      key: f.key,
+      name: f.name,
+      color: effectiveColor(byId, f.id),
+      position: f.position,
+      count: total,
+      hasPassword: f.hasPassword,
+      locked: isLocked,
+    };
+  });
+}
+
+export interface ListParams {
+  folderId?: number | null;
+  q?: string;
+  filter?: NoteFilter;
+  cursor?: string | null;
+  limit?: number;
+  unlocked: ReadonlySet<number>;
+}
+
+function parseCursor(cursor: string | null | undefined): { at: Date; id: number } | null {
+  if (!cursor) return null;
+  const [at, id] = cursor.split('_');
+  const date = new Date(at);
+  const num = Number(id);
+  return Number.isNaN(date.getTime()) || !Number.isInteger(num) ? null : { at: date, id: num };
+}
+
+export async function listNotes(params: ListParams): Promise<NotesPage> {
+  const folders = await loadFolders();
+  const locked = lockedIds(folders, params.unlocked);
+  const limit = Math.min(Math.max(params.limit ?? 40, 1), 100);
+  const where: string[] = [];
+  const args: unknown[] = [];
+  const bind = (value: unknown) => {
+    args.push(value);
+    return `$${args.length}`;
+  };
+
+  if (params.folderId !== undefined && params.folderId !== null) {
+    if (!folders.some((f) => f.id === params.folderId)) throw new RepoError('not_found', 'folder');
+    if (locked.has(params.folderId)) throw new RepoError('locked', 'folder is locked');
+    where.push(`folder_id = ANY(${bind(subtreeIds(folders, params.folderId))}::int[])`);
+  } else if (locked.size > 0) {
+    where.push(`(folder_id IS NULL OR NOT (folder_id = ANY(${bind([...locked])}::int[])))`);
+  }
+
+  if (params.filter === 'tasks') where.push('is_task = true AND done = false');
+  if (params.filter === 'events') where.push(`event_at IS NOT NULL AND event_at >= ${bind(new Date(Date.now() - 6 * 3600 * 1000))}`);
+
+  const q = params.q ? normalize(params.q).trim() : '';
+  if (q) {
+    for (const word of q.split(/\s+/).slice(0, 6)) where.push(`body_norm LIKE ${bind('%' + escapeLike(word) + '%')}`);
+  }
+
+  const cursor = parseCursor(params.cursor);
+  if (cursor && params.filter !== 'events') where.push(`(created_at, id) < (${bind(cursor.at)}, ${bind(cursor.id)})`);
+
+  const order = params.filter === 'events' ? 'event_at ASC, id ASC' : 'created_at DESC, id DESC';
+  let offset = '';
+  if (params.filter === 'events' && params.cursor) {
+    const n = Number(params.cursor);
+    if (Number.isInteger(n) && n > 0) offset = ` OFFSET ${n}`;
+  }
+
+  const sql = `SELECT ${NOTE_COLUMNS} FROM notes ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order} LIMIT ${limit + 1}${offset}`;
+  const rows = await query(sql, args);
+  const page = rows.slice(0, limit).map(toNote);
+  let next: string | null = null;
+  if (rows.length > limit) {
+    const last = page[page.length - 1];
+    next = params.filter === 'events' ? String((Number(params.cursor) || 0) + limit) : `${last.createdAt}_${last.id}`;
+  }
+  return { notes: page, next };
+}
+
+export interface CreateParams {
+  clientId: string;
+  body: string;
+  source: Source;
+  createdAt?: Date;
+  folderId?: number | null;
+  audioFileId?: string | null;
+  audioSeconds?: number | null;
+  unlocked: ReadonlySet<number>;
+}
+
+async function findByClientId(clientId: string): Promise<NoteDto | null> {
+  const rows = await query(`SELECT ${NOTE_COLUMNS} FROM notes WHERE client_id = $1`, [clientId]);
+  return rows[0] ? toNote(rows[0]) : null;
+}
+
+export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Promise<CreateResult> {
+  const body = clampText(p.body.replace(/\r\n?/g, '\n').trim(), MAX_BODY);
+  if (!body) throw new RepoError('invalid', 'empty body');
+  if (!p.clientId || p.clientId.length > 120) throw new RepoError('invalid', 'client id');
+
+  const folders = preloaded ?? (await loadFolders());
+  const locked = lockedIds(folders, p.unlocked);
+  const when = p.createdAt ?? new Date();
+  const c = classify(body, when);
+
+  let folderId: number | null = null;
+  let source: FolderSource = c.folderSource;
+  if (p.folderId !== undefined && p.folderId !== null) {
+    const target = folders.find((f) => f.id === p.folderId);
+    if (!target) throw new RepoError('not_found', 'folder');
+    if (locked.has(target.id)) throw new RepoError('locked', 'folder is locked');
+    folderId = target.id;
+    source = 'manual';
+  } else if (c.folderKey) {
+    folderId = folders.find((f) => f.key === c.folderKey)?.id ?? null;
+    if (folderId === null) source = 'none';
+  }
+
+  const rows = await query(
+    `INSERT INTO notes (client_id, body, body_norm, folder_id, folder_source, source, is_task, event_at, event_has_time, audio_file_id, audio_seconds, created_at, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12)
+     ON CONFLICT (client_id) DO NOTHING RETURNING ${NOTE_COLUMNS}`,
+    [p.clientId, c.body, normalize(c.body), folderId, source, p.source, c.isTask, c.eventAt, c.eventHasTime, p.audioFileId ?? null, p.audioSeconds ?? null, when],
+  );
+  if (rows.length === 0) {
+    const existing = await findByClientId(p.clientId);
+    const hidden = existing && existing.folderId !== null && locked.has(existing.folderId);
+    return { note: existing && !hidden ? existing : null, duplicate: true, hiddenIn: null };
+  }
+  const note = toNote(rows[0]);
+  if (note.folderId !== null && locked.has(note.folderId)) {
+    return { note: null, duplicate: false, hiddenIn: folders.find((f) => f.id === note.folderId)?.name ?? null };
+  }
+  return { note, duplicate: false, hiddenIn: null };
+}
+
+export interface UpdateParams {
+  body?: string;
+  folderId?: number | null;
+  done?: boolean;
+  isTask?: boolean;
+  eventAt?: string | null;
+  unlocked: ReadonlySet<number>;
+}
+
+async function assertNoteAccess(id: number, unlocked: ReadonlySet<number>, folders: FolderRow[]): Promise<NoteDto> {
+  const rows = await query(`SELECT ${NOTE_COLUMNS} FROM notes WHERE id = $1`, [id]);
+  if (!rows[0]) throw new RepoError('not_found', 'note');
+  const note = toNote(rows[0]);
+  if (note.folderId !== null && lockedIds(folders, unlocked).has(note.folderId)) throw new RepoError('locked', 'folder is locked');
+  return note;
+}
+
+export async function updateNote(id: number, p: UpdateParams): Promise<NoteDto> {
+  const folders = await loadFolders();
+  const current = await assertNoteAccess(id, p.unlocked, folders);
+  const sets: string[] = [];
+  const args: unknown[] = [];
+  const set = (column: string, value: unknown) => {
+    args.push(value);
+    sets.push(`${column} = $${args.length}`);
+  };
+
+  if (p.body !== undefined) {
+    const body = clampText(p.body.replace(/\r\n?/g, '\n').trim(), MAX_BODY);
+    if (!body) throw new RepoError('invalid', 'empty body');
+    set('body', body);
+    set('body_norm', normalize(body));
+    if (p.eventAt === undefined) {
+      const ev = parseEvent(body, new Date());
+      set('event_at', ev?.at ?? null);
+      set('event_has_time', ev?.hasTime ?? false);
+    }
+  }
+  if (p.folderId !== undefined) {
+    if (p.folderId !== null) {
+      const target = folders.find((f) => f.id === p.folderId);
+      if (!target) throw new RepoError('not_found', 'folder');
+      if (lockedIds(folders, p.unlocked).has(target.id)) throw new RepoError('locked', 'folder is locked');
+    }
+    set('folder_id', p.folderId);
+    set('folder_source', 'manual');
+  }
+  if (p.done !== undefined) set('done', p.done);
+  if (p.isTask !== undefined) {
+    set('is_task', p.isTask);
+    if (!p.isTask) set('done', false);
+  }
+  if (p.eventAt !== undefined) {
+    if (p.eventAt === null) {
+      set('event_at', null);
+      set('event_has_time', false);
+    } else {
+      const d = new Date(p.eventAt);
+      if (Number.isNaN(d.getTime())) throw new RepoError('invalid', 'eventAt');
+      set('event_at', d);
+      set('event_has_time', true);
+    }
+  }
+  if (sets.length === 0) return current;
+  set('updated_at', new Date());
+  args.push(id);
+  const rows = await query(`UPDATE notes SET ${sets.join(', ')} WHERE id = $${args.length} RETURNING ${NOTE_COLUMNS}`, args);
+  return toNote(rows[0]);
+}
+
+export async function deleteNote(id: number, unlocked: ReadonlySet<number>): Promise<void> {
+  await assertNoteAccess(id, unlocked, await loadFolders());
+  await query('DELETE FROM notes WHERE id = $1', [id]);
+}
+
+export async function getAudio(id: number, unlocked: ReadonlySet<number>): Promise<string | null> {
+  const folders = await loadFolders();
+  const rows = await query('SELECT folder_id, audio_file_id FROM notes WHERE id = $1', [id]);
+  if (!rows[0]) return null;
+  const folderId = rows[0].folder_id === null ? null : Number(rows[0].folder_id);
+  if (folderId !== null && lockedIds(folders, unlocked).has(folderId)) throw new RepoError('locked', 'folder is locked');
+  return (rows[0].audio_file_id as string | null) ?? null;
+}
+
+export interface CreateFolderParams {
+  name: string;
+  parentId?: number | null;
+  color?: string | null;
+  password?: string | null;
+  unlocked: ReadonlySet<number>;
+}
+
+const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+export async function createFolder(p: CreateFolderParams): Promise<{ id: number; protected: boolean }> {
+  const name = p.name.trim().slice(0, 60);
+  if (!name) throw new RepoError('invalid', 'name');
+  if (p.color && !COLOR_RE.test(p.color)) throw new RepoError('invalid', 'color');
+  if (p.password !== undefined && p.password !== null && p.password !== '' && p.password.length < 4) throw new RepoError('invalid', 'password too short');
+  const folders = await loadFolders();
+  if (p.parentId !== undefined && p.parentId !== null) {
+    if (!folders.some((f) => f.id === p.parentId)) throw new RepoError('not_found', 'parent');
+    if (lockedIds(folders, p.unlocked).has(p.parentId)) throw new RepoError('locked', 'parent is locked');
+  }
+  const position = folders.reduce((max, f) => Math.max(max, f.position), 0) + 1;
+  const hash = p.password ? hashPassword(p.password) : null;
+  const rows = await query('INSERT INTO folders (parent_id, name, color, position, password_hash) VALUES ($1,$2,$3,$4,$5) RETURNING id', [
+    p.parentId ?? null,
+    name,
+    p.color ?? null,
+    position,
+    hash,
+  ]);
+  return { id: Number(rows[0].id), protected: hash !== null };
+}
+
+export interface UpdateFolderParams {
+  name?: string;
+  color?: string | null;
+  parentId?: number | null;
+  unlocked: ReadonlySet<number>;
+}
+
+export async function updateFolder(id: number, p: UpdateFolderParams): Promise<void> {
+  const folders = await loadFolders();
+  if (!folders.some((f) => f.id === id)) throw new RepoError('not_found', 'folder');
+  const locked = lockedIds(folders, p.unlocked);
+  if (locked.has(id)) throw new RepoError('locked', 'folder is locked');
+  const sets: string[] = [];
+  const args: unknown[] = [];
+  const set = (column: string, value: unknown) => {
+    args.push(value);
+    sets.push(`${column} = $${args.length}`);
+  };
+  if (p.name !== undefined) {
+    const name = p.name.trim().slice(0, 60);
+    if (!name) throw new RepoError('invalid', 'name');
+    set('name', name);
+  }
+  if (p.color !== undefined) {
+    if (p.color !== null && !COLOR_RE.test(p.color)) throw new RepoError('invalid', 'color');
+    set('color', p.color);
+  }
+  if (p.parentId !== undefined) {
+    if (p.parentId !== null) {
+      if (!folders.some((f) => f.id === p.parentId)) throw new RepoError('not_found', 'parent');
+      if (subtreeIds(folders, id).includes(p.parentId)) throw new RepoError('invalid', 'cycle');
+      if (locked.has(p.parentId)) throw new RepoError('locked', 'parent is locked');
+    }
+    set('parent_id', p.parentId);
+  }
+  if (sets.length === 0) return;
+  args.push(id);
+  await query(`UPDATE folders SET ${sets.join(', ')} WHERE id = $${args.length}`, args);
+}
+
+export async function deleteFolder(id: number, unlocked: ReadonlySet<number>): Promise<void> {
+  const folders = await loadFolders();
+  if (!folders.some((f) => f.id === id)) throw new RepoError('not_found', 'folder');
+  if (lockedIds(folders, unlocked).has(id)) throw new RepoError('locked', 'folder is locked');
+  await query('DELETE FROM folders WHERE id = $1', [id]);
+}
+
+export async function checkFolderPassword(id: number, password: string): Promise<boolean> {
+  const rows = await query('SELECT password_hash FROM folders WHERE id = $1', [id]);
+  if (!rows[0]) throw new RepoError('not_found', 'folder');
+  const hash = rows[0].password_hash as string | null;
+  if (!hash) throw new RepoError('invalid', 'folder has no password');
+  return verifyPassword(password, hash);
+}
+
+export async function upcomingEvents(now: Date, horizonHours: number, unlocked: ReadonlySet<number>): Promise<NoteDto[]> {
+  const page = await listNotes({ filter: 'events', limit: 100, unlocked });
+  const end = now.getTime() + horizonHours * 3600 * 1000;
+  return page.notes.filter((n) => n.eventAt && new Date(n.eventAt).getTime() <= end && new Date(n.eventAt).getTime() >= now.getTime() - 3600 * 1000);
+}
+
+export async function pendingTasks(limit: number, unlocked: ReadonlySet<number>): Promise<NoteDto[]> {
+  return (await listNotes({ filter: 'tasks', limit, unlocked })).notes;
+}
+
+export async function folderName(id: number | null): Promise<string | null> {
+  if (id === null) return null;
+  const folders = await loadFolders();
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  const parts: string[] = [];
+  let cursor = byId.get(id);
+  for (let i = 0; cursor && i < 8; i += 1) {
+    parts.unshift(cursor.name);
+    cursor = cursor.parentId === null ? undefined : byId.get(cursor.parentId);
+  }
+  return parts.length ? parts.join(' · ') : null;
+}
+
+export async function getSetting(key: string): Promise<string | null> {
+  const rows = await query('SELECT value FROM settings WHERE key = $1', [key]);
+  return rows[0] ? String(rows[0].value) : null;
+}
+
+export async function setSetting(key: string, value: string): Promise<void> {
+  await query('INSERT INTO settings (key, value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value', [key, value]);
+}
+
+export interface ImportItem {
+  clientId: string;
+  body: string;
+  createdAt: Date;
+}
+
+export async function importNotes(items: ImportItem[], unlocked: ReadonlySet<number>): Promise<{ created: number; duplicates: number; hidden: number }> {
+  let created = 0;
+  let duplicates = 0;
+  let hidden = 0;
+  const folders = await loadFolders();
+  for (const item of items) {
+    try {
+      const r = await createNote({ clientId: item.clientId, body: item.body, source: 'whatsapp', createdAt: item.createdAt, unlocked }, folders);
+      if (r.duplicate) duplicates += 1;
+      else {
+        created += 1;
+        if (r.hiddenIn) hidden += 1;
+      }
+    } catch (e) {
+      if (!(e instanceof RepoError && e.code === 'invalid')) throw e;
+    }
+  }
+  return { created, duplicates, hidden };
+}

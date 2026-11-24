@@ -1,0 +1,42 @@
+export interface FolderAccessRow {
+  id: number;
+  parentId: number | null;
+  hasPassword: boolean;
+}
+
+export function lockedIds(folders: FolderAccessRow[], unlocked: ReadonlySet<number>): Set<number> {
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  const memo = new Map<number, boolean>();
+  const check = (id: number, depth = 0): boolean => {
+    const known = memo.get(id);
+    if (known !== undefined) return known;
+    const f = byId.get(id);
+    if (!f || depth > 32) return false;
+    const own = f.hasPassword && !unlocked.has(f.id);
+    const result = own || (f.parentId !== null && check(f.parentId, depth + 1));
+    memo.set(id, result);
+    return result;
+  };
+  const out = new Set<number>();
+  for (const f of folders) if (check(f.id)) out.add(f.id);
+  return out;
+}
+
+export function subtreeIds(folders: FolderAccessRow[], rootId: number): number[] {
+  const children = new Map<number, number[]>();
+  for (const f of folders) {
+    if (f.parentId === null) continue;
+    const list = children.get(f.parentId) ?? [];
+    list.push(f.id);
+    children.set(f.parentId, list);
+  }
+  const out: number[] = [];
+  const stack = [rootId];
+  while (stack.length > 0) {
+    const id = stack.pop() as number;
+    if (out.includes(id)) continue;
+    out.push(id);
+    stack.push(...(children.get(id) ?? []));
+  }
+  return out;
+}

@@ -1,0 +1,42 @@
+const CHORD = /^[A-G](?:#|b)?(?:maj7|maj|min7|min|m7|m6|m9|m|dim7|dim|aug|sus2|sus4|sus|add9|7|9|11|13|6|5)?(?:\/[A-G](?:#|b)?)?$/;
+const SEPARATORS = new Set(['-', '–', '|', '/']);
+
+export function isChord(token: string): boolean {
+  return CHORD.test(token);
+}
+
+export interface ChordSplit {
+  chords: string[];
+  rest: string;
+}
+
+export function leadingChords(body: string): ChordSplit | null {
+  const lines = body.split('\n');
+  const first = lines[0] ?? '';
+  const chords: string[] = [];
+  let pos = 0;
+  const step = /^[ \t]*([^\s,;]+)[,;]?/;
+  while (pos < first.length) {
+    const m = first.slice(pos).match(step);
+    if (!m) break;
+    const token = m[1];
+    if (isChord(token)) {
+      chords.push(token);
+    } else if (chords.length > 0 && SEPARATORS.has(token)) {
+      // separator between chords
+    } else {
+      break;
+    }
+    pos += m[0].length;
+  }
+  if (chords.length === 0) return null;
+  const afterFirst = first.slice(pos).replace(/^[\s,;:.|–-]+/, '');
+  const rest = [afterFirst, ...lines.slice(1)].join('\n').trim();
+  const onlyChords = chords.length >= 2 && rest.length === 0 && body.length <= 60;
+  if (chords.length >= 3 || onlyChords) return { chords, rest };
+  return null;
+}
+
+export function looksLikeChordNote(body: string): boolean {
+  return leadingChords(body) !== null;
+}
