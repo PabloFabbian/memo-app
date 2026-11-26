@@ -77,3 +77,11 @@ export interface ImportsDto {
   batches: ImportBatchDto[];
   legacy: number;
 }
+
+export interface StateDto {
+  folders: FolderDto[] | null;
+  stats: StatsDto;
+  scope: StatsDto | null;
+  home: HomeDto;
+  page: NotesPage | null;
+}

@@ -3,7 +3,9 @@ import { classify } from '@/lib/classify';
 import { leadingChords } from '@/lib/chords';
 import { parseEvent } from '@/lib/events';
 import { chatLabel, occurrences, parseWhatsApp } from '@/lib/whatsapp';
+import { matchRanges } from '@/lib/text';
 import { fromLocal, toLocal } from '@/lib/time';
+import { EMPTY_VIEW, HOME_VIEW, parseView, viewUrl, type View } from '@/lib/view';
 
 const now = fromLocal(2026, 11, 24, 10, 0);
 
@@ -251,5 +253,41 @@ describe('home time labels', () => {
     expect(t.sessionLabel(fromLocal(2026, 11, 27, 9, 0), true)).toBe('Vie 27 · 9:00');
     expect(t.untilLabel(fromLocal(2026, 11, 27, 9, 0), now)).toBe('Faltan 4 días');
     expect(t.untilLabel(fromLocal(2026, 11, 24, 9, 0), now)).toBe('Es mañana');
+  });
+});
+
+describe('search highlight', () => {
+  it('ignores accents and case', () => {
+    const text = 'Canción de la Mañana';
+    expect(matchRanges(text, 'cancion mana').map(([a, b]) => text.slice(a, b))).toEqual(['Canción', 'Maña']);
+  });
+
+  it('merges overlapping matches and ignores empty queries', () => {
+    expect(matchRanges('abcabc', 'abc ab')).toEqual([[0, 6]]);
+    expect(matchRanges('hola', '   ')).toEqual([]);
+  });
+});
+
+describe('view urls', () => {
+  const read = (v: View) => {
+    const sp = new URLSearchParams(viewUrl(v).slice(2));
+    return parseView((key) => sp.get(key) ?? undefined);
+  };
+
+  it('round-trips every kind of view', () => {
+    const views: View[] = [
+      HOME_VIEW,
+      EMPTY_VIEW,
+      { ...EMPTY_VIEW, folderId: 7 },
+      { ...EMPTY_VIEW, folderId: 7, filter: 'tasks' },
+      { ...EMPTY_VIEW, unfiled: true },
+      { ...EMPTY_VIEW, q: 'hola mundo' },
+    ];
+    for (const v of views) expect(read(v)).toEqual(v);
+  });
+
+  it('uses the home page only without parameters', () => {
+    expect(viewUrl(HOME_VIEW)).toBe('/');
+    expect(viewUrl(EMPTY_VIEW)).toBe('/?v=todo');
   });
 });

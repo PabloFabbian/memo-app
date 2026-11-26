@@ -231,7 +231,11 @@ export async function listNotes(params: ListParams): Promise<NotesPage> {
   };
 
   const scope = scopeClause(folders, locked, params.folderId, bind);
-  if (scope) where.push(scope);
+  const dated = typeof params.folderId === 'number' && !params.filter && folders.find((f) => f.id === params.folderId)?.key === 'eventos';
+  if (scope && dated) {
+    const open = locked.size > 0 ? ` AND (folder_id IS NULL OR NOT (folder_id = ANY(${bind([...locked])}::int[])))` : '';
+    where.push(`(${scope} OR (event_at IS NOT NULL${open}))`);
+  } else if (scope) where.push(scope);
 
   if (params.filter === 'tasks') where.push('is_task = true AND done = false');
   if (params.filter === 'events') where.push(`event_at IS NOT NULL AND event_at >= ${bind(new Date(Date.now() - 6 * 3600 * 1000))}`);

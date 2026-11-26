@@ -2,7 +2,7 @@
 
 Una web de notas, tareas y recordatorios para reemplazar el grupo de WhatsApp en el que estás solo.
 
-- **Inicio**: un campo grande para escribir, el resumen del día (próximo evento, objetivos de hoy, próxima sesión de la carpeta Psicóloga) y una grilla con tus carpetas. En el celular, la misma pantalla con pestañas Inicio, Bandeja, Eventos y Buscar.
+- **Inicio**: un campo grande para escribir, el resumen del día (próximo evento, objetivos de hoy, próxima sesión de la carpeta Psicóloga) y una grilla con tus carpetas. En el celular, la misma pantalla con pestañas Inicio, Bandeja, Eventos, Todo y Buscar. El Inicio llega ya con datos, sin saltos.
 - **Objetivos en Inicio**: cinco listas (Diarios, Materiales, Sociales, De año y Largo plazo) con casilleros, barra de progreso y un campo para agregar sin salir de la pantalla. Semanales, Mensuales y Extras siguen como carpetas, en «Otros plazos».
 - **Todo** es el feed completo ordenado por día, como un chat. Cada carpeta es un filtro, y la **Bandeja** junta lo que no se clasificó.
 - **Se clasifica sola** en carpetas (médico por especialidad, psicóloga, música, links, frases, objetivos, eventos). Si se equivoca, la movés con un toque.
@@ -154,11 +154,16 @@ Qué pasa con el grupo en sí: WhatsApp no permite que otra app lea o escriba ah
 
 **Con contraseña:** al crear la carpeta podés ponerle una (mínimo 4 caracteres). Mientras esté bloqueada, sus notas no aparecen en Todo, búsqueda, conteos ni bot. Se desbloquea 8 horas en ese navegador, o hasta tocar *Bloquear carpetas*. La contraseña no se puede cambiar después.
 
+**Eventos:** reúne toda nota con fecha y hora, esté en la carpeta que esté (cada nota muestra su carpeta). **Buscar** resalta lo encontrado, sin importar mayúsculas ni tildes. El botón **Atrás** del navegador o del celular vuelve a la sección anterior.
+
+**Actualización:** la app consulta de a un pedido por cambio de sección y se refresca sola cada minuto mientras la usás. Si pasan 3 minutos sin tocarla, deja de consultar hasta que vuelvas: así la base de Neon puede descansar.
+
 **Sin conexión:** podés escribir notas nuevas. Quedan marcadas "Sin enviar" y se mandan solas al volver internet. Editar, mover o borrar notas sí requiere conexión. Sin internet ves lo último que cargaste en ese dispositivo.
 
 ## 10. Seguridad: leelo
 
 - **Sin `APP_PASSWORD`, cualquiera que conozca la URL puede ver tus notas** (excepto las carpetas con contraseña). La URL no está enlazada ni indexada, pero no es un secreto fuerte. Para cerrarla del todo cargá `APP_PASSWORD` en Vercel y redesplegá: la web pide la contraseña una vez por dispositivo (180 días).
+- El Inicio se guarda en el dispositivo para abrir rápido o sin conexión. Al tocar *Bloquear carpetas* o *Salir* esa copia se borra.
 - Las carpetas con contraseña **ocultan** las notas dentro de la app, pero no las **cifran**: en la base de Neon el texto está en claro. Sirve para que nadie las vea desde la web, no contra alguien con acceso a tu cuenta de Neon o Vercel.
 - Los intentos fallidos de contraseña solo se frenan con una espera de menos de un segundo. Usá contraseñas largas.
 - El bot solo acepta tu ID de Telegram y exige el secreto del webhook.
@@ -202,7 +207,7 @@ Para forzar la base local aunque tengas `DATABASE_URL` en `.env.local`: `MN_DB=p
 ```
 src/app            páginas y rutas de la API
 src/components     interfaz (feed, barra lateral, diálogos, temas)
-src/lib            clasificador, fechas, acordes, importador de WhatsApp, base de datos, bot
+src/lib            clasificador, fechas, acordes, importador de WhatsApp, base de datos, bot, vistas y carga de estado (`state.ts`, `view.ts`)
 src/proxy.ts       contraseña global opcional
 public/sw.js       service worker (modo sin conexión)
 tests              tests con Vitest

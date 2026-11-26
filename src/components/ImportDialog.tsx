@@ -163,7 +163,7 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
   const hasPrevious = previous !== null && (previous.batches.length > 0 || previous.legacy > 0);
 
   return (
-    <Dialog title="Importar de WhatsApp" onClose={onClose} wide>
+    <Dialog title="Importar de WhatsApp" onClose={onClose} wide top>
       {result ? (
         <div className="flex flex-col gap-3">
           <p className="text-[15px]">

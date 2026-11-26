@@ -3,7 +3,7 @@
 import { Fragment, useState } from 'react';
 import { leadingChords } from '@/lib/chords';
 import { formatDuration, formatEvent, formatTime } from '@/lib/time';
-import { hostOf, pathPreview, stripUrls } from '@/lib/text';
+import { hostOf, matchRanges, pathPreview, stripUrls } from '@/lib/text';
 import type { FolderDto, NoteDto } from '@/lib/types';
 import { IconCheck, IconMic, IconMore } from './icons';
 
@@ -34,12 +34,35 @@ function cleanUrl(raw: string): string {
   return raw.replace(TRAILING, '');
 }
 
-function RichText({ text }: { text: string }) {
+function Marked({ text, query }: { text: string; query: string }) {
+  const ranges = query ? matchRanges(text, query) : [];
+  if (ranges.length === 0) return <>{text}</>;
+  const out: React.ReactNode[] = [];
+  let at = 0;
+  ranges.forEach(([from, to], i) => {
+    if (from > at) out.push(text.slice(at, from));
+    out.push(
+      <mark key={i} className="hl">
+        {text.slice(from, to)}
+      </mark>,
+    );
+    at = to;
+  });
+  if (at < text.length) out.push(text.slice(at));
+  return <>{out}</>;
+}
+
+function RichText({ text, query }: { text: string; query: string }) {
   const parts = text.split(URL_SPLIT);
   return (
     <>
       {parts.map((part, i) => {
-        if (i % 2 === 0) return <Fragment key={i}>{part}</Fragment>;
+        if (i % 2 === 0)
+          return (
+            <Fragment key={i}>
+              <Marked text={part} query={query} />
+            </Fragment>
+          );
         const url = cleanUrl(part);
         const trail = part.slice(url.length);
         return (
@@ -78,12 +101,14 @@ export function NoteRow({
   showUnfiled,
   colors,
   actions,
+  query,
 }: {
   note: RowNote;
   label: FolderDto | null;
   showUnfiled: boolean;
   colors: RowColors;
   actions: RowActions;
+  query: string;
 }) {
   const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -116,13 +141,13 @@ export function NoteRow({
           {chords.rest && <span className="pl-1 text-[16px]">{chords.rest}</span>}
         </span>
       ) : (
-        <RichText text={note.body} />
+        <RichText text={note.body} query={query} />
       )}
     </div>
   );
 
   return (
-    <article className={`fn group ${note.pending ? 'opacity-60' : ''}`} data-note-id={note.id}>
+    <article className={`fn group ${note.pending ? 'nrise opacity-60' : ''}`} data-note-id={note.id}>
       <time dateTime={note.createdAt} className="tm">
         {formatTime(new Date(note.createdAt))}
       </time>

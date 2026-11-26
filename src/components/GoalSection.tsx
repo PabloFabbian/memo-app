@@ -134,11 +134,13 @@ export function GoalSection(p: GoalSectionProps) {
   );
 
   if (!p.desktop) {
+    const shown = p.lists.filter((l) => l.total > 0 || (p.queued[l.folderId]?.length ?? 0) > 0 || open[l.key] === true);
+    const quiet = p.lists.filter((l) => !shown.includes(l));
     return (
       <section aria-label="Objetivos" className="pb-5">
         <h2 className="pb-2 text-[13px] font-medium text-muted">Objetivos</h2>
         <div className="flex flex-col gap-2.5">
-          {p.lists.map((list) => {
+          {shown.map((list) => {
             const isOpen = open[list.key] === true;
             return (
               <div key={list.key} className="gcard" style={{ ['--a' as string]: list.color }}>
@@ -166,6 +168,18 @@ export function GoalSection(p: GoalSectionProps) {
               </div>
             );
           })}
+          {quiet.length > 0 && (
+            <div className="gcard">
+              <h3 className="pb-2.5 text-[15px] font-bold tracking-tight">Sin objetivos todavía</h3>
+              <div className="flex flex-wrap gap-2">
+                {quiet.map((list) => (
+                  <button key={list.key} type="button" className="pill" onClick={() => setOpen((prev) => ({ ...prev, [list.key]: true }))}>
+                    {list.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {otherTerms}
         </div>
       </section>

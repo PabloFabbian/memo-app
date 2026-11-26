@@ -705,3 +705,86 @@ dialog {
     outline: none;
   }
 }
+
+@keyframes vfade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes nrise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes dlgin {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bdfade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.hl {
+  padding: 0 1px;
+  background: color-mix(in srgb, var(--fg) 16%, transparent);
+  border-radius: 3px;
+  color: inherit;
+}
+
+[data-theme='contraste'] .hl {
+  background: #ffe14d;
+  color: #000;
+}
+
+:is(.pill, .tab, .mc, .hc, .sumrow, .sumcol, .cb, .gi, .btn-dark, .btn-dash, .roundbtn, .more, .ft, .lkc):active:not(:disabled) {
+  opacity: 0.72;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.pill, .tab, .mc, .hc, .sumrow, .sumcol, .cb, .gi, .btn-dark, .btn-dash, .roundbtn, .more, .ft, .lkc) {
+    transition:
+      transform 0.14s ease-out,
+      opacity 0.14s ease-out,
+      background-color 0.14s,
+      border-color 0.14s;
+  }
+  :is(.pill, .tab, .cb, .btn-dark, .btn-dash, .roundbtn, .more, .ft):active:not(:disabled) {
+    transform: scale(0.96);
+  }
+  :is(.mc, .hc, .sumrow, .sumcol, .gi, .lkc):active:not(:disabled) {
+    transform: scale(0.985);
+  }
+  .vfade {
+    animation: vfade 0.16s ease-out;
+  }
+  .nrise {
+    animation: nrise 0.18s ease-out;
+  }
+  dialog[open] {
+    animation: dlgin 0.16s ease-out;
+  }
+  dialog[open]::backdrop {
+    animation: bdfade 0.16s ease-out;
+  }
+}

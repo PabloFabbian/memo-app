@@ -4,10 +4,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { lockedIds, subtreeIds } from '@/lib/access';
 import * as api from '@/lib/client/api';
 import { ApiError, NetworkError } from '@/lib/client/api';
-import { clearSnapshots, newClientId, readOutbox, readSnapshot, saveSnapshot, writeOutbox, type OutboxItem } from '@/lib/client/storage';
+import { clearPageCache, clearSnapshots, newClientId, readOutbox, readSnapshot, saveSnapshot, writeOutbox, type OutboxItem } from '@/lib/client/storage';
 import { SEED_FOLDERS, UNFILED_COLOR } from '@/lib/seed';
 import { dayKey, dayLabel, formatTime } from '@/lib/time';
-import type { FolderDto, HomeDto, NoteDto, StatsDto } from '@/lib/types';
+import type { FolderDto, HomeDto, NoteDto, StateDto, StatsDto } from '@/lib/types';
+import { EMPTY_VIEW, HOME_VIEW, parseView, sameBase, viewUrl, type View } from '@/lib/view';
 import { Composer } from './Composer';
 import { FolderDialog } from './FolderDialog';
 import { Home } from './Home';
@@ -17,25 +18,25 @@ import { NoteRow, type RowActions, type RowColors, type RowNote } from './NoteRo
 import { Sidebar } from './Sidebar';
 import { ThemePicker } from './ThemePicker';
 import { UnlockDialog } from './UnlockDialog';
-import { IconBack, IconCalendar, IconHome, IconInbox, IconLock, IconMore, IconSearch } from './icons';
-
-export interface View {
-  home: boolean;
-  folderId: number | null;
-  unfiled: boolean;
-  filter: 'tasks' | null;
-  q: string;
-}
+import { IconBack, IconCalendar, IconHome, IconInbox, IconLines, IconLock, IconMore, IconSearch } from './icons';
 
 type Status = 'loading' | 'ready' | 'offline' | 'locked' | 'error';
-const EMPTY_VIEW: View = { home: false, folderId: null, unfiled: false, filter: null, q: '' };
-const HOME_VIEW: View = { ...EMPTY_VIEW, home: true };
+
+interface ViewData {
+  notes: NoteDto[];
+  next: string | null;
+  scope: StatsDto | null;
+}
+
+const IDLE_MS = 3 * 60 * 1000;
+const POLL_MS = 60 * 1000;
+const FRESH_MS = 20 * 1000;
 
 const viewKey = (v: View) => (v.home ? 'home' : `${v.unfiled ? 'none' : (v.folderId ?? 'all')}:${v.filter ?? ''}`);
 const scopeOf = (v: View): number | 'none' | null => (v.unfiled ? 'none' : v.folderId);
 const seedColor = (key: string) => SEED_FOLDERS.find((f) => f.key === key)?.color ?? UNFILED_COLOR;
 
-function useDesktop(): boolean {
+function useDesktop(initial: boolean): boolean {
   return useSyncExternalStore(
     (cb) => {
       const m = window.matchMedia('(min-width: 768px)');
@@ -43,7 +44,7 @@ function useDesktop(): boolean {
       return () => m.removeEventListener('change', cb);
     },
     () => window.matchMedia('(min-width: 768px)').matches,
-    () => true,
+    () => initial,
   );
 }
 
@@ -77,20 +78,31 @@ function flipInLists(h: HomeDto, note: NoteDto): HomeDto {
   });
 }
 
-export function Workspace({ appName, initialView, authEnabled }: { appName: string; initialView: View; authEnabled: boolean }) {
+interface WorkspaceProps {
+  appName: string;
+  initialView: View;
+  initial: StateDto | null;
+  initialNow: string;
+  initialDesktop: boolean;
+  authEnabled: boolean;
+}
+
+export function Workspace({ appName, initialView, initial, initialNow, initialDesktop, authEnabled }: WorkspaceProps) {
   const [view, setView] = useState<View>(initialView);
   const [qInput, setQInput] = useState(initialView.q);
-  const [folders, setFolders] = useState<FolderDto[]>([]);
-  const [notes, setNotes] = useState<NoteDto[]>([]);
-  const [next, setNext] = useState<string | null>(null);
-  const [stats, setStats] = useState<StatsDto | null>(null);
-  const [scopeStats, setScopeStats] = useState<StatsDto | null>(null);
-  const [status, setStatus] = useState<Status>('loading');
+  const [folders, setFolders] = useState<FolderDto[]>(initial?.folders ?? []);
+  const [notes, setNotes] = useState<NoteDto[]>(initial?.page?.notes ?? []);
+  const [next, setNext] = useState<string | null>(initial?.page?.next ?? null);
+  const [stats, setStats] = useState<StatsDto | null>(initial?.stats ?? null);
+  const [scopeStats, setScopeStats] = useState<StatsDto | null>(initial?.scope ?? null);
+  const [status, setStatus] = useState<Status>(initial ? 'ready' : 'loading');
   const [outbox, setOutbox] = useState<OutboxItem[]>([]);
-  const [home, setHome] = useState<HomeDto | null>(null);
+  const [home, setHome] = useState<HomeDto | null>(initial?.home ?? null);
   const [synced, setSynced] = useState<Date | null>(null);
+  const [clock, setClock] = useState(() => new Date(initialNow));
   const [searchOpen, setSearchOpen] = useState(initialView.q !== '');
-  const desktop = useDesktop();
+  const [navigated, setNavigated] = useState(false);
+  const desktop = useDesktop(initialDesktop);
   const [toast, setToast] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [online, setOnline] = useState(true);
@@ -108,6 +120,12 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
   const anchor = useRef<number | null>(null);
   const reqId = useRef(0);
   const flushing = useRef(false);
+  const refreshing = useRef(false);
+  const refreshAgain = useRef(false);
+  const cache = useRef(new Map<string, ViewData>());
+  const fresh = useRef(initial !== null && Date.now() - new Date(initialNow).getTime() < FRESH_MS);
+  const lastView = useRef<View | null>(null);
+  const lastActive = useRef(Date.now());
   const unlockThen = useRef<number | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const viewRef = useRef(view);
@@ -138,39 +156,44 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
     toastTimer.current = setTimeout(() => setToast(null), 3800);
   }, []);
 
-  const refreshStats = useCallback(async () => {
-    const v = viewRef.current;
-    const scope = scopeOf(v);
-    const [all, part, h] = await Promise.all([
-      api.fetchStats().catch(() => null),
-      scope === null ? Promise.resolve(null) : api.fetchStats(scope).catch(() => null),
-      api.fetchHome().catch(() => null),
-    ]);
-    if (viewRef.current !== v) return;
-    if (all) setStats(all);
-    if (h) setHome(h);
-    setScopeStats(scope === null ? null : part);
+  const touch = useCallback(() => cache.current.clear(), []);
+
+  const applyState = useCallback((state: StateDto, scoped: boolean) => {
+    if (state.folders) setFolders(state.folders);
+    setStats(state.stats);
+    setHome(state.home);
+    setScopeStats(scoped ? state.scope : null);
   }, []);
+
+  const refresh = useCallback(async () => {
+    if (refreshing.current) {
+      refreshAgain.current = true;
+      return;
+    }
+    refreshing.current = true;
+    try {
+      do {
+        refreshAgain.current = false;
+        const v = viewRef.current;
+        const state = await api.fetchState({ ...v, notes: false, folders: true }).catch(() => null);
+        if (state && viewRef.current === v) applyState(state, scopeOf(v) !== null);
+      } while (refreshAgain.current);
+    } finally {
+      refreshing.current = false;
+    }
+  }, [applyState]);
 
   const refreshFolders = useCallback(() => api.fetchFolders().then(setFolders).catch(() => {}), []);
 
   const loadFirst = useCallback(
     async (v: View, mode: 'initial' | 'silent' = 'initial') => {
       const id = ++reqId.current;
-      const scope = scopeOf(v);
+      const scoped = scopeOf(v) !== null;
       try {
-        const [page, fl, all, part, h] = await Promise.all([
-          v.home ? Promise.resolve(null) : api.fetchNotes({ ...v, limit: 40 }),
-          api.fetchFolders(),
-          api.fetchStats().catch(() => null),
-          scope === null ? Promise.resolve(null) : api.fetchStats(scope).catch(() => null),
-          api.fetchHome().catch(() => null),
-        ]);
+        const state = await api.fetchState({ ...v, limit: 40, notes: !v.home, folders: true });
         if (id !== reqId.current) return;
-        setFolders(fl);
-        if (all) setStats(all);
-        if (h) setHome(h);
-        setScopeStats(scope === null ? null : part);
+        applyState(state, scoped);
+        const page = state.page;
         if (page) {
           if (mode === 'silent') setNotes((prev) => mergeFirstPage(prev, page.notes));
           else {
@@ -185,14 +208,16 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
         setStatus('ready');
         setOnline(true);
         setSynced(new Date());
-        if (!v.q && mode === 'initial') {
+        if (!v.q) {
+          const data: ViewData = { notes: page?.notes ?? [], next: page?.next ?? null, scope: scoped ? state.scope : null };
+          cache.current.set(viewKey(v), data);
           saveSnapshot(viewKey(v), {
-            folders: fl,
-            notes: page?.notes ?? [],
-            next: page?.next ?? null,
-            stats: all ?? undefined,
-            scope: part ?? undefined,
-            home: h ?? undefined,
+            folders: state.folders ?? foldersRef.current,
+            notes: data.notes,
+            next: data.next,
+            stats: state.stats,
+            scope: data.scope ?? undefined,
+            home: state.home,
           });
         }
       } catch (e) {
@@ -224,10 +249,18 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
         if (mode === 'initial') setStatus('error');
       }
     },
-    [refreshFolders],
+    [applyState, refreshFolders],
   );
 
   useEffect(() => {
+    setOutbox(readOutbox());
+    if (initial) {
+      if (fresh.current) {
+        setSynced(new Date(initialNow));
+        saveSnapshot(viewKey(initialView), { folders: initial.folders ?? [], notes: [], next: null, stats: initial.stats, home: initial.home });
+      }
+      return;
+    }
     const snap = initialView.q ? null : readSnapshot(viewKey(initialView));
     if (snap) {
       setFolders(snap.folders);
@@ -238,20 +271,39 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
       setScopeStats(snap.scope ?? null);
       setStatus('ready');
     }
-    setOutbox(readOutbox());
-  }, [initialView]);
+  }, [initial, initialNow, initialView]);
 
   useEffect(() => {
+    const prev = lastView.current;
+    lastView.current = view;
+    if (prev === null && fresh.current) return;
     void loadFirst(view);
-    const params = new URLSearchParams();
-    if (view.unfiled) params.set('f', 'none');
-    else if (view.folderId !== null) params.set('f', String(view.folderId));
-    if (view.filter) params.set('t', view.filter);
-    if (view.q) params.set('q', view.q);
-    if (!view.home && params.size === 0) params.set('v', 'todo');
-    const qs = params.toString();
-    window.history.replaceState(null, '', qs ? `/?${qs}` : '/');
+    const url = viewUrl(view);
+    if (url !== `${window.location.pathname}${window.location.search}`) {
+      const replace = prev === null || (prev.q !== '' && view.q !== '' && sameBase(prev, view));
+      if (replace) window.history.replaceState(null, '', url);
+      else window.history.pushState(null, '', url);
+    }
   }, [view, loadFirst]);
+
+  useEffect(() => {
+    const onPop = () => {
+      const sp = new URLSearchParams(window.location.search);
+      const v = parseView((key) => sp.get(key) ?? undefined);
+      setQInput(v.q);
+      setSearchOpen(v.q !== '');
+      setView(v);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  useEffect(() => {
+    const tick = () => setClock(new Date());
+    tick();
+    const timer = setInterval(tick, 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(() => setView((v) => (v.q === qInput.trim() ? v : { ...v, q: qInput.trim(), home: qInput.trim() ? false : v.home })), 280);
@@ -261,8 +313,9 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
   const insertCreated = useCallback(
     (note: NoteDto) => {
       const v = viewRef.current;
+      touch();
       setHome((h) => (h ? addToLists(h, note) : h));
-      void refreshStats();
+      void refresh();
       if (v.home || v.q) return;
       if (v.filter === 'tasks' && !(note.isTask && !note.done)) return;
       if (v.unfiled && note.folderId !== null) return;
@@ -270,7 +323,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
       stickBottom.current = true;
       setNotes((prev) => (prev.some((n) => n.id === note.id) ? prev : [note, ...prev]));
     },
-    [refreshStats],
+    [refresh, touch],
   );
 
   const flush = useCallback(async () => {
@@ -300,11 +353,11 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
           showToast(e instanceof ApiError && e.code === 'locked' ? 'Esa carpeta está bloqueada: nota descartada.' : 'No se pudo guardar una nota.');
         }
       }
-      if (sent) void refreshFolders();
+      if (sent) void refresh();
     } finally {
       flushing.current = false;
     }
-  }, [insertCreated, showToast, refreshFolders]);
+  }, [insertCreated, showToast, refresh]);
 
   useEffect(() => {
     void flush();
@@ -312,10 +365,17 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
       if (readOutbox().length > 0) void flush();
     }, 15000);
     const poll = setInterval(() => {
-      if (document.visibilityState === 'visible' && readOutbox().length === 0) void loadFirst(viewRef.current, 'silent');
-    }, 45000);
+      const idle = Date.now() - lastActive.current > IDLE_MS;
+      if (document.visibilityState === 'visible' && !idle && readOutbox().length === 0) void loadFirst(viewRef.current, 'silent');
+    }, POLL_MS);
+    const activity = () => {
+      const gap = Date.now() - lastActive.current;
+      lastActive.current = Date.now();
+      if (gap > IDLE_MS && document.visibilityState === 'visible') void loadFirst(viewRef.current, 'silent');
+    };
     const wake = () => {
       if (document.visibilityState !== 'visible') return;
+      lastActive.current = Date.now();
       void flush();
       void loadFirst(viewRef.current, 'silent');
     };
@@ -325,11 +385,15 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
     };
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('online', goOnline);
+    window.addEventListener('pointerdown', activity, { passive: true });
+    window.addEventListener('keydown', activity);
     return () => {
       clearInterval(retry);
       clearInterval(poll);
       document.removeEventListener('visibilitychange', wake);
       window.removeEventListener('online', goOnline);
+      window.removeEventListener('pointerdown', activity);
+      window.removeEventListener('keydown', activity);
     };
   }, [flush, loadFirst]);
 
@@ -344,6 +408,37 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
       anchor.current = null;
     }
   }, [notes, outbox, status, view.home]);
+
+  const swapped = useRef<View | null>(null);
+  useLayoutEffect(() => {
+    const prev = swapped.current;
+    swapped.current = view;
+    if (prev === null) return;
+    setNavigated(true);
+    if (view.home) return;
+    if (view.q) {
+      if (!prev.q) {
+        setNotes([]);
+        setNext(null);
+        setStatus('loading');
+      }
+      return;
+    }
+    const key = viewKey(view);
+    const snap = cache.current.has(key) ? null : readSnapshot(key);
+    const hit: ViewData | null = cache.current.get(key) ?? (snap ? { notes: snap.notes, next: snap.next, scope: snap.scope ?? null } : null);
+    if (hit) {
+      stickBottom.current = true;
+      setNotes(hit.notes);
+      setNext(hit.next);
+      setScopeStats(hit.scope);
+      setStatus('ready');
+    } else {
+      setNotes([]);
+      setNext(null);
+      setStatus('loading');
+    }
+  }, [view]);
 
   const select = (patch: Partial<View>) => {
     setView((v) => ({ ...EMPTY_VIEW, q: v.q, ...patch }));
@@ -423,6 +518,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
   const mutate = async (fn: () => Promise<void>) => {
     try {
       await fn();
+      touch();
     } catch (e) {
       showToast(e instanceof NetworkError ? 'Sin conexión. Probá de nuevo cuando vuelva.' : e instanceof ApiError && e.code === 'locked' ? 'La carpeta está bloqueada.' : 'No se pudo completar la acción.');
     }
@@ -434,7 +530,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
       setHome((h) => (h ? flipInLists(h, note) : h));
       try {
         await api.patchNote(note.id, { done: !note.done });
-        void refreshStats();
+        void refresh();
       } catch (e) {
         setHome(before);
         throw e;
@@ -447,7 +543,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
         replaceNote({ ...n, done: !n.done });
         try {
           replaceNote(await api.patchNote(n.id, { done: !n.done }));
-          void refreshStats();
+          void refresh();
         } catch (e) {
           replaceNote(n);
           throw e;
@@ -456,7 +552,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
     toggleTask: (n) =>
       mutate(async () => {
         replaceNote(await api.patchNote(n.id, { isTask: !n.isTask }));
-        void refreshStats();
+        void refresh();
       }),
     move: (n) => setMoveTarget(n),
     edit: async (n, body) => {
@@ -471,8 +567,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
       mutate(async () => {
         await api.removeNote(n.id);
         setNotes((prev) => prev.filter((x) => x.id !== n.id));
-        void refreshFolders();
-        void refreshStats();
+        void refresh();
       }),
     openFolder: (id) => {
       const f = byId.get(id);
@@ -490,8 +585,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
       const leaves = (v.unfiled && folderId !== null) || (v.folderId !== null && !subtreeIds(foldersRef.current, v.folderId).includes(folderId ?? -1));
       if (leaves) setNotes((prev) => prev.filter((n) => n.id !== note.id));
       else replaceNote(updated);
-      void refreshFolders();
-      void refreshStats();
+      void refresh();
     });
   };
 
@@ -508,6 +602,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
     create: async (v: { name: string; parentId: number | null; color: string | null; password: string | null }) => {
       try {
         setFolders(await api.createFolder(v));
+        touch();
         setFolderDialog(null);
         return null;
       } catch (e) {
@@ -517,6 +612,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
     update: async (id: number, v: { name: string; parentId: number | null; color: string | null }) => {
       try {
         setFolders(await api.updateFolder(id, v));
+        touch();
         setFolderDialog(null);
         return null;
       } catch (e) {
@@ -526,6 +622,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
     remove: async (id: number) => {
       try {
         setFolders(await api.deleteFolder(id));
+        touch();
         setFolderDialog(null);
         const gone = viewRef.current.folderId !== null && subtreeIds(foldersRef.current, id).includes(viewRef.current.folderId);
         if (gone) setView(HOME_VIEW);
@@ -547,6 +644,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
       showToast(errorText(e));
       return false;
     }
+    touch();
     setUnlockTarget(null);
     setQInput('');
     setView({ ...EMPTY_VIEW, folderId: unlockThen.current ?? target.id });
@@ -562,6 +660,8 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
       return;
     }
     clearSnapshots();
+    touch();
+    void clearPageCache();
     setNotes([]);
     setQInput('');
     setView(HOME_VIEW);
@@ -569,6 +669,8 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
 
   const logout = async () => {
     clearSnapshots();
+    touch();
+    await clearPageCache();
     try {
       await api.logout();
     } finally {
@@ -588,6 +690,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
 
   const openAll = () => {
     setQInput('');
+    setSearchOpen(false);
     select({ q: '' });
   };
 
@@ -625,7 +728,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
       pending: true,
     }));
 
-  const now = new Date();
+  const now = clock;
   const groups: { key: string; label: string; items: RowNote[] }[] = [];
   for (const n of [...ordered, ...pending]) {
     const d = new Date(n.createdAt);
@@ -721,6 +824,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
               </header>
               <Home
                 desktop={desktop}
+                fade={navigated}
                 now={now}
                 folders={folders}
                 stats={stats}
@@ -809,7 +913,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
                 )}
               </header>
 
-              <div ref={scrollRef} className="scroll-thin min-h-0 flex-1 overflow-y-auto">
+              <div key={`${viewKey(view)}${view.q ? ':q' : ''}`} ref={scrollRef} className={`scroll-thin min-h-0 flex-1 overflow-y-auto ${navigated ? 'vfade' : ''}`}>
                 <div className="flex w-full flex-col px-5 pb-4 md:px-12">
                   {status === 'locked' ? (
                     <div className="mt-16 flex flex-col items-center gap-3 text-center">
@@ -860,6 +964,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
                               showUnfiled={n.folderId === null && !scoped}
                               colors={colors}
                               actions={actions}
+                              query={view.q}
                             />
                           ))}
                         </section>
@@ -886,7 +991,11 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
               <IconCalendar width={24} height={24} />
               Eventos
             </button>
-            <button type="button" className="tab" aria-current={!view.home && !scoped && searchOpen} onClick={openSearch}>
+            <button type="button" className="tab" aria-current={!view.home && !scoped && view.filter === null && !searchOpen && !view.q} onClick={openAll}>
+              <IconLines width={24} height={24} />
+              Todo
+            </button>
+            <button type="button" className="tab" aria-current={!view.home && !scoped && (searchOpen || view.q !== '')} onClick={openSearch}>
               <IconSearch width={24} height={24} />
               Buscar
             </button>
@@ -901,7 +1010,11 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
       )}
 
       {themeOpen && <ThemePicker onClose={() => setThemeOpen(false)} />}
-      {importOpen && <ImportDialog onClose={() => setImportOpen(false)} onDone={() => void loadFirst(viewRef.current)} />}
+      {importOpen && <ImportDialog onClose={() => setImportOpen(false)} onDone={() => {
+            touch();
+            void loadFirst(viewRef.current);
+          }}
+        />}
       {folderDialog && (
         <FolderDialog
           folders={folders}

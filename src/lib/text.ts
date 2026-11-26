@@ -2,6 +2,39 @@ export function normalize(input: string): string {
   return input.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
+export function matchRanges(text: string, query: string): [number, number][] {
+  const words = [...new Set(normalize(query).split(/\s+/).filter(Boolean))].slice(0, 6);
+  if (words.length === 0) return [];
+  let flat = '';
+  const origin: number[] = [];
+  let at = 0;
+  for (const ch of text) {
+    const n = normalize(ch);
+    for (let i = 0; i < n.length; i += 1) origin.push(at);
+    flat += n;
+    at += ch.length;
+  }
+  const found: [number, number][] = [];
+  for (const word of words) {
+    let from = flat.indexOf(word);
+    while (from !== -1) {
+      const last = from + word.length - 1;
+      const endChar = origin[last];
+      const endLen = String.fromCodePoint(text.codePointAt(endChar) ?? 0).length;
+      found.push([origin[from], endChar + endLen]);
+      from = flat.indexOf(word, from + word.length);
+    }
+  }
+  found.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const merged: [number, number][] = [];
+  for (const range of found) {
+    const prev = merged[merged.length - 1];
+    if (prev && range[0] <= prev[1]) prev[1] = Math.max(prev[1], range[1]);
+    else merged.push([range[0], range[1]]);
+  }
+  return merged;
+}
+
 const URL_RE = /https?:\/\/[^\s<>"]+/gi;
 const TRAILING = /[).,;:!?\]}'"]+$/;
 

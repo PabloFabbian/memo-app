@@ -1,22 +1,38 @@
-import { Workspace, type View } from '@/components/Workspace';
+import { headers } from 'next/headers';
+import { Workspace } from '@/components/Workspace';
 import { APP_NAME } from '@/lib/config';
+import { unlockedSet } from '@/lib/http';
+import { loadState } from '@/lib/state';
+import type { StateDto } from '@/lib/types';
+import { parseView } from '@/lib/view';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-  const raw = one(sp.f);
-  const unfiled = raw === 'none';
-  const f = Number(raw);
-  const q = (one(sp.q) ?? '').slice(0, 100);
-  const home = raw === undefined && one(sp.t) === undefined && q === '' && one(sp.v) !== 'todo';
-  const initialView: View = {
-    home,
-    folderId: !unfiled && Number.isInteger(f) && f > 0 ? f : null,
-    unfiled,
-    filter: one(sp.t) === 'tasks' ? 'tasks' : null,
-    q,
-  };
-  return <Workspace appName={APP_NAME} initialView={initialView} authEnabled={Boolean(process.env.APP_PASSWORD)} />;
+  const initialView = parseView((key) => one(sp[key]));
+
+  const h = await headers();
+  const mobile = h.get('sec-ch-ua-mobile') === '?1' || /Mobi|iPhone|iPod/i.test(h.get('user-agent') ?? '');
+
+  let initial: StateDto | null = null;
+  if (initialView.home) {
+    try {
+      initial = await loadState({ unlocked: await unlockedSet(), notes: false, folders: true });
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  return (
+    <Workspace
+      appName={APP_NAME}
+      initialView={initialView}
+      initial={initial}
+      initialNow={new Date().toISOString()}
+      initialDesktop={!mobile}
+      authEnabled={Boolean(process.env.APP_PASSWORD)}
+    />
+  );
 }

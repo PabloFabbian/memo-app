@@ -56,6 +56,15 @@ export function clearSnapshots(): void {
   } catch {}
 }
 
+export async function clearPageCache(): Promise<void> {
+  try {
+    if (typeof caches === 'undefined') return;
+    await caches.delete('mn-pages-v1');
+    const cache = await caches.open('mn-pages-v1');
+    await cache.add('/offline.html');
+  } catch {}
+}
+
 export function newClientId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return `web:${crypto.randomUUID()}`;
   return `web:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;

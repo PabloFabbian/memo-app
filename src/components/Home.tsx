@@ -23,6 +23,7 @@ const DESCRIPTIONS: Record<string, string> = {
 
 export interface HomeProps {
   desktop: boolean;
+  fade: boolean;
   now: Date;
   folders: FolderDto[];
   stats: StatsDto | null;
@@ -150,7 +151,7 @@ export function Home(p: HomeProps) {
   if (!p.desktop) {
     return (
       <>
-        <div className="scroll-thin min-h-0 flex-1 overflow-y-auto p-5">
+        <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto p-5 ${p.fade ? 'vfade' : ''}`}>
           <span className="text-[13px] text-muted">{date}</span>
           <div className="flex flex-col pt-3 pb-4">
             {mobileRows.map((r) => (
@@ -227,7 +228,7 @@ export function Home(p: HomeProps) {
   }
 
   return (
-    <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-12 pt-9 pb-14">
+    <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto px-12 pt-9 pb-14 ${p.fade ? 'vfade' : ''}`}>
       <div className="flex items-center justify-between gap-3 pb-1">
         <span className="text-[13px] text-muted">{date}</span>
         {unfiled > 0 ? (

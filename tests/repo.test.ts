@@ -302,4 +302,40 @@ describe('repo (pglite)', () => {
     const after = await repo.listNotes({ q: 'ordenar mis ideas del taller', unlocked: none });
     expect(after.notes[0].isTask).toBe(true);
   });
+  it('gathers every dated note in the Eventos folder, except those in locked folders', async () => {
+    const folders = await repo.listFolders(none);
+    const eventos = folders.find((f) => f.key === 'eventos')!;
+    const medico = folders.find((f) => f.key === 'medico')!;
+    const dated = await repo.createNote({ clientId: 'ev-1', body: 'Control con la nutricionista mañana 9:00', source: 'web', folderId: medico.id, unlocked: none });
+    const plain = await repo.createNote({ clientId: 'ev-2', body: 'Receta de la nutricionista guardada', source: 'web', folderId: medico.id, unlocked: none });
+    const vault = await repo.createFolder({ name: 'Reservada con fechas', password: 'clave123', unlocked: none });
+    const open = new Set([vault.id]);
+    const secret = await repo.createNote({ clientId: 'ev-3', body: 'Estudio privado mañana 8:00', source: 'web', folderId: vault.id, unlocked: open });
+
+    const list = await repo.listNotes({ folderId: eventos.id, unlocked: none });
+    const ids = list.notes.map((n) => n.id);
+    expect(ids).toContain(dated.note!.id);
+    expect(ids).not.toContain(plain.note!.id);
+    expect(ids).not.toContain(secret.note!.id);
+    expect((await repo.listNotes({ folderId: eventos.id, unlocked: open })).notes.map((n) => n.id)).toContain(secret.note!.id);
+    expect((await repo.listNotes({ folderId: eventos.id, filter: 'tasks', unlocked: none })).notes.map((n) => n.id)).not.toContain(dated.note!.id);
+  });
+
+  it('loads folders, counters, home and the first page in a single call', async () => {
+    const { loadState } = await import('@/lib/state');
+    const full = await loadState({ unlocked: none, folderId: 'none', limit: 5, notes: true, folders: true });
+    expect(full.folders?.length).toBeGreaterThan(15);
+    expect(full.scope).not.toBeNull();
+    expect(full.home.lists.length).toBe(5);
+    expect(full.page?.notes.length).toBeLessThanOrEqual(5);
+
+    const light = await loadState({ unlocked: none, notes: false, folders: false });
+    expect(light.page).toBeNull();
+    expect(light.folders).toBeNull();
+    expect(light.scope).toBeNull();
+    expect(light.stats.total).toBeGreaterThan(0);
+
+    const locked = (await repo.listFolders(none)).find((f) => f.hasPassword && f.locked)!;
+    await expect(loadState({ unlocked: none, folderId: locked.id, notes: true, folders: true })).rejects.toThrow();
+  });
 });

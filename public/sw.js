@@ -1,6 +1,7 @@
 const PAGES = 'mn-pages-v1';
 const ASSETS = 'mn-assets-v1';
 const OFFLINE = '/offline.html';
+const SLOW_MS = 2000;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(PAGES).then((cache) => cache.add(OFFLINE)).then(() => self.skipWaiting()));
@@ -23,17 +24,20 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) return;
 
   if (req.mode === 'navigate') {
+    const network = fetch(req).then((res) => {
+      if (res.ok && !res.redirected) {
+        const copy = res.clone();
+        caches.open(PAGES).then((cache) => cache.put(url.pathname, copy));
+      }
+      return res;
+    });
+    const timeout = new Promise((resolve) => setTimeout(resolve, SLOW_MS, null));
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok && !res.redirected) {
-            const copy = res.clone();
-            caches.open(PAGES).then((cache) => cache.put(url.pathname, copy));
-          }
-          return res;
-        })
+      Promise.race([network, timeout])
+        .then(async (res) => res || (await caches.match(url.pathname)) || network)
         .catch(async () => (await caches.match(url.pathname)) || (await caches.match(OFFLINE))),
     );
+    event.waitUntil(network.catch(() => {}));
     return;
   }
 
