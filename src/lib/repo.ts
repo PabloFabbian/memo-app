@@ -5,7 +5,7 @@ import { query, type Row } from './db';
 import { hashPassword, verifyPassword } from './session';
 import { clampText, escapeLike, normalize } from './text';
 import { startOfDay } from './time';
-import type { CreateResult, FolderDto, FolderSource, HomeDto, NoteDto, NoteFilter, NotesPage, Source } from './types';
+import type { CreateResult, FolderDto, FolderSource, HomeDto, HomeList, ImportsDto, NoteDto, NoteFilter, NotesPage, Source } from './types';
 
 export class RepoError extends Error {
   constructor(
@@ -18,6 +18,8 @@ export class RepoError extends Error {
 
 const MAX_BODY = 20000;
 const DEFAULT_COLOR = '#6B6B6B';
+const GOAL_LISTS = ['diarios', 'materiales', 'sociales', 'anuales', 'largo_plazo'];
+const GOAL_LIST_LIMIT = 6;
 
 interface FolderRow extends FolderAccessRow {
   key: string | null;
@@ -52,6 +54,12 @@ function effectiveColor(folders: Map<number, FolderRow>, id: number): string {
     cursor = cursor.parentId === null ? undefined : folders.get(cursor.parentId);
   }
   return DEFAULT_COLOR;
+}
+
+function inGoals(folders: FolderRow[], id: number | null): boolean {
+  if (id === null) return false;
+  const root = folders.find((f) => f.key === 'objetivos');
+  return root !== undefined && subtreeIds(folders, root.id).includes(id);
 }
 
 const iso = (v: unknown): string => (v instanceof Date ? v : new Date(String(v))).toISOString();
@@ -179,18 +187,36 @@ export async function homeSummary(unlocked: ReadonlySet<number>, now: Date = new
     return rows[0] ? toNote(rows[0]) : null;
   };
 
-  const goalIds = visible('objetivos.diarios');
-  let goals = { done: 0, total: 0 };
-  if (goalIds) {
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  const listFor = async (name: string): Promise<HomeList | null> => {
+    const folder = folders.find((f) => f.key === `objetivos.${name}`);
+    if (!folder || locked.has(folder.id)) return null;
+    const args: unknown[] = [subtreeIds(folders, folder.id).filter((id) => !locked.has(id))];
+    let scope = 'is_task = true AND folder_id = ANY($1::int[])';
+    if (name === 'diarios') {
+      args.push(startOfDay(now));
+      scope += ' AND (done = false OR updated_at >= $2)';
+    }
     const rows = await query(
-      `SELECT (count(*) FILTER (WHERE done))::int AS done, count(*)::int AS total FROM notes WHERE is_task = true AND folder_id = ANY($1::int[]) AND (done = false OR updated_at >= $2)`,
-      [goalIds, startOfDay(now)],
+      `SELECT ${NOTE_COLUMNS}, (count(*) OVER ())::int AS total, (count(*) FILTER (WHERE done) OVER ())::int AS done_count
+       FROM notes WHERE ${scope} ORDER BY done ASC, created_at DESC, id DESC LIMIT ${GOAL_LIST_LIMIT}`,
+      args,
     );
-    goals = { done: Number(rows[0].done), total: Number(rows[0].total) };
-  }
+    return {
+      key: String(folder.key),
+      folderId: folder.id,
+      name: folder.name,
+      color: effectiveColor(byId, folder.id),
+      done: rows[0] ? Number(rows[0].done_count) : 0,
+      total: rows[0] ? Number(rows[0].total) : 0,
+      items: rows.map(toNote),
+    };
+  };
 
-  const [nextEvent, session] = await Promise.all([nextEventIn('any'), nextEventIn(visible('psicologa'))]);
-  return { nextEvent, session, goals };
+  const [nextEvent, session, found] = await Promise.all([nextEventIn('any'), nextEventIn(visible('psicologa')), Promise.all(GOAL_LISTS.map(listFor))]);
+  const lists = found.filter((l): l is HomeList => l !== null);
+  const daily = lists.find((l) => l.key === 'objetivos.diarios');
+  return { nextEvent, session, goals: { done: daily?.done ?? 0, total: daily?.total ?? 0 }, lists };
 }
 
 export async function listNotes(params: ListParams): Promise<NotesPage> {
@@ -244,6 +270,7 @@ export interface CreateParams {
   folderId?: number | null;
   audioFileId?: string | null;
   audioSeconds?: number | null;
+  importBatch?: string | null;
   unlocked: ReadonlySet<number>;
 }
 
@@ -276,10 +303,24 @@ export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Prom
   }
 
   const rows = await query(
-    `INSERT INTO notes (client_id, body, body_norm, folder_id, folder_source, source, is_task, event_at, event_has_time, audio_file_id, audio_seconds, created_at, updated_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12)
+    `INSERT INTO notes (client_id, body, body_norm, folder_id, folder_source, source, is_task, event_at, event_has_time, audio_file_id, audio_seconds, created_at, updated_at, import_batch)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12,$13)
      ON CONFLICT (client_id) DO NOTHING RETURNING ${NOTE_COLUMNS}`,
-    [p.clientId, c.body, normalize(c.body), folderId, source, p.source, c.isTask, c.eventAt, c.eventHasTime, p.audioFileId ?? null, p.audioSeconds ?? null, when],
+    [
+      p.clientId,
+      c.body,
+      normalize(c.body),
+      folderId,
+      source,
+      p.source,
+      c.isTask || inGoals(folders, folderId),
+      c.eventAt,
+      c.eventHasTime,
+      p.audioFileId ?? null,
+      p.audioSeconds ?? null,
+      when,
+      p.importBatch ?? null,
+    ],
   );
   if (rows.length === 0) {
     const existing = await findByClientId(p.clientId);
@@ -336,6 +377,7 @@ export async function updateNote(id: number, p: UpdateParams): Promise<NoteDto> 
       const target = folders.find((f) => f.id === p.folderId);
       if (!target) throw new RepoError('not_found', 'folder');
       if (lockedIds(folders, p.unlocked).has(target.id)) throw new RepoError('locked', 'folder is locked');
+      if (p.isTask === undefined && inGoals(folders, target.id)) set('is_task', true);
     }
     set('folder_id', p.folderId);
     set('folder_source', 'manual');
@@ -502,14 +544,18 @@ export interface ImportItem {
   createdAt: Date;
 }
 
-export async function importNotes(items: ImportItem[], unlocked: ReadonlySet<number>): Promise<{ created: number; duplicates: number; hidden: number }> {
+export async function importNotes(
+  items: ImportItem[],
+  unlocked: ReadonlySet<number>,
+  batch: string | null = null,
+): Promise<{ created: number; duplicates: number; hidden: number }> {
   let created = 0;
   let duplicates = 0;
   let hidden = 0;
   const folders = await loadFolders();
   for (const item of items) {
     try {
-      const r = await createNote({ clientId: item.clientId, body: item.body, source: 'whatsapp', createdAt: item.createdAt, unlocked }, folders);
+      const r = await createNote({ clientId: item.clientId, body: item.body, source: 'whatsapp', createdAt: item.createdAt, importBatch: batch, unlocked }, folders);
       if (r.duplicate) duplicates += 1;
       else {
         created += 1;
@@ -520,4 +566,47 @@ export async function importNotes(items: ImportItem[], unlocked: ReadonlySet<num
     }
   }
   return { created, duplicates, hidden };
+}
+
+export async function listImports(unlocked: ReadonlySet<number>): Promise<ImportsDto> {
+  const locked = lockedIds(await loadFolders(), unlocked);
+  const args: unknown[] = [];
+  let visible = '';
+  if (locked.size > 0) {
+    args.push([...locked]);
+    visible = 'AND (folder_id IS NULL OR NOT (folder_id = ANY($1::int[])))';
+  }
+  const rows = await query(
+    `SELECT import_batch AS name, count(*)::int AS n, min(created_at) AS first_at, max(created_at) AS last_at
+     FROM notes WHERE source = 'whatsapp' ${visible} GROUP BY import_batch ORDER BY max(created_at) DESC`,
+    args,
+  );
+  const batches = rows
+    .filter((r) => r.name !== null)
+    .map((r) => ({ name: String(r.name), count: Number(r.n), first: iso(r.first_at), last: iso(r.last_at) }));
+  const legacy = Number(rows.find((r) => r.name === null)?.n ?? 0);
+  return { batches, legacy };
+}
+
+export async function deleteImports(
+  target: { batch: string } | { legacy: true },
+  unlocked: ReadonlySet<number>,
+): Promise<{ deleted: number; skipped: number }> {
+  const locked = lockedIds(await loadFolders(), unlocked);
+  const args: unknown[] = [];
+  let where = `source = 'whatsapp' AND import_batch IS NULL`;
+  if ('batch' in target) {
+    args.push(target.batch);
+    where = `source = 'whatsapp' AND import_batch = $1`;
+  }
+  let skipped = 0;
+  let removable = where;
+  if (locked.size > 0) {
+    args.push([...locked]);
+    const idx = `$${args.length}::int[]`;
+    skipped = Number((await query(`SELECT count(*)::int AS n FROM notes WHERE ${where} AND folder_id = ANY(${idx})`, args))[0].n);
+    removable = `${where} AND (folder_id IS NULL OR NOT (folder_id = ANY(${idx})))`;
+  }
+  const rows = await query(`WITH gone AS (DELETE FROM notes WHERE ${removable} RETURNING 1) SELECT count(*)::int AS n FROM gone`, args);
+  return { deleted: Number(rows[0].n), skipped };
 }

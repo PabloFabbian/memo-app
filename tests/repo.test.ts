@@ -170,7 +170,136 @@ describe('repo (pglite)', () => {
     expect(await rootKeys()).toEqual(expected);
     await query(`UPDATE folders SET position = 500 - id WHERE parent_id IS NULL`);
     expect(await rootKeys()).not.toEqual(expected);
-    for (const statement of MIGRATIONS[MIGRATIONS.length - 1]) await query(statement);
+    for (const statement of MIGRATIONS[2]) await query(statement);
     expect(await rootKeys()).toEqual(expected);
+  });
+
+  const LIST_KEYS = ['objetivos.diarios', 'objetivos.materiales', 'objetivos.sociales', 'objetivos.anuales', 'objetivos.largo_plazo'];
+
+  it('seeds the objetivos lists in the requested order', async () => {
+    const kids = (await repo.listFolders(none)).filter((f) => f.key?.startsWith('objetivos.')).sort((a, b) => a.position - b.position);
+    expect(kids.map((f) => f.key)).toEqual([...LIST_KEYS, 'objetivos.semanales', 'objetivos.mensuales', 'objetivos.extras']);
+    expect(kids.map((f) => f.name).slice(0, 5)).toEqual(['Diarios', 'Materiales', 'Sociales', 'De año', 'Largo plazo']);
+  });
+
+  it('keeps every note of the objetivos lists tickable', async () => {
+    const folders = await repo.listFolders(none);
+    const tagged = await repo.createNote({ clientId: 'gt-1', body: 'Quiero entender mejor mis finanzas #obj', source: 'web', unlocked: none });
+    expect(tagged.note?.isTask).toBe(true);
+    expect(tagged.note?.folderId).toBe(folders.find((f) => f.key === 'objetivos.extras')?.id);
+    const plain = await repo.createNote({ clientId: 'gt-2', body: 'Una idea para organizar la semana', source: 'web', unlocked: none });
+    expect(plain.note?.isTask).toBe(false);
+    const sociales = folders.find((f) => f.key === 'objetivos.sociales')!;
+    const moved = await repo.updateNote(plain.note!.id, { folderId: sociales.id, unlocked: none });
+    expect(moved.isTask).toBe(true);
+    const manual = await repo.createNote({ clientId: 'gt-3', body: 'Cena con la familia', source: 'web', folderId: sociales.id, unlocked: none });
+    expect(manual.note?.isTask).toBe(true);
+  });
+
+  it('builds the goal lists for the home screen', async () => {
+    const mk = (id: string, body: string) => repo.createNote({ clientId: id, body, source: 'web', unlocked: none });
+    const a = await mk('gl-1', 'Ahorrar para la notebook #material');
+    const b = await mk('gl-2', 'Cambiar el monitor #material');
+    await mk('gl-3', 'Aprender japonés #largo');
+    await mk('gl-4', 'Terminar la carrera #año');
+    await repo.updateNote(a.note!.id, { done: true, unlocked: none });
+
+    const home = await repo.homeSummary(none);
+    expect(home.lists.map((l) => l.key)).toEqual(LIST_KEYS);
+    const materiales = home.lists.find((l) => l.key === 'objetivos.materiales')!;
+    expect(materiales.name).toBe('Materiales');
+    expect(materiales.total).toBe(2);
+    expect(materiales.done).toBe(1);
+    expect(materiales.items.map((n) => n.id)).toEqual([b.note!.id, a.note!.id]);
+    expect(home.lists.find((l) => l.key === 'objetivos.largo_plazo')?.total).toBe(1);
+    expect(home.lists.find((l) => l.key === 'objetivos.anuales')?.name).toBe('De año');
+    const daily = home.lists.find((l) => l.key === 'objetivos.diarios')!;
+    expect(home.goals).toEqual({ done: daily.done, total: daily.total });
+    expect(materiales.items.every((n) => n.isTask)).toBe(true);
+  });
+
+  it('shows only today for finished daily goals and caps each list', async () => {
+    const { query } = await import('@/lib/db');
+    const folders = await repo.listFolders(none);
+    const diarios = folders.find((f) => f.key === 'objetivos.diarios')!;
+    const old = await repo.createNote({ clientId: 'dg-old', body: 'Estirar diez minutos', source: 'web', folderId: diarios.id, unlocked: none });
+    await repo.updateNote(old.note!.id, { done: true, unlocked: none });
+    await query(`UPDATE notes SET updated_at = now() - interval '3 days' WHERE id = $1`, [old.note!.id]);
+    const home = await repo.homeSummary(none);
+    const daily = home.lists.find((l) => l.key === 'objetivos.diarios')!;
+    expect(daily.items.some((n) => n.id === old.note!.id)).toBe(false);
+
+    for (let i = 0; i < 8; i += 1) await repo.createNote({ clientId: `cap-${i}`, body: `Meta social ${i}`, source: 'web', folderId: folders.find((f) => f.key === 'objetivos.sociales')!.id, unlocked: none });
+    const capped = (await repo.homeSummary(none)).lists.find((l) => l.key === 'objetivos.sociales')!;
+    expect(capped.items.length).toBe(6);
+    expect(capped.total).toBeGreaterThanOrEqual(8);
+  });
+
+  it('hides protected lists from the home screen until unlocked', async () => {
+    const { query } = await import('@/lib/db');
+    const sociales = (await repo.listFolders(none)).find((f) => f.key === 'objetivos.sociales')!;
+    await query(`UPDATE folders SET password_hash = 'x:y' WHERE id = $1`, [sociales.id]);
+    expect((await repo.homeSummary(none)).lists.map((l) => l.key)).not.toContain('objetivos.sociales');
+    expect((await repo.homeSummary(new Set([sociales.id]))).lists.map((l) => l.key)).toContain('objetivos.sociales');
+    await query(`UPDATE folders SET password_hash = NULL WHERE id = $1`, [sociales.id]);
+  });
+
+  it('tracks imported chats by name and deletes them without touching protected folders', async () => {
+    const at = (m: number) => new Date(Date.UTC(2026, 2, 4, 12, m));
+    const before = await repo.listImports(none);
+    const a = await repo.importNotes(
+      [
+        { clientId: 'ib-a1', body: 'Primer mensaje del chat A', createdAt: at(0) },
+        { clientId: 'ib-a2', body: 'Segundo mensaje del chat A', createdAt: at(1) },
+      ],
+      none,
+      'Chat A',
+    );
+    expect(a.created).toBe(2);
+    await repo.importNotes([{ clientId: 'ib-b1', body: 'Mensaje del chat B', createdAt: at(2) }], none, 'Chat B');
+    await repo.importNotes([{ clientId: 'ib-l1', body: 'Mensaje viejo sin nombre', createdAt: at(3) }], none);
+
+    const listed = await repo.listImports(none);
+    expect(listed.batches.find((b) => b.name === 'Chat A')?.count).toBe(2);
+    expect(listed.batches.find((b) => b.name === 'Chat B')?.count).toBe(1);
+    expect(listed.legacy).toBe(before.legacy + 1);
+
+    const hiddenFolder = await repo.createFolder({ name: 'Oculta de importados', password: 'clave123', unlocked: none });
+    const open = new Set([hiddenFolder.id]);
+    const secret = await repo.createNote({ clientId: 'ib-s1', body: 'Importado y protegido', source: 'web', unlocked: open, folderId: hiddenFolder.id });
+    const { query } = await import('@/lib/db');
+    await query(`UPDATE notes SET source = 'whatsapp', import_batch = 'Chat A' WHERE id = $1`, [secret.note!.id]);
+    expect((await repo.listImports(none)).batches.find((b) => b.name === 'Chat A')?.count).toBe(2);
+
+    const removed = await repo.deleteImports({ batch: 'Chat A' }, none);
+    expect(removed).toEqual({ deleted: 2, skipped: 1 });
+    expect((await repo.listImports(open)).batches.find((b) => b.name === 'Chat A')?.count).toBe(1);
+    expect((await repo.listImports(none)).batches.find((b) => b.name === 'Chat A')).toBeUndefined();
+    expect((await repo.listImports(none)).batches.find((b) => b.name === 'Chat B')?.count).toBe(1);
+
+    const legacy = await repo.deleteImports({ legacy: true }, none);
+    expect(legacy.deleted).toBe(before.legacy + 1);
+    expect((await repo.listImports(none)).legacy).toBe(0);
+    expect((await repo.listImports(none)).batches.find((b) => b.name === 'Chat B')?.count).toBe(1);
+  });
+
+  it('adds the objetivos lists to databases created before them', async () => {
+    const { query } = await import('@/lib/db');
+    const { MIGRATIONS } = await import('@/lib/schema');
+    const extras = (await repo.listFolders(none)).find((f) => f.key === 'objetivos.extras')!;
+    await query(`DELETE FROM folders WHERE key IN ('objetivos.materiales', 'objetivos.sociales', 'objetivos.largo_plazo')`);
+    await query(`UPDATE folders SET name = 'Anuales', position = 40 WHERE key = 'objetivos.anuales'`);
+    const idea = await repo.createNote({ clientId: 'mg-1', body: 'Quiero ordenar mis ideas del taller', source: 'web', folderId: extras.id, unlocked: none });
+    await query(`UPDATE notes SET is_task = false WHERE id = $1`, [idea.note!.id]);
+
+    for (const statement of MIGRATIONS[4]) await query(statement);
+    for (const statement of MIGRATIONS[4]) await query(statement);
+
+    const kids = (await repo.listFolders(none)).filter((f) => f.key?.startsWith('objetivos.')).sort((a, b) => a.position - b.position);
+    expect(kids.map((f) => f.key)).toEqual([...LIST_KEYS, 'objetivos.semanales', 'objetivos.mensuales', 'objetivos.extras']);
+    expect(kids.find((f) => f.key === 'objetivos.anuales')?.name).toBe('De año');
+    expect(kids.find((f) => f.key === 'objetivos.largo_plazo')?.color).toBe('#2FA866');
+    const after = await repo.listNotes({ q: 'ordenar mis ideas del taller', unlocked: none });
+    expect(after.notes[0].isTask).toBe(true);
   });
 });

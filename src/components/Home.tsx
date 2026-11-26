@@ -6,13 +6,14 @@ import { eventWhen, longDate, sessionLabel, untilLabel } from '@/lib/time';
 import type { FolderDto, HomeDto, NoteDto, StatsDto } from '@/lib/types';
 import { Composer } from './Composer';
 import { FolderIcon } from './folderIcon';
+import { GoalSection } from './GoalSection';
 import { IconInbox, IconLock, IconLogout, IconPalette, IconPlus, IconUnlock, IconUpload } from './icons';
 
 const DRAFT = 'mn_draft';
 
 const DESCRIPTIONS: Record<string, string> = {
   psicologa: 'Temas, ejercicios y mensajes',
-  objetivos: 'Diarios, semanales y anuales',
+  objetivos: 'Diarios, materiales, sociales y más',
   frases: 'Para mover entre carpetas',
   musica: 'Acordes, letras y grabaciones',
   eventos: 'Próximos y calendario',
@@ -28,7 +29,10 @@ export interface HomeProps {
   home: HomeDto | null;
   anyUnlocked: boolean;
   authEnabled: boolean;
+  queued: Record<number, string[]>;
   onSubmit: (body: string) => void;
+  onToggleGoal: (note: NoteDto) => void;
+  onAddGoal: (folderId: number, body: string) => void;
   onUnfiled: () => void;
   onFolder: (f: FolderDto) => void;
   onKey: (key: string) => void;
@@ -92,6 +96,7 @@ export function Home(p: HomeProps) {
   const byKey = (key: string) => p.folders.find((f) => f.key === key);
   const unfiled = p.stats?.unfiled ?? 0;
   const goals = p.home?.goals ?? { done: 0, total: 0 };
+  const lists = p.home?.lists ?? [];
   const nextEvent = p.home?.nextEvent ?? null;
   const session = p.home?.session ?? null;
   const date = longDate(p.now);
@@ -129,6 +134,18 @@ export function Home(p: HomeProps) {
   ];
 
   const secondary = 'flex min-h-11 w-full items-center gap-3 rounded-[var(--rc)] px-2 text-left text-[15px] hover:bg-surface';
+  const goalSection = (
+    <GoalSection
+      desktop={p.desktop}
+      lists={lists}
+      folders={p.folders}
+      queued={p.queued}
+      onToggle={p.onToggleGoal}
+      onAdd={p.onAddGoal}
+      onOpen={p.onFolder}
+      onOpenKey={p.onKey}
+    />
+  );
 
   if (!p.desktop) {
     return (
@@ -146,6 +163,7 @@ export function Home(p: HomeProps) {
               </button>
             ))}
           </div>
+          {goalSection}
           <div className="grid grid-cols-2 gap-3">
             <button type="button" className="mc tint" style={{ ['--a' as string]: UNFILED_COLOR }} onClick={p.onUnfiled}>
               <span className="flex items-start justify-between">
@@ -237,6 +255,8 @@ export function Home(p: HomeProps) {
           </button>
         ))}
       </div>
+
+      {goalSection}
 
       <div className="hscroll" role="region" aria-label="Carpetas" tabIndex={0}>
         <div className="hgrid">

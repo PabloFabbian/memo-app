@@ -626,3 +626,82 @@ dialog {
     white-space: nowrap;
   }
 }
+
+@layer components {
+  .ggrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    align-items: stretch;
+  }
+  @media (max-width: 1099px) {
+    .ggrid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .gcard {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 14px 16px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+  }
+  @media (min-width: 768px) {
+    .gcard {
+      padding: 18px 20px 16px;
+    }
+  }
+  .gbar {
+    display: block;
+    height: 4px;
+    overflow: hidden;
+    background: var(--surface-2);
+    border-radius: 999px;
+  }
+  .gbar > span {
+    display: block;
+    height: 100%;
+    background: var(--a);
+    border-radius: inherit;
+    transition: width 0.25s;
+  }
+  .gi {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 6px;
+    text-align: left;
+    border-radius: var(--rc);
+  }
+  button.gi:hover {
+    background: var(--surface);
+  }
+  .gi[aria-checked='true'] .cb {
+    background: var(--btn-bg);
+    border-color: var(--btn-bg);
+  }
+  .gadd {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    background: transparent;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--rc);
+    color: var(--fg);
+    font-size: 16px;
+  }
+  @media (min-width: 768px) {
+    .gadd {
+      font-size: 14px;
+    }
+  }
+  .gadd:focus {
+    border-style: solid;
+    border-color: var(--fg);
+    outline: none;
+  }
+}

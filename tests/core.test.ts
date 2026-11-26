@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { classify } from '@/lib/classify';
 import { leadingChords } from '@/lib/chords';
 import { parseEvent } from '@/lib/events';
-import { occurrences, parseWhatsApp } from '@/lib/whatsapp';
+import { chatLabel, occurrences, parseWhatsApp } from '@/lib/whatsapp';
 import { fromLocal, toLocal } from '@/lib/time';
 
 const now = fromLocal(2026, 11, 24, 10, 0);
@@ -65,6 +65,18 @@ describe('classify', () => {
   it('task goes to objetivos', () => expect(k('Comprar yerba')).toBe('objetivos.extras'));
   it('daily task', () => expect(k('Hacer ejercicio todos los días')).toBe('objetivos.diarios'));
   it('plain stays unclassified', () => expect(k('Hoy me sentí raro pero bien')).toBeNull());
+  it('social task', () => expect(k('Llamar a mamá')).toBe('objetivos.sociales'));
+  it('material task', () => expect(k('Comprar una guitarra')).toBe('objetivos.materiales'));
+  it('year task', () => expect(k('Terminar la carrera este año')).toBe('objetivos.anuales'));
+  it('long term via #obj', () => expect(k('Aprender inglés a largo plazo #obj')).toBe('objetivos.largo_plazo'));
+  it('goal tags pick the list and are stripped', () => {
+    expect(k('correr 5k #diario')).toBe('objetivos.diarios');
+    expect(k('ahorrar para el auto #material')).toBe('objetivos.materiales');
+    expect(k('ver a los chicos #social')).toBe('objetivos.sociales');
+    expect(k('hacer un viaje largo #año')).toBe('objetivos.anuales');
+    expect(k('vivir en el sur #largo')).toBe('objetivos.largo_plazo');
+    expect(classify('correr 5k #diario', now).body).toBe('correr 5k');
+  });
   it('plain note', () => expect(classify('Una idea suelta sobre el diseño', now).folderSource).toBe('none'));
   it('tag forces folder and is stripped', () => {
     const c = classify('algo importante #psico', now);
@@ -108,6 +120,123 @@ describe('whatsapp', () => {
   it('bracket date-first with seconds', () => {
     const r = parseWhatsApp('[18/11/2026, 14:22:10] Pablo: hola');
     expect(r.messages.length).toBe(1);
+  });
+});
+
+describe('whatsapp formats and order', () => {
+  const clock = fromLocal(2026, 11, 25, 21, 0);
+  const parse = (raw: string, order?: 'dmy' | 'mdy') => parseWhatsApp(raw, { now: clock, order });
+  const stamp = (r: ReturnType<typeof parseWhatsApp>, i: number) => {
+    const p = toLocal(r.messages[i].at);
+    return [p.y, p.m, p.d, p.hh, p.mm];
+  };
+
+  it('splits and sorts month-first exports', () => {
+    const r = parse(
+      ['11/25/26, 9:15 PM - Pablo: Comprar yerba', 'segunda línea', '11/26/26, 8:03 AM - Pablo: Llamar', '3/4/26, 8:03 AM - Pablo: marzo o abril'].join('\n'),
+    );
+    expect(r.order).toBe('mdy');
+    expect(r.ambiguous).toBe(false);
+    expect(r.reordered).toBe(true);
+    expect(r.messages.map((m) => m.text)).toEqual(['marzo o abril', 'Comprar yerba\nsegunda línea', 'Llamar']);
+    expect(stamp(r, 0)).toEqual([2026, 3, 4, 8, 3]);
+    expect(stamp(r, 1)).toEqual([2026, 11, 25, 21, 15]);
+  });
+
+  it('reads dotted, hyphenated and ISO dates in every header style', () => {
+    const lines = [
+      '25.11.26, 21:15 - Pablo: hola',
+      '25-11-2026 21:15 - Pablo: hola',
+      '2026-11-25 21:15 - Pablo: hola',
+      '[2026-11-25, 21:15:03] Pablo: hola',
+      '[25.11.2026 21:15:03] Pablo: hola',
+      '[21:15:03, 25/11/2026] Pablo: hola',
+      '25.11.26, 21:15 – Pablo: hola',
+    ];
+    for (const line of lines) {
+      const r = parse(line);
+      expect(r.messages.length, line).toBe(1);
+      expect(stamp(r, 0), line).toEqual([2026, 11, 25, 21, 15]);
+    }
+  });
+
+  it('reads 12 hour exports with narrow no-break spaces', () => {
+    const us = parse('[11/25/26, 9:15:03 PM] Pablo: hola\n[11/26/26, 12:05:00 AM] Pablo: chau');
+    expect(us.order).toBe('mdy');
+    expect(stamp(us, 0)).toEqual([2026, 11, 25, 21, 15]);
+    expect(stamp(us, 1)).toEqual([2026, 11, 26, 0, 5]);
+    const es = parse('25/11/26, 9:15 p. m. - Pablo: hola');
+    expect(stamp(es, 0)).toEqual([2026, 11, 25, 21, 15]);
+  });
+
+  it('takes day-first when a day is above 12', () => {
+    const r = parse('13/11/26 10:00 - Pablo: a\n2/12/26 11:00 - Pablo: b');
+    expect(r.order).toBe('dmy');
+    expect(r.ambiguous).toBe(false);
+    expect(stamp(r, 1)).toEqual([2026, 12, 2, 11, 0]);
+  });
+
+  it('uses chronological order to tell the formats apart', () => {
+    const r = parse('1/2/26 10:00 - A: uno\n2/1/26 10:00 - A: dos');
+    expect(r.order).toBe('mdy');
+    expect(r.ambiguous).toBe(false);
+    expect(r.reordered).toBe(false);
+  });
+
+  it('uses dates in the future to break a tie', () => {
+    expect(parse('12/11/26, 8:03 AM - Pablo: x').order).toBe('dmy');
+    expect(parse('11/12/26, 8:03 AM - Pablo: x').order).toBe('mdy');
+  });
+
+  it('flags small ambiguous files and honours a forced order', () => {
+    const raw = '3/4/26, 8:03 AM - Pablo: uno\n5/4/26, 8:03 AM - Pablo: dos';
+    const auto = parse(raw);
+    expect(auto.ambiguous).toBe(true);
+    expect(auto.order).toBe('dmy');
+    expect(stamp(auto, 0)).toEqual([2026, 4, 3, 8, 3]);
+    const forced = parse(raw, 'mdy');
+    expect(forced.order).toBe('mdy');
+    expect(forced.detected).toBe('dmy');
+    expect(stamp(forced, 0)).toEqual([2026, 3, 4, 8, 3]);
+  });
+
+  it('keeps same-minute messages in file order when sorting', () => {
+    const r = parse('25/11/26 10:01 - A: tercero\n25/11/26 10:00 - A: primero\n25/11/26 10:00 - A: segundo');
+    expect(r.reordered).toBe(true);
+    expect(r.messages.map((m) => m.text)).toEqual(['primero', 'segundo', 'tercero']);
+  });
+
+  it('skips english media and system lines', () => {
+    const r = parse(
+      [
+        '11/25/26, 9:15 PM - Pablo: <Media omitted>',
+        '11/25/26, 9:16 PM - Pablo: image omitted',
+        '11/25/26, 9:17 PM - Pablo: This message was deleted',
+        '11/25/26, 9:18 PM - Messages and calls are end-to-end encrypted.',
+        '11/25/26, 9:19 PM - Pablo: IMG-20261125-WA0001.jpg (file attached)',
+        '11/25/26, 9:20 PM - Pablo: hola',
+      ].join('\n'),
+    );
+    expect(r.messages.map((m) => m.text)).toEqual(['hola']);
+    expect(r.skipped).toBe(5);
+  });
+
+  it('counts header-looking lines that do not fit the forced order', () => {
+    const r = parse('11/25/26, 9:15 PM - Pablo: a\n11/26/26, 9:15 PM - Pablo: b', 'dmy');
+    expect(r.mismatched).toBe(2);
+    expect(r.messages.length).toBe(0);
+  });
+
+  it('knows when the date order does not matter', () => {
+    expect(parse('2026-11-25 21:15 - Pablo: hola').orderMatters).toBe(false);
+    expect(parse('25/11/26 21:15 - Pablo: hola').orderMatters).toBe(true);
+  });
+
+  it('names a chat after its file', () => {
+    expect(chatLabel('WhatsApp Chat with Mati (1).txt')).toBe('WhatsApp Chat with Mati');
+    expect(chatLabel('Chat de WhatsApp con  Ana.txt')).toBe('Chat de WhatsApp con Ana');
+    expect(chatLabel('_chat.txt')).toBe('Chat de WhatsApp');
+    expect(chatLabel('')).toBe('Chat de WhatsApp');
   });
 });
 

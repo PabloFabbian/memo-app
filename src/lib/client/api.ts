@@ -1,4 +1,4 @@
-import type { CreateResult, FolderDto, HomeDto, NoteDto, NoteFilter, NotesPage, StatsDto } from '../types';
+import type { CreateResult, FolderDto, HomeDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StatsDto } from '../types';
 
 export class ApiError extends Error {
   constructor(
@@ -75,7 +75,12 @@ export const unlockFolder = (id: number, password: string) =>
 
 export const lockAll = () => request<{ ok: true }>('/api/lock', { method: 'POST' });
 
-export const importItems = (items: { at: string; text: string; occ: number }[]) =>
-  request<{ created: number; duplicates: number; hidden: number }>('/api/import', { method: 'POST', body: JSON.stringify({ items }) });
+export const importItems = (items: { at: string; text: string; occ: number }[], batch: string) =>
+  request<{ created: number; duplicates: number; hidden: number }>('/api/import', { method: 'POST', body: JSON.stringify({ items, batch }) });
+
+export const fetchImports = () => request<ImportsDto>('/api/import');
+
+export const deleteImports = (target: { batch: string } | { legacy: true }) =>
+  request<{ deleted: number; skipped: number }>('/api/import', { method: 'DELETE', body: JSON.stringify(target) });
 
 export const logout = () => request<{ ok: true }>('/api/auth', { method: 'DELETE' });

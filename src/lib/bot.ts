@@ -22,6 +22,7 @@ export interface TgUpdate {
 const HELP = [
   'Mandame cualquier texto o nota de voz y lo guardo.',
   'Tags opcionales: #psico #musica #medico #frase #link #obj #tarea',
+  'Objetivos: #diario #material #social #año #largo',
   '/hoy – eventos de las próximas 48 hs',
   '/pendientes – tareas sin completar',
 ].join('\n');

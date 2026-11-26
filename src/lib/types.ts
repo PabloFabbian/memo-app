@@ -49,8 +49,31 @@ export interface StatsDto {
   pending: number;
 }
 
+export interface HomeList {
+  key: string;
+  folderId: number;
+  name: string;
+  color: string;
+  done: number;
+  total: number;
+  items: NoteDto[];
+}
+
 export interface HomeDto {
   nextEvent: NoteDto | null;
   session: NoteDto | null;
   goals: { done: number; total: number };
+  lists: HomeList[];
+}
+
+export interface ImportBatchDto {
+  name: string;
+  count: number;
+  first: string;
+  last: string;
+}
+
+export interface ImportsDto {
+  batches: ImportBatchDto[];
+  legacy: number;
 }

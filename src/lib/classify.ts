@@ -17,6 +17,16 @@ const TAGS: Record<string, string | null> = {
   obj: 'objetivos.extras',
   objetivo: 'objetivos.extras',
   objetivos: 'objetivos.extras',
+  diario: 'objetivos.diarios',
+  diarios: 'objetivos.diarios',
+  material: 'objetivos.materiales',
+  materiales: 'objetivos.materiales',
+  social: 'objetivos.sociales',
+  sociales: 'objetivos.sociales',
+  ano: 'objetivos.anuales',
+  anual: 'objetivos.anuales',
+  largo: 'objetivos.largo_plazo',
+  largoplazo: 'objetivos.largo_plazo',
   frase: 'frases',
   frases: 'frases',
   musica: 'musica',
@@ -68,11 +78,19 @@ function stripCheckbox(body: string): string {
   return body.replace(CHECKBOX, '').trim();
 }
 
+const SOCIAL =
+  /\b(amig[oa]s?|juntad[ao]s?|juntarme|familia|mama|papa|abuel[oa]s?|herman[oa]s?|cumple(?:anos)?|asado|salir con|salida|visitar|invitar|conocer gente|socializar|novi[oa]|pareja)\b/;
+const MATERIAL =
+  /\b(comprarme|ahorrar|ahorro|auto|moto|bici|bicicleta|casa propia|depto|departamento|notebook|compu|computadora|celular|iphone|televisor|tele|monitor|guitarra|teclado)\b/;
+
 function horizon(n: string): string {
+  if (/\b(largo plazo|a futuro|algun dia|dentro de \d+ anos|en \d+ anos)\b/.test(n)) return 'objetivos.largo_plazo';
   if (/\b(todos los dias|a diario|diario|diaria|cada dia|hoy)\b/.test(n)) return 'objetivos.diarios';
-  if (/\b(esta semana|semanal|cada semana|esta semana)\b/.test(n)) return 'objetivos.semanales';
+  if (/\b(esta semana|semanal|cada semana)\b/.test(n)) return 'objetivos.semanales';
   if (/\b(este mes|mensual|cada mes)\b/.test(n)) return 'objetivos.mensuales';
-  if (/\b(este ano|anual|ano que viene|2027)\b/.test(n)) return 'objetivos.anuales';
+  if (/\b(este ano|anual|anuales|ano que viene|proximo ano|fin de ano|2027)\b/.test(n)) return 'objetivos.anuales';
+  if (SOCIAL.test(n)) return 'objetivos.sociales';
+  if (MATERIAL.test(n)) return 'objetivos.materiales';
   return 'objetivos.extras';
 }
 

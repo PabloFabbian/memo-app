@@ -3,6 +3,7 @@
 Una web de notas, tareas y recordatorios para reemplazar el grupo de WhatsApp en el que estás solo.
 
 - **Inicio**: un campo grande para escribir, el resumen del día (próximo evento, objetivos de hoy, próxima sesión de la carpeta Psicóloga) y una grilla con tus carpetas. En el celular, la misma pantalla con pestañas Inicio, Bandeja, Eventos y Buscar.
+- **Objetivos en Inicio**: cinco listas (Diarios, Materiales, Sociales, De año y Largo plazo) con casilleros, barra de progreso y un campo para agregar sin salir de la pantalla. Semanales, Mensuales y Extras siguen como carpetas, en «Otros plazos».
 - **Todo** es el feed completo ordenado por día, como un chat. Cada carpeta es un filtro, y la **Bandeja** junta lo que no se clasificó.
 - **Se clasifica sola** en carpetas (médico por especialidad, psicóloga, música, links, frases, objetivos, eventos). Si se equivoca, la movés con un toque.
 - **Detecta fechas y horas** ("turno mañana 15:30", "cumple de Mati 3/12 21hs") y las marcan con una etiqueta de evento; las notas de evento se juntan en la carpeta **Eventos**.
@@ -125,21 +126,29 @@ Probalo: mandale "Comprar yerba" al bot. Responde `✓ …` y la nota aparece en
 
 Abrila una vez con internet para que quede disponible sin conexión.
 
-## 8. Pasar tu grupo de WhatsApp
+## 8. Pasar tus chats de WhatsApp
 
-1. En WhatsApp: abrí el grupo → ⋮ → **Más → Exportar chat → Sin multimedia**.
+1. En WhatsApp: abrí el chat o grupo → ⋮ → **Más → Exportar chat → Sin multimedia**.
 2. Si te llega un `.zip`, descomprimilo para obtener el `.txt`.
-3. En la web: **Importar de WhatsApp** (barra lateral) → elegí el `.txt`. Ves cuántas notas se van a importar, de qué fechas, y confirmás.
+3. En la web: **Importar de WhatsApp** (barra lateral) → elegí uno o varios `.txt`, o pegá el texto. De cada chat ves cuántas notas salen, el primer y el último mensaje, y el formato de fecha detectado.
 
-Se respetan las fechas originales. Si importás dos veces el mismo archivo, no se duplica nada. Se entienden los formatos de iPhone (`[14:22, 18/11/2026] Nombre: texto`) y de Android (`18/11/2026 14:22 - Nombre: texto`), con fechas día/mes/año.
+Cada mensaje queda como una nota separada, con su fecha y hora originales, y el feed las ordena cronológicamente aunque el archivo venga desordenado. Los mensajes de varias líneas se mantienen juntos; multimedia, mensajes eliminados y avisos del sistema se omiten.
+
+**Formatos que entiende:** iPhone (`[18/11/2026, 14:22:05] Nombre: texto`) y Android (`18/11/2026 14:22 - Nombre: texto`), con 12 o 24 horas (`p. m.`, `PM`), separadores `/`, `.` o `-`, y fechas día/mes/año, mes/día/año (exportaciones en inglés) o año primero (`2026-11-18`). El orden día/mes o mes/día se detecta solo. Si las fechas se pueden leer de las dos formas, la vista previa lo avisa: mirá el primer y el último mensaje y cambiá el formato a mano antes de importar.
+
+**Ya importado:** el diálogo lista cada chat importado con su cantidad de notas y un botón **Borrar**. Para corregir una importación, borrá ese chat y volvé a importar el archivo original. Las notas importadas antes de esta versión aparecen como «Importado antes de esta versión»: si algún chat salió pegado o desordenado, borralas ahí y reimportá el `.txt` (si no, quedan repetidas). Las notas en carpetas con contraseña bloqueadas no se tocan.
+
+Importar dos veces el mismo chat (mismo nombre de archivo) no duplica nada. Con un archivo de otro nombre, se toma como otro chat. Si importás muchos mensajes, el feed carga lo anterior solo al subir hasta el final de lo cargado.
 
 Qué pasa con el grupo en sí: WhatsApp no permite que otra app lea o escriba ahí, así que **el reemplazo es manual**: a partir de ahora anotás en el bot o en la web, y el grupo queda como archivo.
 
 ## 9. Uso diario
 
-**Tags opcionales** al escribir (se sacan del texto y fuerzan la carpeta): `#psico`, `#musica`, `#medico`, `#frase`, `#link`, `#obj`, `#tarea`.
+**Tags opcionales** al escribir (se sacan del texto y fuerzan la carpeta): `#psico`, `#musica`, `#medico`, `#frase`, `#link`, `#obj`, `#tarea`, y para objetivos `#diario`, `#material`, `#social`, `#año`, `#largo`.
 
-**Tareas:** frases que empiezan con un verbo ("comprar…", "llamar…", "hay que…") o con `[ ]` quedan como tarea con casillero (las de la carpeta Objetivos › Diarios cuentan en "Objetivos de hoy"). También podés convertir cualquier nota desde el menú ⋯. El botón **Pendientes · N** arriba de la lista filtra las tareas sin completar de la carpeta en la que estés.
+**Tareas:** frases que empiezan con un verbo ("comprar…", "llamar…", "hay que…") o con `[ ]` quedan como tarea con casillero. También podés convertir cualquier nota desde el menú ⋯. El botón **Pendientes · N** arriba de la lista filtra las tareas sin completar de la carpeta en la que estés.
+
+**Objetivos:** todo lo que guardes dentro de la carpeta Objetivos (o de sus subcarpetas) es una tarea con casillero. En Inicio, cada lista muestra hasta 6 ítems, los pendientes primero, con «Ver las N» para abrir la carpeta completa y un campo para agregar. **Diarios** cuenta los pendientes y lo que completaste hoy; en «Objetivos de hoy» entran solo los de Diarios. Para que una frase caiga en la lista correcta, usá el tag (`#social`, `#material`…) o movela con el menú ⋯. Sin tag, las tareas se reparten por palabras clave: «hoy» o «todos los días» → Diarios; «este año» → De año; «largo plazo» o «a futuro» → Largo plazo; amigos, familia o cumpleaños → Sociales; «comprarme», «ahorrar» o «auto» → Materiales; el resto va a Extras. Esas reglas están en `src/lib/classify.ts`.
 
 **Carpetas:** el **+** de la barra lateral crea carpetas y subcarpetas, con color propio o heredado. El ⋯ del encabezado de una carpeta permite renombrar, cambiar color, moverla o eliminarla (las notas no se borran: quedan sin carpeta).
 

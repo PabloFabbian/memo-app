@@ -53,6 +53,30 @@ function mergeFirstPage(prev: NoteDto[], page: NoteDto[]): NoteDto[] {
   return [...page, ...kept].sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.id - a.id));
 }
 
+function withGoals(h: HomeDto): HomeDto {
+  const daily = h.lists.find((l) => l.key === 'objetivos.diarios');
+  return daily ? { ...h, goals: { done: daily.done, total: daily.total } } : h;
+}
+
+function addToLists(h: HomeDto, note: NoteDto): HomeDto {
+  if (!note.isTask) return h;
+  return withGoals({
+    ...h,
+    lists: h.lists.map((l) => (l.folderId === note.folderId && !l.items.some((n) => n.id === note.id) ? { ...l, total: l.total + 1, items: [note, ...l.items].slice(0, 6) } : l)),
+  });
+}
+
+function flipInLists(h: HomeDto, note: NoteDto): HomeDto {
+  return withGoals({
+    ...h,
+    lists: h.lists.map((l) =>
+      l.items.some((n) => n.id === note.id)
+        ? { ...l, done: l.done + (note.done ? -1 : 1), items: l.items.map((n) => (n.id === note.id ? { ...n, done: !note.done } : n)) }
+        : l,
+    ),
+  });
+}
+
 export function Workspace({ appName, initialView, authEnabled }: { appName: string; initialView: View; authEnabled: boolean }) {
   const [view, setView] = useState<View>(initialView);
   const [qInput, setQInput] = useState(initialView.q);
@@ -78,6 +102,8 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
   const [moveTarget, setMoveTarget] = useState<NoteDto | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const loadMoreRef = useRef<() => Promise<void>>(async () => {});
   const stickBottom = useRef(true);
   const anchor = useRef<number | null>(null);
   const reqId = useRef(0);
@@ -99,6 +125,12 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
     const of = (key: string) => folders.find((f) => f.key === key)?.color ?? seedColor(key);
     return { links: of('links'), music: of('musica'), events: of('eventos') };
   }, [folders]);
+
+  const queued = useMemo(() => {
+    const map: Record<number, string[]> = {};
+    for (const item of outbox) if (item.folderId !== null) (map[item.folderId] ??= []).push(item.body);
+    return map;
+  }, [outbox]);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -229,6 +261,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
   const insertCreated = useCallback(
     (note: NoteDto) => {
       const v = viewRef.current;
+      setHome((h) => (h ? addToLists(h, note) : h));
       void refreshStats();
       if (v.home || v.q) return;
       if (v.filter === 'tasks' && !(note.isTask && !note.done)) return;
@@ -338,22 +371,28 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
     return gate;
   }
 
-  const submit = (body: string) => {
-    const item: OutboxItem = { clientId: newClientId(), body, folderId: view.folderId, createdAt: new Date().toISOString() };
+  const enqueue = (body: string, folderId: number | null) => {
+    const item: OutboxItem = { clientId: newClientId(), body, folderId, createdAt: new Date().toISOString() };
     const list = [...readOutbox(), item];
     writeOutbox(list);
     setOutbox(list);
     stickBottom.current = true;
-    if (view.q || view.home) showToast('Nota guardada.');
     void flush();
   };
+
+  const submit = (body: string) => {
+    enqueue(body, view.folderId);
+    if (view.q || view.home) showToast('Nota guardada.');
+  };
+
+  const addGoal = (folderId: number, body: string) => enqueue(body, folderId);
 
   const loadMore = async () => {
     if (!next || loadingMore) return;
     setLoadingMore(true);
     const el = scrollRef.current;
     try {
-      const page = await api.fetchNotes({ ...view, cursor: next, limit: 40 });
+      const page = await api.fetchNotes({ ...view, cursor: next, limit: 80 });
       if (el) anchor.current = el.scrollHeight - el.scrollTop;
       setNotes((prev) => [...prev, ...page.notes.filter((n) => !prev.some((p) => p.id === n.id))]);
       setNext(page.next);
@@ -363,6 +402,21 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
       setLoadingMore(false);
     }
   };
+  loadMoreRef.current = loadMore;
+
+  useEffect(() => {
+    const el = moreRef.current;
+    const root = scrollRef.current;
+    if (!el || !root || !next) return;
+    const watcher = new IntersectionObserver(
+      (items) => {
+        if (items.some((i) => i.isIntersecting)) void loadMoreRef.current();
+      },
+      { root, rootMargin: '240px 0px 0px 0px' },
+    );
+    watcher.observe(el);
+    return () => watcher.disconnect();
+  }, [next, notes.length, view.home]);
 
   const replaceNote = (note: NoteDto) => setNotes((prev) => prev.map((n) => (n.id === note.id ? note : n)));
 
@@ -373,6 +427,19 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
       showToast(e instanceof NetworkError ? 'Sin conexión. Probá de nuevo cuando vuelva.' : e instanceof ApiError && e.code === 'locked' ? 'La carpeta está bloqueada.' : 'No se pudo completar la acción.');
     }
   };
+
+  const toggleGoal = (note: NoteDto) =>
+    mutate(async () => {
+      const before = home;
+      setHome((h) => (h ? flipInLists(h, note) : h));
+      try {
+        await api.patchNote(note.id, { done: !note.done });
+        void refreshStats();
+      } catch (e) {
+        setHome(before);
+        throw e;
+      }
+    });
 
   const actions: RowActions = {
     toggleDone: (n) =>
@@ -660,7 +727,10 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
                 home={home}
                 anyUnlocked={anyUnlocked}
                 authEnabled={authEnabled}
+                queued={queued}
                 onSubmit={submit}
+                onToggleGoal={toggleGoal}
+                onAddGoal={addGoal}
                 onUnfiled={openUnfiled}
                 onFolder={openFolder}
                 onKey={openKey}
@@ -762,7 +832,7 @@ export function Workspace({ appName, initialView, authEnabled }: { appName: stri
                   ) : (
                     <>
                       {next && (
-                        <button type="button" onClick={loadMore} disabled={loadingMore} className="pill mx-auto mt-4">
+                        <button ref={moreRef} type="button" onClick={loadMore} disabled={loadingMore} className="pill mx-auto mt-4">
                           {loadingMore ? 'Cargando…' : 'Ver anteriores'}
                         </button>
                       )}

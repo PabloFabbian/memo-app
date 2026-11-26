@@ -57,4 +57,33 @@ export const MIGRATIONS: string[][] = [
       WHEN 'medico' THEN -1
     END WHERE key IN ('psicologa', 'objetivos', 'frases', 'musica', 'eventos', 'links', 'medico') AND parent_id IS NULL`,
   ],
+  [
+    `ALTER TABLE notes ADD COLUMN IF NOT EXISTS import_batch text`,
+    `CREATE INDEX IF NOT EXISTS notes_import_batch_idx ON notes (import_batch) WHERE import_batch IS NOT NULL`,
+  ],
+  [
+    `INSERT INTO folders (parent_id, key, name, color, position)
+     SELECT p.id, v.key, v.name, COALESCE(p.color, '#2FA866'), v.position
+     FROM folders p
+     CROSS JOIN (VALUES ('objetivos.materiales', 'Materiales', 2), ('objetivos.sociales', 'Sociales', 3), ('objetivos.largo_plazo', 'Largo plazo', 5)) AS v(key, name, position)
+     WHERE p.key = 'objetivos'
+     ON CONFLICT (key) DO NOTHING`,
+    `UPDATE folders SET name = 'De año' WHERE key = 'objetivos.anuales' AND name = 'Anuales'`,
+    `UPDATE folders SET position = CASE key
+      WHEN 'objetivos.diarios' THEN 1
+      WHEN 'objetivos.materiales' THEN 2
+      WHEN 'objetivos.sociales' THEN 3
+      WHEN 'objetivos.anuales' THEN 4
+      WHEN 'objetivos.largo_plazo' THEN 5
+      WHEN 'objetivos.semanales' THEN 6
+      WHEN 'objetivos.mensuales' THEN 7
+      WHEN 'objetivos.extras' THEN 8
+    END WHERE key IN ('objetivos.diarios', 'objetivos.materiales', 'objetivos.sociales', 'objetivos.anuales', 'objetivos.largo_plazo', 'objetivos.semanales', 'objetivos.mensuales', 'objetivos.extras')`,
+    `WITH RECURSIVE sub AS (
+      SELECT id FROM folders WHERE key = 'objetivos'
+      UNION ALL
+      SELECT f.id FROM folders f JOIN sub s ON f.parent_id = s.id
+    )
+    UPDATE notes SET is_task = true WHERE is_task = false AND folder_id IN (SELECT id FROM sub)`,
+  ],
 ];
