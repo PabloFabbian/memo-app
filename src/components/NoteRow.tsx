@@ -254,7 +254,7 @@ export function NoteRow({
         {menu && (
           <>
             <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
-            <div role="menu" className="absolute top-7 right-0 z-20 w-52 overflow-hidden rounded-[var(--r)] border border-line-strong bg-bg py-1 text-[14px] shadow-xl">
+            <div role="menu" className="pop absolute top-7 right-0 z-20 w-52 overflow-hidden rounded-[var(--r)] border border-line-strong bg-bg py-1 text-[14px] shadow-xl">
               {confirm ? (
                 <div className="px-3 py-2">
                   <p className="mb-2 text-[13px]">¿Eliminar esta nota?</p>

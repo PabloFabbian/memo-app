@@ -319,6 +319,11 @@ describe('repo (pglite)', () => {
     expect(ids).not.toContain(secret.note!.id);
     expect((await repo.listNotes({ folderId: eventos.id, unlocked: open })).notes.map((n) => n.id)).toContain(secret.note!.id);
     expect((await repo.listNotes({ folderId: eventos.id, filter: 'tasks', unlocked: none })).notes.map((n) => n.id)).not.toContain(dated.note!.id);
+
+    const countOf = async (unlocked: ReadonlySet<number>) => (await repo.listFolders(unlocked)).find((f) => f.key === 'eventos')!.count;
+    const listed = (await repo.listNotes({ folderId: eventos.id, limit: 100, unlocked: none })).notes.length;
+    expect(await countOf(none)).toBe(listed);
+    expect(await countOf(open)).toBe(listed + 1);
   });
 
   it('loads folders, counters, home and the first page in a single call', async () => {

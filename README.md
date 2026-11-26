@@ -146,7 +146,7 @@ Qué pasa con el grupo en sí: WhatsApp no permite que otra app lea o escriba ah
 
 **Tags opcionales** al escribir (se sacan del texto y fuerzan la carpeta): `#psico`, `#musica`, `#medico`, `#frase`, `#link`, `#obj`, `#tarea`, y para objetivos `#diario`, `#material`, `#social`, `#año`, `#largo`.
 
-**Tareas:** frases que empiezan con un verbo ("comprar…", "llamar…", "hay que…") o con `[ ]` quedan como tarea con casillero. También podés convertir cualquier nota desde el menú ⋯. El botón **Pendientes · N** arriba de la lista filtra las tareas sin completar de la carpeta en la que estés.
+**Tareas:** frases que empiezan con un verbo ("comprar…", "llamar…", "hay que…") o con `[ ]` quedan como tarea con casillero. Al marcar una tarea como hecha aparece «Deshacer» unos segundos. También podés convertir cualquier nota desde el menú ⋯. El botón **Pendientes · N** arriba de la lista filtra las tareas sin completar de la carpeta en la que estés.
 
 **Objetivos:** todo lo que guardes dentro de la carpeta Objetivos (o de sus subcarpetas) es una tarea con casillero. En Inicio, cada lista muestra hasta 6 ítems, los pendientes primero, con «Ver las N» para abrir la carpeta completa y un campo para agregar. **Diarios** cuenta los pendientes y lo que completaste hoy; en «Objetivos de hoy» entran solo los de Diarios. Para que una frase caiga en la lista correcta, usá el tag (`#social`, `#material`…) o movela con el menú ⋯. Sin tag, las tareas se reparten por palabras clave: «hoy» o «todos los días» → Diarios; «este año» → De año; «largo plazo» o «a futuro» → Largo plazo; amigos, familia o cumpleaños → Sociales; «comprarme», «ahorrar» o «auto» → Materiales; el resto va a Extras. Esas reglas están en `src/lib/classify.ts`.
 

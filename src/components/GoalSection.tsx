@@ -161,7 +161,7 @@ export function GoalSection(p: GoalSectionProps) {
                   <IconChevron width={18} height={18} className={`flex-none text-faint transition-transform ${isOpen ? 'rotate-90' : ''}`} />
                 </button>
                 {isOpen && (
-                  <div id={`goals-${list.folderId}`} className="pt-1">
+                  <div id={`goals-${list.folderId}`} className="vfade pt-1">
                     <Body list={list} queued={p.queued[list.folderId] ?? []} onToggle={p.onToggle} onAdd={p.onAdd} onMore={() => openList(list)} />
                   </div>
                 )}

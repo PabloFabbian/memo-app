@@ -788,3 +788,41 @@ dialog {
     animation: bdfade 0.16s ease-out;
   }
 }
+
+@keyframes popin {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes toastin {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fn,
+.tx {
+  transition:
+    opacity 0.2s ease,
+    color 0.2s ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pop {
+    animation: popin 0.12s ease-out;
+  }
+  .toastin {
+    animation: toastin 0.18s ease-out;
+  }
+}

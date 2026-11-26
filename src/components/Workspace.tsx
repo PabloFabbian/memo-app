@@ -103,7 +103,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const [searchOpen, setSearchOpen] = useState(initialView.q !== '');
   const [navigated, setNavigated] = useState(false);
   const desktop = useDesktop(initialDesktop);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [online, setOnline] = useState(true);
 
@@ -150,10 +150,10 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     return map;
   }, [outbox]);
 
-  const showToast = useCallback((message: string) => {
-    setToast(message);
+  const showToast = useCallback((message: string, undo?: () => void) => {
+    setToast({ message, undo });
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 3800);
+    toastTimer.current = setTimeout(() => setToast(null), undo ? 6000 : 3800);
   }, []);
 
   const touch = useCallback(() => cache.current.clear(), []);
@@ -531,6 +531,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       try {
         await api.patchNote(note.id, { done: !note.done });
         void refresh();
+        if (!note.done) showToast('Objetivo hecho.', () => void toggleGoal({ ...note, done: true }));
       } catch (e) {
         setHome(before);
         throw e;
@@ -542,8 +543,10 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       mutate(async () => {
         replaceNote({ ...n, done: !n.done });
         try {
-          replaceNote(await api.patchNote(n.id, { done: !n.done }));
+          const updated = await api.patchNote(n.id, { done: !n.done });
+          replaceNote(updated);
           void refresh();
+          if (updated.done) showToast('Tarea hecha.', () => void actions.toggleDone(updated));
         } catch (e) {
           replaceNote(n);
           throw e;
@@ -958,7 +961,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                           </h2>
                           {g.items.map((n) => (
                             <NoteRow
-                              key={n.pending ? n.clientId : n.id}
+                              key={n.clientId}
                               note={n}
                               label={n.folderId !== null && !view.unfiled && n.folderId !== view.folderId ? (byId.get(n.folderId) ?? null) : null}
                               showUnfiled={n.folderId === null && !scoped}
@@ -1004,8 +1007,21 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       </div>
 
       {toast && (
-        <div role="status" className="fixed bottom-36 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-full bg-btn px-4 py-2 text-[13px] font-medium text-btn-fg shadow-lg md:bottom-28">
-          {toast}
+        <div role="status" className="toastin fixed bottom-36 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-3 rounded-full bg-btn px-4 py-2 text-[13px] font-medium text-btn-fg shadow-lg md:bottom-28">
+          <span>{toast.message}</span>
+          {toast.undo && (
+            <button
+              type="button"
+              onClick={() => {
+                const undo = toast.undo;
+                setToast(null);
+                undo?.();
+              }}
+              className="-my-1 min-h-8 rounded-full px-2 font-bold underline underline-offset-2"
+            >
+              Deshacer
+            </button>
+          )}
         </div>
       )}
 

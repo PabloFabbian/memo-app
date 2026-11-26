@@ -90,11 +90,21 @@ export async function listFolders(unlocked: ReadonlySet<number>): Promise<Folder
   const folders = await loadFolders();
   const byId = new Map(folders.map((f) => [f.id, f]));
   const locked = lockedIds(folders, unlocked);
-  const counts = await query('SELECT folder_id, count(*)::int AS n FROM notes WHERE folder_id IS NOT NULL GROUP BY folder_id');
+  const [counts, dated] = await Promise.all([
+    query('SELECT folder_id, count(*)::int AS n FROM notes WHERE folder_id IS NOT NULL GROUP BY folder_id'),
+    query('SELECT folder_id, count(*)::int AS n FROM notes WHERE event_at IS NOT NULL GROUP BY folder_id'),
+  ]);
   const direct = new Map(counts.map((r) => [Number(r.folder_id), Number(r.n)]));
+  const datedElsewhere = (own: Set<number>): number =>
+    dated.reduce((sum, r) => {
+      const id = r.folder_id === null ? null : Number(r.folder_id);
+      return id !== null && (own.has(id) || locked.has(id)) ? sum : sum + Number(r.n);
+    }, 0);
   return folders.map((f) => {
     const isLocked = locked.has(f.id);
-    const total = isLocked ? 0 : subtreeIds(folders, f.id).reduce((sum, id) => sum + (locked.has(id) ? 0 : (direct.get(id) ?? 0)), 0);
+    const subtree = subtreeIds(folders, f.id);
+    const inside = isLocked ? 0 : subtree.reduce((sum, id) => sum + (locked.has(id) ? 0 : (direct.get(id) ?? 0)), 0);
+    const total = !isLocked && f.key === 'eventos' ? inside + datedElsewhere(new Set(subtree)) : inside;
     return {
       id: f.id,
       parentId: f.parentId,
