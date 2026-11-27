@@ -3,6 +3,7 @@ import { classify } from '@/lib/classify';
 import { leadingChords } from '@/lib/chords';
 import { parseEvent } from '@/lib/events';
 import { chatLabel, occurrences, parseWhatsApp } from '@/lib/whatsapp';
+import { suggest } from '@/lib/suggest';
 import { matchRanges } from '@/lib/text';
 import { fromLocal, toLocal } from '@/lib/time';
 import { EMPTY_VIEW, HOME_VIEW, parseView, viewUrl, type View } from '@/lib/view';
@@ -289,5 +290,21 @@ describe('view urls', () => {
   it('uses the home page only without parameters', () => {
     expect(viewUrl(HOME_VIEW)).toBe('/');
     expect(viewUrl(EMPTY_VIEW)).toBe('/?v=todo');
+  });
+});
+
+describe('suggest', () => {
+  it('proposes a folder with a bounded confidence', () => {
+    const a = suggest('me duele la rodilla y no tengo los estudios');
+    expect(a?.folderKey).toBe('medico');
+    expect(a!.confidence).toBeGreaterThanOrEqual(50);
+    expect(a!.confidence).toBeLessThanOrEqual(92);
+    expect(suggest('me falta frenar, no me falta tiempo')?.folderKey).toBe('frases');
+    expect(suggest('hoy tuve ansiedad antes de la sesión')?.folderKey).toBe('psicologa.temas');
+  });
+
+  it('stays silent without signals and ranks more hits higher', () => {
+    expect(suggest('algo suelto')).toBeNull();
+    expect(suggest('dolor y más dolor, turno y receta')!.confidence).toBeGreaterThan(suggest('dolor')!.confidence);
   });
 });

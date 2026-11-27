@@ -826,3 +826,25 @@ dialog {
     animation: toastin 0.18s ease-out;
   }
 }
+
+@layer components {
+  .btn-line {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--rc);
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+  }
+  .btn-line:hover:not(:disabled) {
+    border-color: var(--fg);
+  }
+  .btn-line:disabled,
+  .btn-dark:disabled {
+    opacity: 0.45;
+  }
+}

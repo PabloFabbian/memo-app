@@ -7,8 +7,9 @@ import { ApiError, NetworkError } from '@/lib/client/api';
 import { clearPageCache, clearSnapshots, newClientId, readOutbox, readSnapshot, saveSnapshot, writeOutbox, type OutboxItem } from '@/lib/client/storage';
 import { SEED_FOLDERS, UNFILED_COLOR } from '@/lib/seed';
 import { dayKey, dayLabel, formatTime } from '@/lib/time';
-import type { FolderDto, HomeDto, NoteDto, StateDto, StatsDto } from '@/lib/types';
+import type { BandejaDto, BandejaItem, FolderDto, HomeDto, NoteDto, StateDto, StatsDto } from '@/lib/types';
 import { EMPTY_VIEW, HOME_VIEW, parseView, sameBase, viewUrl, type View } from '@/lib/view';
+import { Bandeja } from './Bandeja';
 import { Composer } from './Composer';
 import { FolderDialog } from './FolderDialog';
 import { Home } from './Home';
@@ -106,6 +107,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [online, setOnline] = useState(true);
+  const [bandeja, setBandeja] = useState<BandejaDto | null>(null);
+  const [bandejaTick, setBandejaTick] = useState(0);
 
   const [themeOpen, setThemeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -176,7 +179,10 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
         refreshAgain.current = false;
         const v = viewRef.current;
         const state = await api.fetchState({ ...v, notes: false, folders: true }).catch(() => null);
-        if (state && viewRef.current === v) applyState(state, scopeOf(v) !== null);
+        if (state && viewRef.current === v) {
+          applyState(state, scopeOf(v) !== null);
+          if (v.unfiled) setBandejaTick((t) => t + 1);
+        }
       } while (refreshAgain.current);
     } finally {
       refreshing.current = false;
@@ -190,7 +196,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       const id = ++reqId.current;
       const scoped = scopeOf(v) !== null;
       try {
-        const state = await api.fetchState({ ...v, limit: 40, notes: !v.home, folders: true });
+        const state = await api.fetchState({ ...v, limit: 40, notes: !v.home && !(v.unfiled && !v.q), folders: true });
         if (id !== reqId.current) return;
         applyState(state, scoped);
         const page = state.page;
@@ -665,6 +671,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     clearSnapshots();
     touch();
     void clearPageCache();
+    setBandeja(null);
     setNotes([]);
     setQInput('');
     setView(HOME_VIEW);
@@ -674,6 +681,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     clearSnapshots();
     touch();
     await clearPageCache();
+    setBandeja(null);
     try {
       await api.logout();
     } finally {
@@ -709,6 +717,55 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   };
 
   const focusComposer = () => document.querySelector<HTMLElement>('[aria-label="Nueva nota"]')?.focus();
+
+  const showBandeja = view.unfiled && !view.q && !view.home;
+
+  useEffect(() => {
+    if (!showBandeja) return;
+    let live = true;
+    api
+      .fetchBandeja()
+      .then((d) => live && setBandeja(d))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [showBandeja, bandejaTick]);
+
+  const dropFromBandeja = (ids: Set<number>) =>
+    setBandeja((prev) => {
+      if (!prev) return prev;
+      const items = prev.items.filter((i) => !ids.has(i.note.id));
+      return { ...prev, items, total: Math.max(0, prev.total - (prev.items.length - items.length)) };
+    });
+
+  const sendBack = (notes: NoteDto[], message: string) =>
+    mutate(async () => {
+      await Promise.all(notes.map((n) => api.patchNote(n.id, { folderId: null })));
+      showToast(message);
+      void refresh();
+    });
+
+  const bandejaMove = (moves: { note: NoteDto; folderId: number }[]) =>
+    mutate(async () => {
+      await Promise.all(moves.map((m) => api.patchNote(m.note.id, { folderId: m.folderId })));
+      dropFromBandeja(new Set(moves.map((m) => m.note.id)));
+      const first = byId.get(moves[0].folderId);
+      const message = moves.length === 1 ? `Movida a «${first?.name ?? 'carpeta'}».` : `${moves.length} notas clasificadas.`;
+      showToast(message, () => void sendBack(moves.map((m) => m.note), moves.length === 1 ? 'Vuelta a la Bandeja.' : 'Vueltas a la Bandeja.'));
+      void refresh();
+    });
+
+  const bandejaUndo = (note: NoteDto) =>
+    mutate(async () => {
+      await api.patchNote(note.id, { folderId: null });
+      setBandeja((prev) => (prev ? { ...prev, today: prev.today.filter((n) => n.id !== note.id) } : prev));
+      showToast('Vuelta a la Bandeja.');
+      void refresh();
+    });
+
+  const bandejaAcceptAll = (items: BandejaItem[]) =>
+    void bandejaMove(items.flatMap((i) => (i.suggestion ? [{ note: i.note, folderId: i.suggestion.folderId }] : [])));
 
   const ordered = [...notes].reverse();
   const pending: RowNote[] = outbox
@@ -849,6 +906,20 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                 onLogout={logout}
               />
             </>
+          ) : showBandeja ? (
+            <Bandeja
+              data={bandeja}
+              folders={folders}
+              now={now}
+              fade={navigated}
+              online={online}
+              onSubmit={submit}
+              onAccept={bandejaAcceptAll}
+              onMove={(note, folderId) => void bandejaMove([{ note, folderId }])}
+              onUndo={(note) => void bandejaUndo(note)}
+              onHome={openHome}
+              onSearch={openSearch}
+            />
           ) : (
             <>
               <header className="flex-none border-b border-line pt-[env(safe-area-inset-top)] md:border-0">

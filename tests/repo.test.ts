@@ -343,4 +343,23 @@ describe('repo (pglite)', () => {
     const locked = (await repo.listFolders(none)).find((f) => f.hasPassword && f.locked)!;
     await expect(loadState({ unlocked: none, folderId: locked.id, notes: true, folders: true })).rejects.toThrow();
   });
+
+  it('builds the Bandeja with suggestions and today\'s auto-classified log', async () => {
+    const sin = await repo.createNote({ clientId: 'bj1', body: 'me duele cuando camino', source: 'telegram', unlocked: none });
+    const neutro = await repo.createNote({ clientId: 'bj2', body: 'algo suelto sin pistas', source: 'web', unlocked: none });
+    expect(sin.note?.folderId).toBeNull();
+    const b = await repo.bandeja(none);
+    expect(b.total).toBeGreaterThanOrEqual(2);
+    const hit = b.items.find((i) => i.note.id === sin.note!.id)!;
+    const folders = await repo.listFolders(none);
+    expect(hit.suggestion?.folderId).toBe(folders.find((f) => f.key === 'medico')!.id);
+    expect(b.items.find((i) => i.note.id === neutro.note!.id)!.suggestion).toBeNull();
+    expect(b.today.length).toBeGreaterThan(0);
+    expect(b.today.every((n) => n.folderSource === 'auto' && n.folderId !== null)).toBe(true);
+
+    await repo.updateNote(b.today[0].id, { folderId: null, unlocked: none });
+    const after = await repo.bandeja(none);
+    expect(after.today.some((n) => n.id === b.today[0].id)).toBe(false);
+    expect(after.items.some((i) => i.note.id === b.today[0].id)).toBe(true);
+  });
 });

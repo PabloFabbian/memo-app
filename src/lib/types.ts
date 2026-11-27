@@ -85,3 +85,14 @@ export interface StateDto {
   home: HomeDto;
   page: NotesPage | null;
 }
+
+export interface BandejaItem {
+  note: NoteDto;
+  suggestion: { folderId: number; confidence: number } | null;
+}
+
+export interface BandejaDto {
+  total: number;
+  items: BandejaItem[];
+  today: NoteDto[];
+}

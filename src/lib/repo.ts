@@ -4,8 +4,9 @@ import { parseEvent } from './events';
 import { query, type Row } from './db';
 import { hashPassword, verifyPassword } from './session';
 import { clampText, escapeLike, normalize } from './text';
+import { suggest } from './suggest';
 import { startOfDay } from './time';
-import type { CreateResult, FolderDto, FolderSource, HomeDto, HomeList, ImportsDto, NoteDto, NoteFilter, NotesPage, Source } from './types';
+import type { BandejaDto, CreateResult, FolderDto, FolderSource, HomeDto, HomeList, ImportsDto, NoteDto, NoteFilter, NotesPage, Source } from './types';
 
 export class RepoError extends Error {
   constructor(
@@ -623,4 +624,28 @@ export async function deleteImports(
   }
   const rows = await query(`WITH gone AS (DELETE FROM notes WHERE ${removable} RETURNING 1) SELECT count(*)::int AS n FROM gone`, args);
   return { deleted: Number(rows[0].n), skipped };
+}
+
+const BANDEJA_LIMIT = 50;
+const TODAY_LIMIT = 30;
+
+export async function bandeja(unlocked: ReadonlySet<number>, now: Date = new Date()): Promise<BandejaDto> {
+  const folders = await loadFolders();
+  const locked = lockedIds(folders, unlocked);
+  const byKey = new Map(folders.filter((f) => f.key !== null && !locked.has(f.id)).map((f) => [f.key as string, f.id]));
+  const hide = locked.size > 0 ? ` AND NOT (folder_id = ANY($2::int[]))` : '';
+  const [open, count, today] = await Promise.all([
+    query(`SELECT ${NOTE_COLUMNS} FROM notes WHERE folder_id IS NULL ORDER BY created_at DESC, id DESC LIMIT ${BANDEJA_LIMIT}`),
+    query('SELECT count(*)::int AS n FROM notes WHERE folder_id IS NULL'),
+    query(
+      `SELECT ${NOTE_COLUMNS} FROM notes WHERE folder_source = 'auto' AND import_batch IS NULL AND folder_id IS NOT NULL AND created_at >= $1${hide} ORDER BY created_at DESC, id DESC LIMIT ${TODAY_LIMIT}`,
+      locked.size > 0 ? [startOfDay(now), [...locked]] : [startOfDay(now)],
+    ),
+  ]);
+  const items = open.map(toNote).map((note) => {
+    const s = suggest(note.body);
+    const folderId = s ? byKey.get(s.folderKey) : undefined;
+    return { note, suggestion: s && folderId !== undefined ? { folderId, confidence: s.confidence } : null };
+  });
+  return { total: Number(count[0].n), items, today: today.map(toNote) };
 }

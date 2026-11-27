@@ -1,4 +1,4 @@
-import type { CreateResult, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto } from '../types';
+import type { BandejaDto, CreateResult, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto } from '../types';
 
 export class ApiError extends Error {
   constructor(
@@ -63,6 +63,8 @@ export function fetchState(p: StateQuery): Promise<StateDto> {
   if (!p.folders) sp.set('folders', '0');
   return request<StateDto>(`/api/state?${sp}`);
 }
+
+export const fetchBandeja = () => request<BandejaDto>('/api/bandeja');
 
 export const fetchFolders = () => request<{ folders: FolderDto[] }>('/api/folders').then((r) => r.folders);
 
