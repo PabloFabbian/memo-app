@@ -6,10 +6,20 @@ process.env.SESSION_SECRET = 'test-secret-test-secret';
 process.env.TELEGRAM_ALLOWED_USER_ID = '42';
 
 const sent: string[] = [];
+const keyboards: unknown[] = [];
+const edits: { text?: string; keyboard: unknown }[] = [];
 vi.mock('@/lib/telegram', () => ({
-  sendMessage: async (_chat: number, text: string) => {
+  sendMessage: async (_chat: number, text: string, keyboard?: unknown) => {
     sent.push(text);
+    keyboards.push(keyboard);
   },
+  editMessage: async (_chat: number, _id: number, text: string, keyboard: unknown) => {
+    edits.push({ text, keyboard });
+  },
+  editKeyboard: async (_chat: number, _id: number, keyboard: unknown) => {
+    edits.push({ keyboard });
+  },
+  answerCallback: async () => {},
   call: async () => ({}),
   openFile: async () => null,
 }));
@@ -27,8 +37,8 @@ describe('bot', () => {
   it('saves text and replies with folder', async () => {
     sent.length = 0;
     await bot.handleUpdate({ update_id: 1, message: { ...base, message_id: 1, text: 'Turno dentista mañana 10:00' } });
-    expect(sent[0]).toContain('Médico Clínico · Odontología');
-    expect(sent[0]).toContain('🗓');
+    expect(sent[0]).toContain('Guardado · Médico Clínico › Odontología');
+    expect(sent[0]).toContain('Evento creado');
   });
 
   it('is idempotent on retries', async () => {
@@ -64,5 +74,30 @@ describe('bot', () => {
     sent.length = 0;
     await bot.handleUpdate({ update_id: 6, message: { ...base, message_id: 6, text: '/hoy' } });
     expect(sent[0]).toContain('dentista');
+  });
+
+  it('offers to change the folder and applies the choice from the callback', async () => {
+    sent.length = 0;
+    keyboards.length = 0;
+    edits.length = 0;
+    await bot.handleUpdate({ update_id: 7, message: { ...base, message_id: 7, text: 'algo suelto sin pistas' } });
+    expect(sent[0]).toContain('Sin carpeta');
+    const note = (await repo.listNotes({ q: 'algo suelto sin pistas', unlocked: new Set() })).notes[0];
+    expect(JSON.stringify(keyboards[0])).toContain(`c:${note.id}`);
+
+    const cb = { id: 'x', from: { id: 42 }, message: { message_id: 9, chat: { id: 1 } } };
+    await bot.handleUpdate({ update_id: 8, callback_query: { ...cb, data: `c:${note.id}` } });
+    const choices = JSON.stringify(edits[0].keyboard);
+    expect(choices).toContain('Música');
+
+    const folders = await repo.listFolders(new Set());
+    const musica = folders.find((f) => f.key === 'musica')!;
+    await bot.handleUpdate({ update_id: 9, callback_query: { ...cb, data: `m:${note.id}:${musica.id}` } });
+    expect(edits[1].text).toContain('Guardado · Música');
+    const moved = (await repo.listNotes({ q: 'algo suelto sin pistas', unlocked: new Set() })).notes[0];
+    expect(moved.folderId).toBe(musica.id);
+
+    await bot.handleUpdate({ update_id: 10, callback_query: { ...cb, from: { id: 7 }, data: `m:${note.id}:0` } });
+    expect((await repo.listNotes({ q: 'algo suelto sin pistas', unlocked: new Set() })).notes[0].folderId).toBe(musica.id);
   });
 });

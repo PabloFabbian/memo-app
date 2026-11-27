@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { classify } from '@/lib/classify';
 import { deleteImports, fetchImports, importItems } from '@/lib/client/api';
 import { DAYS_SHORT, MONTHS, formatTime, toLocal } from '@/lib/time';
-import type { ImportsDto } from '@/lib/types';
+import type { FolderDto, ImportsDto } from '@/lib/types';
 import { chatLabel, occurrences, parseWhatsApp, type DateOrder } from '@/lib/whatsapp';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
-import { IconClose } from './icons';
+import { IconClose, IconLock } from './icons';
 
 interface Source {
   id: number;
@@ -35,7 +36,7 @@ const snippet = (text: string) => {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+export function ImportDialog({ folders, onClose, onDone }: { folders: FolderDto[]; onClose: () => void; onDone: () => void }) {
   const [files, setFiles] = useState<Source[]>([]);
   const [pasted, setPasted] = useState('');
   const [choices, setChoices] = useState<Record<number, Choice>>({});
@@ -72,6 +73,26 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
     [sources, choices],
   );
   const total = entries.reduce((n, e) => n + e.selected.length, 0);
+
+  const outlook = useMemo(() => {
+    const byKey = new Map(folders.filter((f) => f.key !== null).map((f) => [f.key as string, f]));
+    let sorted = 0;
+    const samples: { raw: string; text: string; folder: FolderDto | null }[] = [];
+    const seen = new Set<string>();
+    for (const e of entries) {
+      for (const m of e.selected) {
+        const c = classify(m.text, m.at);
+        const folder = c.folderKey ? (byKey.get(c.folderKey) ?? null) : null;
+        if (folder) sorted += 1;
+        const kind = folder?.key ?? '';
+        if (samples.length < 3 && !seen.has(kind)) {
+          seen.add(kind);
+          samples.push({ raw: m.text, text: c.body, folder });
+        }
+      }
+    }
+    return { sorted, unsorted: total - sorted, samples };
+  }, [entries, folders, total]);
 
   const choose = (id: number, patch: Choice) => setChoices((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
 
@@ -163,7 +184,7 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
   const hasPrevious = previous !== null && (previous.batches.length > 0 || previous.legacy > 0);
 
   return (
-    <Dialog title="Importar de WhatsApp" onClose={onClose} wide top>
+    <Dialog title="Traer de WhatsApp" onClose={onClose} wide top>
       {result ? (
         <div className="flex flex-col gap-3">
           <p className="text-[15px]">
@@ -177,9 +198,19 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
         </div>
       ) : (
         <div className="flex flex-col gap-3.5">
-          <ol className="list-decimal space-y-0.5 pl-5 text-[13px] text-muted">
-            <li>En WhatsApp abrí el chat → Exportar chat → Sin multimedia.</li>
-            <li>Si te llega un .zip, descomprimilo y elegí el archivo .txt. Podés elegir varios chats a la vez.</li>
+          <p className="text-[13px] text-muted">Una sola vez, para dejar limpio tu grupo. Después escribís acá o por el bot.</p>
+          <ol className="grid gap-2 sm:grid-cols-3">
+            {[
+              ['Exportá el grupo', 'En WhatsApp: abrí el grupo, tocá el nombre, “Exportar chat” y elegí “Sin archivos”.'],
+              ['Subí el archivo', 'Es un .txt (si llega un .zip, descomprimilo). Entran las notas con su fecha y hora originales.'],
+              ['Revisá y listo', 'Se ordenan solas. Lo dudoso queda en la Bandeja.'],
+            ].map(([title, text], i) => (
+              <li key={title} className="flex flex-col gap-1.5 rounded-xl border border-line p-3">
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-btn text-[13px] font-bold text-btn-fg">{i + 1}</span>
+                <span className="text-[14px] font-bold">{title}</span>
+                <span className="text-[12px] leading-snug text-muted">{text}</span>
+              </li>
+            ))}
           </ol>
 
           {hasPrevious && (
@@ -303,6 +334,52 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
             );
           })}
 
+          {total > 0 && (
+            <section aria-label="Así quedarían" className="flex flex-col gap-2">
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="text-[15px] font-bold">Así quedarían</h3>
+                <span className="text-[12px] text-muted">
+                  {outlook.samples.length} de {total} notas
+                </span>
+              </div>
+              <ul className="flex flex-col divide-y divide-line">
+                {outlook.samples.map((sample, i) => (
+                  <li key={i} className="flex items-start gap-3 py-2.5 first:pt-0">
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate font-mono text-[11px] text-muted">{snippet(sample.raw)}</span>
+                      <span className="text-[14px] leading-snug break-words">{snippet(sample.text)}</span>
+                    </div>
+                    <span aria-hidden="true" className="pt-4 text-[12px] text-muted">
+                      →
+                    </span>
+                    <div className="flex w-[116px] flex-none flex-col items-end gap-0.5 pt-2.5 text-right">
+                      {sample.folder ? (
+                        <span className="flex items-center gap-1.5 text-[12px]" style={{ ['--a' as string]: sample.folder.color }}>
+                          <span className="kd" />
+                          {sample.folder.name}
+                        </span>
+                      ) : (
+                        <span className="rounded-lg border border-dashed border-line-strong px-2 py-0.5 text-[12px] text-muted">Sin carpeta</span>
+                      )}
+                      {sample.folder?.hasPassword && (
+                        <span className="flex items-center gap-1 text-[11px] text-muted">
+                          <IconLock width={11} height={11} />
+                          carpeta protegida
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-col gap-0.5 pt-1">
+                <span className="text-[14px] font-bold">
+                  Se ordenan {outlook.sorted} {outlook.sorted === 1 ? 'sola' : 'solas'} · {outlook.unsorted} {outlook.unsorted === 1 ? 'queda' : 'quedan'} sin carpeta
+                </span>
+                <span className="text-[12px] text-muted">Tu grupo de WhatsApp no se toca. Cuando termines, lo vaciás vos.</span>
+              </div>
+            </section>
+          )}
+
           {error && (
             <p role="alert" className="text-[13px] font-medium">
               {error}
@@ -317,7 +394,7 @@ export function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone:
 
           <div className="flex gap-2">
             <button type="button" disabled={total === 0 || progress !== null} onClick={() => void run()} className={`${primaryButton} flex-1`}>
-              {progress ? `Importando ${progress.done}/${progress.total}…` : total > 0 ? `Importar ${plural(total, 'nota', 'notas')}` : 'Importar'}
+              {progress ? `Importando ${progress.done}/${progress.total}…` : total > 0 ? `Traer ${plural(total, 'nota', 'notas')}` : 'Traer notas'}
             </button>
             <button type="button" onClick={onClose} className={quietButton}>
               Cancelar

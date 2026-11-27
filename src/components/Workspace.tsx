@@ -21,7 +21,7 @@ import { NoteRow, type RowActions, type RowColors, type RowNote } from './NoteRo
 import { Sidebar } from './Sidebar';
 import { ThemePicker } from './ThemePicker';
 import { UnlockDialog } from './UnlockDialog';
-import { IconBack, IconCalendar, IconHome, IconInbox, IconLines, IconLock, IconMore, IconSearch } from './icons';
+import { IconBack, IconCalendar, IconCloudOff, IconHome, IconInbox, IconLines, IconLock, IconMore, IconSearch } from './icons';
 
 type Status = 'loading' | 'ready' | 'offline' | 'locked' | 'error';
 
@@ -882,7 +882,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
         : currentFolder
           ? 'Esta carpeta está vacía.'
           : 'Todavía no hay notas. Escribí abajo o mandalas por Telegram.';
-  const placeholder = currentFolder ? `Escribir en ${currentFolder.name}…` : 'Escribí una nota…';
+  const placeholder = !online ? 'Escribí igual, se guarda acá' : currentFolder ? `Escribir en ${currentFolder.name}…` : 'Escribí una nota…';
 
   const stamp = synced ? formatTime(synced) : null;
   const syncText = outbox.length > 0 ? `${outbox.length} sin enviar` : !online ? 'Sin conexión' : stamp ? `Sincronizado · ${stamp}` : 'Sincronizado';
@@ -936,6 +936,15 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
         </aside>
 
         <main className="flex min-w-0 flex-1 flex-col">
+          {!online && (
+            <div role="status" className="flex flex-none items-center gap-2.5 border-b border-line bg-surface px-5 py-2.5 text-[14px] md:px-12">
+              <IconCloudOff width={18} height={18} className="flex-none" />
+              <span>
+                <b className="font-bold">Sin conexión.</b>{' '}
+                {outbox.length > 0 ? `${outbox.length} ${outbox.length === 1 ? 'nota se envía sola' : 'notas se envían solas'} cuando vuelva la red.` : 'Lo que escribas se guarda acá y se envía solo cuando vuelva la red.'}
+              </span>
+            </div>
+          )}
           {view.home ? (
             <>
               <header className="flex h-14 flex-none items-center justify-between border-b border-line px-5 pt-[env(safe-area-inset-top)] md:hidden">
@@ -1200,7 +1209,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       )}
 
       {themeOpen && <ThemePicker onClose={() => setThemeOpen(false)} />}
-      {importOpen && <ImportDialog onClose={() => setImportOpen(false)} onDone={() => {
+      {importOpen && <ImportDialog folders={folders} onClose={() => setImportOpen(false)} onDone={() => {
             touch();
             void loadFirst(viewRef.current);
           }}

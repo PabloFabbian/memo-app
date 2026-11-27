@@ -541,7 +541,7 @@ export async function folderName(id: number | null): Promise<string | null> {
     parts.unshift(cursor.name);
     cursor = cursor.parentId === null ? undefined : byId.get(cursor.parentId);
   }
-  return parts.length ? parts.join(' · ') : null;
+  return parts.length ? parts.join(' › ') : null;
 }
 
 export async function getSetting(key: string): Promise<string | null> {
