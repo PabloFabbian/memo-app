@@ -5,8 +5,8 @@ import { query, type Row } from './db';
 import { hashPassword, verifyPassword } from './session';
 import { clampText, escapeLike, normalize } from './text';
 import { suggest } from './suggest';
-import { startOfDay } from './time';
-import type { BandejaDto, CreateResult, FolderDto, FolderSource, HomeDto, HomeList, ImportsDto, NoteDto, NoteFilter, NotesPage, Source } from './types';
+import { addDays, dayKey, DAYS_SHORT, startOfDay, toLocal } from './time';
+import type { BandejaDto, GoalListDto, ObjetivosDto, CreateResult, FolderDto, FolderSource, HomeDto, HomeList, ImportsDto, NoteDto, NoteFilter, NotesPage, Source } from './types';
 
 export class RepoError extends Error {
   constructor(
@@ -648,4 +648,65 @@ export async function bandeja(unlocked: ReadonlySet<number>, now: Date = new Dat
     return { note, suggestion: s && folderId !== undefined ? { folderId, confidence: s.confidence } : null };
   });
   return { total: Number(count[0].n), items, today: today.map(toNote) };
+}
+
+const GOAL_ORDER = ['diarios', 'semanales', 'mensuales', 'anuales', 'materiales', 'sociales', 'largo_plazo', 'extras'];
+const GOAL_ITEMS_LIMIT = 200;
+const STREAK_WINDOW_DAYS = 90;
+
+export async function objetivos(unlocked: ReadonlySet<number>, now: Date = new Date()): Promise<ObjetivosDto> {
+  const folders = await loadFolders();
+  const locked = lockedIds(folders, unlocked);
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  const today = startOfDay(now);
+
+  const lists: GoalListDto[] = [];
+  let dailyIds: number[] = [];
+  for (const name of GOAL_ORDER) {
+    const folder = folders.find((f) => f.key === `objetivos.${name}`);
+    if (!folder || locked.has(folder.id)) continue;
+    const ids = subtreeIds(folders, folder.id).filter((id) => !locked.has(id));
+    if (name === 'diarios') dailyIds = ids;
+    const args: unknown[] = [ids];
+    let scope = 'is_task = true AND folder_id = ANY($1::int[])';
+    if (name === 'diarios') {
+      args.push(today);
+      scope += ' AND (done = false OR updated_at >= $2)';
+    }
+    const rows = await query(
+      `SELECT ${NOTE_COLUMNS}, (count(*) OVER ())::int AS total, (count(*) FILTER (WHERE done) OVER ())::int AS done_count
+       FROM notes WHERE ${scope} ORDER BY done ASC, created_at DESC, id DESC LIMIT ${GOAL_ITEMS_LIMIT}`,
+      args,
+    );
+    lists.push({
+      key: String(folder.key),
+      folderId: folder.id,
+      name: folder.name,
+      color: effectiveColor(byId, folder.id),
+      done: rows[0] ? Number(rows[0].done_count) : 0,
+      total: rows[0] ? Number(rows[0].total) : 0,
+      items: rows.map(toNote),
+    });
+  }
+
+  const perDay = new Map<string, number>();
+  if (dailyIds.length > 0) {
+    const since = addDays(today, -STREAK_WINDOW_DAYS);
+    const rows = await query('SELECT updated_at FROM notes WHERE is_task = true AND done = true AND folder_id = ANY($1::int[]) AND updated_at >= $2', [dailyIds, since]);
+    for (const r of rows) {
+      const key = dayKey(new Date(String(r.updated_at instanceof Date ? r.updated_at.toISOString() : r.updated_at)));
+      perDay.set(key, (perDay.get(key) ?? 0) + 1);
+    }
+  }
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(today, i - 6);
+    return { day: dayKey(d), label: DAYS_SHORT[toLocal(d).dow].slice(0, 1).toUpperCase(), done: perDay.get(dayKey(d)) ?? 0, today: i === 6 };
+  });
+  let streak = 0;
+  let cursor = (perDay.get(dayKey(today)) ?? 0) > 0 ? today : addDays(today, -1);
+  while ((perDay.get(dayKey(cursor)) ?? 0) > 0 && streak < STREAK_WINDOW_DAYS) {
+    streak += 1;
+    cursor = addDays(cursor, -1);
+  }
+  return { lists, week, streak };
 }

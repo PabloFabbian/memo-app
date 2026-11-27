@@ -7,9 +7,10 @@ import { ApiError, NetworkError } from '@/lib/client/api';
 import { clearPageCache, clearSnapshots, newClientId, readOutbox, readSnapshot, saveSnapshot, writeOutbox, type OutboxItem } from '@/lib/client/storage';
 import { SEED_FOLDERS, UNFILED_COLOR } from '@/lib/seed';
 import { dayKey, dayLabel, formatTime } from '@/lib/time';
-import type { BandejaDto, BandejaItem, FolderDto, HomeDto, NoteDto, StateDto, StatsDto } from '@/lib/types';
+import type { ObjetivosDto, BandejaDto, BandejaItem, FolderDto, HomeDto, NoteDto, StateDto, StatsDto } from '@/lib/types';
 import { EMPTY_VIEW, HOME_VIEW, parseView, sameBase, viewUrl, type View } from '@/lib/view';
 import { Bandeja } from './Bandeja';
+import { Objetivos } from './Objetivos';
 import { Composer } from './Composer';
 import { FolderDialog } from './FolderDialog';
 import { Home } from './Home';
@@ -34,6 +35,11 @@ const POLL_MS = 60 * 1000;
 const FRESH_MS = 20 * 1000;
 
 const viewKey = (v: View) => (v.home ? 'home' : `${v.unfiled ? 'none' : (v.folderId ?? 'all')}:${v.filter ?? ''}`);
+const goalsView = (v: View, folders: FolderDto[]): boolean => {
+  if (v.home || v.q || v.filter || v.unfiled || v.folderId === null) return false;
+  const root = folders.find((f) => f.key === 'objetivos');
+  return root !== undefined && subtreeIds(folders, root.id).includes(v.folderId);
+};
 const scopeOf = (v: View): number | 'none' | null => (v.unfiled ? 'none' : v.folderId);
 const seedColor = (key: string) => SEED_FOLDERS.find((f) => f.key === key)?.color ?? UNFILED_COLOR;
 
@@ -109,6 +115,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const [online, setOnline] = useState(true);
   const [bandeja, setBandeja] = useState<BandejaDto | null>(null);
   const [bandejaTick, setBandejaTick] = useState(0);
+  const [goals, setGoals] = useState<ObjetivosDto | null>(null);
 
   const [themeOpen, setThemeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -181,7 +188,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
         const state = await api.fetchState({ ...v, notes: false, folders: true }).catch(() => null);
         if (state && viewRef.current === v) {
           applyState(state, scopeOf(v) !== null);
-          if (v.unfiled) setBandejaTick((t) => t + 1);
+          if (v.unfiled || goalsView(v, foldersRef.current)) setBandejaTick((t) => t + 1);
         }
       } while (refreshAgain.current);
     } finally {
@@ -196,7 +203,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       const id = ++reqId.current;
       const scoped = scopeOf(v) !== null;
       try {
-        const state = await api.fetchState({ ...v, limit: 40, notes: !v.home && !(v.unfiled && !v.q), folders: true });
+        const state = await api.fetchState({ ...v, limit: 40, notes: !v.home && !(v.unfiled && !v.q) && !goalsView(v, foldersRef.current), folders: true });
         if (id !== reqId.current) return;
         applyState(state, scoped);
         const page = state.page;
@@ -672,6 +679,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     touch();
     void clearPageCache();
     setBandeja(null);
+    setGoals(null);
     setNotes([]);
     setQInput('');
     setView(HOME_VIEW);
@@ -682,6 +690,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     touch();
     await clearPageCache();
     setBandeja(null);
+    setGoals(null);
     try {
       await api.logout();
     } finally {
@@ -719,6 +728,44 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const focusComposer = () => document.querySelector<HTMLElement>('[aria-label="Nueva nota"]')?.focus();
 
   const showBandeja = view.unfiled && !view.q && !view.home;
+  const showGoals = goalsView(view, folders);
+
+  useEffect(() => {
+    if (!showGoals) return;
+    let live = true;
+    api
+      .fetchObjetivos()
+      .then((d) => live && setGoals(d))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [showGoals, bandejaTick]);
+
+  const toggleGoalView = (note: NoteDto) =>
+    mutate(async () => {
+      const before = goals;
+      setGoals((g) =>
+        g
+          ? {
+              ...g,
+              lists: g.lists.map((l) =>
+                l.items.some((n) => n.id === note.id)
+                  ? { ...l, done: l.done + (note.done ? -1 : 1), items: l.items.map((n) => (n.id === note.id ? { ...n, done: !note.done } : n)) }
+                  : l,
+              ),
+            }
+          : g,
+      );
+      try {
+        await api.patchNote(note.id, { done: !note.done });
+        void refresh();
+        if (!note.done) showToast('Objetivo hecho.', () => void toggleGoalView({ ...note, done: true }));
+      } catch (e) {
+        setGoals(before);
+        throw e;
+      }
+    });
 
   useEffect(() => {
     if (!showBandeja) return;
@@ -906,6 +953,24 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                 onLogout={logout}
               />
             </>
+          ) : showGoals ? (
+            <Objetivos
+              data={goals}
+              folders={folders}
+              activeKey={byId.get(view.folderId ?? -1)?.key?.startsWith('objetivos.') ? (byId.get(view.folderId ?? -1)?.key ?? 'objetivos.diarios') : 'objetivos.diarios'}
+              now={now}
+              fade={navigated}
+              online={online}
+              queued={queued}
+              onToggle={(n) => void toggleGoalView(n)}
+              onAdd={addGoal}
+              onOpen={(id) => {
+                const f = byId.get(id);
+                if (f) openFolder(f);
+              }}
+              onHome={openHome}
+              onSearch={openSearch}
+            />
           ) : showBandeja ? (
             <Bandeja
               data={bandeja}

@@ -362,4 +362,21 @@ describe('repo (pglite)', () => {
     expect(after.today.some((n) => n.id === b.today[0].id)).toBe(false);
     expect(after.items.some((i) => i.note.id === b.today[0].id)).toBe(true);
   });
+
+  it('summarizes goals with the weekly history and the streak', async () => {
+    const a = await repo.createNote({ clientId: 'go1', body: 'tomar agua #diario', source: 'web', unlocked: none });
+    const b = await repo.createNote({ clientId: 'go2', body: 'salir a caminar #diario', source: 'web', unlocked: none });
+    await repo.createNote({ clientId: 'go3', body: 'ir al gimnasio esta semana', source: 'web', unlocked: none });
+    await repo.updateNote(a.note!.id, { done: true, unlocked: none });
+    const g = await repo.objetivos(none);
+    const daily = g.lists.find((l) => l.key === 'objetivos.diarios')!;
+    expect(daily.items.some((n) => n.id === b.note!.id && !n.done)).toBe(true);
+    expect(daily.done).toBeGreaterThanOrEqual(1);
+    expect(daily.total).toBeGreaterThan(daily.done);
+    expect(g.lists.map((l) => l.key)).toContain('objetivos.semanales');
+    expect(g.week).toHaveLength(7);
+    expect(g.week[6].today).toBe(true);
+    expect(g.week[6].done).toBeGreaterThanOrEqual(1);
+    expect(g.streak).toBeGreaterThanOrEqual(1);
+  });
 });

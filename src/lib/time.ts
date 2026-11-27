@@ -95,3 +95,8 @@ export function untilLabel(date: Date, now: Date): string {
   if (n === 1) return 'Es mañana';
   return `Faltan ${n} días`;
 }
+
+export function shortDay(date: Date): string {
+  const p = toLocal(date);
+  return `${DAYS[p.dow]} ${p.d}`;
+}

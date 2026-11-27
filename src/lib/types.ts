@@ -96,3 +96,26 @@ export interface BandejaDto {
   items: BandejaItem[];
   today: NoteDto[];
 }
+
+export interface GoalListDto {
+  key: string;
+  folderId: number;
+  name: string;
+  color: string;
+  done: number;
+  total: number;
+  items: NoteDto[];
+}
+
+export interface GoalDayDto {
+  day: string;
+  label: string;
+  done: number;
+  today: boolean;
+}
+
+export interface ObjetivosDto {
+  lists: GoalListDto[];
+  week: GoalDayDto[];
+  streak: number;
+}
