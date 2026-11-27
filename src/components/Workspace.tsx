@@ -10,6 +10,7 @@ import { dayKey, dayLabel, formatTime } from '@/lib/time';
 import type { ObjetivosDto, BandejaDto, BandejaItem, FolderDto, HomeDto, NoteDto, StateDto, StatsDto } from '@/lib/types';
 import { EMPTY_VIEW, HOME_VIEW, parseView, sameBase, viewUrl, type View } from '@/lib/view';
 import { Bandeja } from './Bandeja';
+import { folderKind, LinksView, MedicoView, MusicaView } from './FolderViews';
 import { Objetivos } from './Objetivos';
 import { Composer } from './Composer';
 import { FolderDialog } from './FolderDialog';
@@ -814,6 +815,21 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const bandejaAcceptAll = (items: BandejaItem[]) =>
     void bandejaMove(items.flatMap((i) => (i.suggestion ? [{ note: i.note, folderId: i.suggestion.folderId }] : [])));
 
+  const kindFolder = !view.home && !view.q && !view.filter && !view.unfiled && status !== 'locked' && view.folderId !== null ? (byId.get(view.folderId) ?? null) : null;
+  const kind = folderKind(kindFolder);
+
+  const patchNote = (note: NoteDto, patch: { done?: boolean; body?: string; eventAt?: string }) =>
+    mutate(async () => {
+      if (patch.done !== undefined) replaceNote({ ...note, done: patch.done });
+      try {
+        replaceNote(await api.patchNote(note.id, patch));
+        void refresh();
+      } catch (e) {
+        replaceNote(note);
+        throw e;
+      }
+    });
+
   const ordered = [...notes].reverse();
   const pending: RowNote[] = outbox
     .filter((i) => !view.q && !view.filter && (view.unfiled ? i.folderId === null : view.folderId === null || i.folderId === view.folderId))
@@ -971,6 +987,28 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
               onHome={openHome}
               onSearch={openSearch}
             />
+          ) : kind && kindFolder ? (
+            (() => {
+              const props = {
+                folder: kindFolder,
+                folders,
+                notes,
+                now,
+                fade: navigated,
+                online,
+                loading: status === 'loading',
+                hasMore: next !== null,
+                loadingMore,
+                onMore: () => void loadMore(),
+                onAdd: addGoal,
+                onPatch: (n: NoteDto, patch: { done?: boolean; body?: string; eventAt?: string }) => void patchNote(n, patch),
+                onOpenFolder: openFolder,
+                onOpenKey: openKey,
+                onHome: openHome,
+                onSearch: openSearch,
+              };
+              return kind === 'links' ? <LinksView {...props} /> : kind === 'musica' ? <MusicaView {...props} /> : <MedicoView {...props} />;
+            })()
           ) : showBandeja ? (
             <Bandeja
               data={bandeja}

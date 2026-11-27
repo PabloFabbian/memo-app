@@ -1,0 +1,515 @@
+'use client';
+
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { leadingChords } from '@/lib/chords';
+import { extractUrls, hostOf, pathPreview, stripUrls } from '@/lib/text';
+import { eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
+import type { FolderDto, NoteDto } from '@/lib/types';
+import { IconBack, IconBriefcase, IconCheck, IconLink, IconMusic, IconPlus, IconSearch } from './icons';
+
+export type FolderKind = 'links' | 'musica' | 'medico';
+
+export function folderKind(folder: FolderDto | null | undefined): FolderKind | null {
+  const key = folder?.key ?? '';
+  if (key === 'links') return 'links';
+  if (key === 'musica') return 'musica';
+  if (key === 'medico' || key.startsWith('medico.')) return 'medico';
+  return null;
+}
+
+export interface FolderViewProps {
+  folder: FolderDto;
+  folders: FolderDto[];
+  notes: NoteDto[];
+  now: Date;
+  fade: boolean;
+  online: boolean;
+  loading: boolean;
+  hasMore: boolean;
+  loadingMore: boolean;
+  onMore: () => void;
+  onAdd: (folderId: number, body: string) => void;
+  onPatch: (note: NoteDto, patch: { done?: boolean; body?: string; eventAt?: string }) => void;
+  onOpenFolder: (folder: FolderDto) => void;
+  onOpenKey: (key: string) => void;
+  onHome: () => void;
+  onSearch: () => void;
+}
+
+const firstLine = (text: string) => text.split('\n')[0];
+const rowBorder = 'border-b border-line last:border-b-0';
+
+function Shell(p: { fade: boolean; folder: FolderDto; icon: ReactNode; caption: string; title: string; subtitle: string; action?: ReactNode; onHome: () => void; onSearch: () => void; children: ReactNode }) {
+  return (
+    <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto ${p.fade ? 'vfade' : ''}`}>
+      <header className="flex items-center gap-2 border-b border-line px-3 pt-[env(safe-area-inset-top)] md:hidden" style={{ minHeight: 56 }}>
+        <button type="button" onClick={p.onHome} aria-label="Volver al inicio" className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface">
+          <IconBack />
+        </button>
+        <h1 className="min-w-0 flex-1 truncate text-[20px] font-bold tracking-tight">{p.title}</h1>
+        <button type="button" onClick={p.onSearch} aria-label="Buscar" className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface">
+          <IconSearch />
+        </button>
+      </header>
+      <div className="px-5 pt-5 pb-10 md:px-12 md:pt-9 md:pb-14" style={{ ['--a' as string]: p.folder.color }}>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 pb-5 md:pb-7">
+          <div className="flex items-center gap-4 md:gap-5">
+            <span className="tint deep hidden h-14 w-14 flex-none items-center justify-center rounded-[var(--rc)] md:flex">{p.icon}</span>
+            <div className="flex min-w-0 flex-col gap-1 md:gap-2">
+              <span className="hidden text-[13px] text-muted md:block">{p.caption}</span>
+              <h1 className="ink hidden text-[44px] leading-none font-bold tracking-[-0.045em] md:block">{p.title}</h1>
+              <span className="text-[13px] text-muted">{p.subtitle}</span>
+            </div>
+          </div>
+          {p.action}
+        </div>
+        {p.children}
+      </div>
+    </div>
+  );
+}
+
+function MoreButton({ p }: { p: FolderViewProps }) {
+  if (!p.hasMore) return null;
+  return (
+    <button type="button" className="pill mx-auto mt-4" disabled={p.loadingMore} onClick={p.onMore}>
+      {p.loadingMore ? 'Cargando…' : 'Ver anteriores'}
+    </button>
+  );
+}
+
+function Empty({ loading, text }: { loading: boolean; text: string }) {
+  return <p className="py-8 text-center text-[14px] text-faint">{loading ? 'Cargando…' : text}</p>;
+}
+
+function AddLine({ label, placeholder, onSubmit, disabled }: { label: string; placeholder: string; onSubmit: (value: string) => void; disabled?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState('');
+  if (!open) {
+    return (
+      <button type="button" className="btn-dash" disabled={disabled} onClick={() => setOpen(true)}>
+        <IconPlus width={16} height={16} />
+        {label}
+      </button>
+    );
+  }
+  return (
+    <form
+      className="flex gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const body = value.trim();
+        if (!body) return;
+        onSubmit(body);
+        setValue('');
+      }}
+    >
+      <input
+        autoFocus
+        type="text"
+        value={value}
+        autoComplete="off"
+        aria-label={label}
+        placeholder={placeholder}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={() => !value && setOpen(false)}
+        className="pillinput min-h-11 min-w-0 flex-1 px-4 text-[15px]"
+        style={{ borderRadius: 'var(--rc)' }}
+      />
+      <button type="submit" disabled={!value.trim()} className="btn-dark">
+        Agregar
+      </button>
+    </form>
+  );
+}
+
+function linkParts(note: NoteDto) {
+  const url = extractUrls(note.body)[0] ?? null;
+  const text = firstLine(stripUrls(note.body)).trim();
+  const host = url ? hostOf(url) : '';
+  const title = text || (url ? (pathPreview(url, 90).split('/').filter(Boolean).pop()?.replace(/[-_]+/g, ' ') || host) : firstLine(note.body));
+  return { url, host, title };
+}
+
+export function LinksView(p: FolderViewProps) {
+  const [seen, setSeen] = useState(false);
+  const [value, setValue] = useState('');
+  const pending = p.notes.filter((n) => !n.done);
+  const done = p.notes.filter((n) => n.done);
+  const shown = seen ? done : pending;
+
+  const save = () => {
+    const body = value.trim();
+    if (!body) return;
+    p.onAdd(p.folder.id, body);
+    setValue('');
+  };
+
+  return (
+    <Shell {...p} icon={<IconLink width={28} height={28} />} caption="Para después" title={p.folder.name} subtitle={`${pending.length} por ver · mandá cualquier URL al bot y se guarda sola`}>
+      <form
+        className="flex gap-3 pb-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        <input
+          type="text"
+          inputMode="url"
+          autoCapitalize="none"
+          autoCorrect="off"
+          aria-label="Nuevo link"
+          placeholder="Pegá un link…"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className="pillinput min-h-12 min-w-0 flex-1 px-4 text-[16px]"
+          style={{ borderRadius: 'var(--rc)' }}
+        />
+        <button type="submit" disabled={!value.trim()} className="btn-dark px-6">
+          Guardar
+        </button>
+      </form>
+      <div className="flex gap-2 pb-3">
+        <button type="button" className="btn-line" aria-pressed={!seen} style={!seen ? { fontWeight: 700 } : undefined} onClick={() => setSeen(false)}>
+          Por ver · {pending.length}
+        </button>
+        <button type="button" className="btn-line" aria-pressed={seen} style={seen ? { fontWeight: 700 } : undefined} onClick={() => setSeen(true)}>
+          Vistos · {done.length}
+        </button>
+      </div>
+      <section className="rounded-[var(--r)] border border-line px-4 py-1 md:px-6">
+        {shown.length === 0 && <Empty loading={p.loading} text={seen ? 'Todavía no marcaste ningún link como visto.' : 'No tenés links por ver.'} />}
+        {shown.map((n) => {
+          const { url, host, title } = linkParts(n);
+          return (
+            <div key={n.clientId} className={`flex flex-wrap items-center gap-x-4 gap-y-2 py-4 ${rowBorder}`}>
+              <span aria-hidden="true" className="tint ink flex h-10 w-10 flex-none items-center justify-center rounded-[var(--rc)] text-[16px] font-bold uppercase">
+                {(host || title).charAt(0)}
+              </span>
+              <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+                <span className="text-[17px] leading-snug font-semibold break-words">{title}</span>
+                <span className="truncate text-[13px] text-muted">
+                  {[host, `guardado ${shortWhen(new Date(n.createdAt), p.now)}`].filter(Boolean).join(' · ')}
+                </span>
+              </div>
+              <div className="flex gap-2">
+                {url && (
+                  <a href={url} target="_blank" rel="noopener noreferrer" className="btn-line gap-2">
+                    Abrir
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                )}
+                <button type="button" className="btn-line" disabled={!p.online} onClick={() => p.onPatch(n, { done: !n.done })}>
+                  {seen ? 'Volver a ver' : 'Ya lo vi'}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </section>
+      <MoreButton p={p} />
+    </Shell>
+  );
+}
+
+const isQuestion = (n: NoteDto) => /\?\s*$/.test(n.body.trim()) || n.body.trim().startsWith('¿');
+
+function Turno({ note, now, onOpenKey, onPatch, online }: { note: NoteDto | null; now: Date; onOpenKey: (key: string) => void; onPatch: FolderViewProps['onPatch']; online: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState('');
+  useEffect(() => {
+    setEditing(false);
+  }, [note?.id]);
+  if (!note || !note.eventAt) {
+    return (
+      <section className="tint mb-5 flex flex-col gap-1.5 rounded-[var(--r)] p-5 md:p-6">
+        <span className="ink text-[13px]">Turno</span>
+        <span className="text-[20px] leading-tight font-bold tracking-tight">Sin turno agendado</span>
+        <span className="text-[14px] text-muted">Escribí una nota con fecha y hora, por ejemplo “turno jueves 15:30”.</span>
+      </section>
+    );
+  }
+  const at = new Date(note.eventAt);
+  return (
+    <section className="tint mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-[var(--r)] p-5 md:p-6">
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <span className="ink text-[13px]">Turno</span>
+        <span className="text-[28px] leading-none font-bold tracking-[-0.04em] md:text-[34px]">{eventWhen(at, note.eventHasTime, now)}</span>
+        <span className="truncate text-[14px] text-muted">{firstLine(note.body)}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="ink rounded-[var(--rc)] bg-bg px-3 py-1.5 text-[13px] font-medium">{untilLabel(at, now)}</span>
+        <button type="button" className="btn-line bg-bg" onClick={() => onOpenKey('eventos')}>
+          Evento en el calendario →
+        </button>
+        {editing ? (
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const d = fromInputValue(value);
+              if (!d) return;
+              onPatch(note, { eventAt: d.toISOString() });
+              setEditing(false);
+            }}
+          >
+            <input type="datetime-local" required aria-label="Nueva fecha y hora" value={value} onChange={(e) => setValue(e.target.value)} className="pillinput min-h-11 px-3 text-[14px]" style={{ borderRadius: 'var(--rc)' }} />
+            <button type="submit" className="btn-dark" disabled={!online}>
+              Guardar
+            </button>
+          </form>
+        ) : (
+          <button
+            type="button"
+            className="btn-line bg-bg"
+            onClick={() => {
+              setValue(toInputValue(at));
+              setEditing(true);
+            }}
+          >
+            Reprogramar
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function MedicoView(p: FolderViewProps) {
+  const root = p.folders.find((f) => f.key === 'medico');
+  const specialties = useMemo(() => p.folders.filter((f) => root && f.parentId === root.id).sort((a, b) => a.position - b.position), [p.folders, root]);
+  const upcoming = useMemo(() => {
+    const limit = p.now.getTime() - 6 * 3600 * 1000;
+    return p.notes.filter((n) => n.eventAt && new Date(n.eventAt).getTime() >= limit).sort((a, b) => new Date(a.eventAt!).getTime() - new Date(b.eventAt!).getTime())[0] ?? null;
+  }, [p.notes, p.now]);
+
+  const tasks = p.notes.filter((n) => n.isTask && !isQuestion(n));
+  const questions = p.notes.filter(isQuestion);
+  const notes = p.notes.filter((n) => !n.isTask && !isQuestion(n));
+  const ready = tasks.filter((n) => n.done).length;
+  const isRoot = root?.id === p.folder.id;
+
+  return (
+    <Shell {...p} icon={<IconBriefcase width={28} height={28} />} caption={isRoot ? 'Especialidades y turnos' : (root?.name ?? 'Médico Clínico')} title={p.folder.name} subtitle={`${specialties.length} especialidades · cada una guarda sus notas y turnos`}>
+      <div className="scroll-thin -mx-5 flex gap-2 overflow-x-auto px-5 pb-5 md:mx-0 md:flex-wrap md:px-0" role="tablist" aria-label="Especialidades">
+        {root && (
+          <button type="button" role="tab" aria-selected={isRoot} className={`btn-line flex-none ${isRoot ? 'tint font-bold' : ''}`} style={isRoot ? { borderColor: root.color } : undefined} onClick={() => p.onOpenFolder(root)}>
+            Todas
+          </button>
+        )}
+        {specialties.map((f) => {
+          const on = f.id === p.folder.id;
+          return (
+            <button key={f.id} type="button" role="tab" aria-selected={on} className={`btn-line flex-none gap-2 ${on ? 'tint font-bold' : ''}`} style={on ? { borderColor: f.color } : undefined} onClick={() => p.onOpenFolder(f)}>
+              {f.name}
+              <span className="text-[13px] opacity-70">{f.count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <Turno note={upcoming} now={p.now} onOpenKey={p.onOpenKey} onPatch={p.onPatch} online={p.online} />
+
+      <div className="grid items-start gap-5 lg:grid-cols-3">
+        <section className="flex min-w-0 flex-col gap-3 rounded-[var(--r)] border border-line p-5 md:p-6">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-[17px] leading-tight font-bold tracking-tight">Notas</h2>
+            <span className="text-[13px] text-muted">{notes.length}</span>
+          </div>
+          <div className="flex flex-col">
+            {notes.length === 0 && <p className="text-[14px] text-faint">{p.loading ? 'Cargando…' : 'Todavía no hay notas.'}</p>}
+            {notes.map((n) => (
+              <div key={n.clientId} className={`flex flex-col gap-0.5 py-3 ${rowBorder}`}>
+                <span className="text-[16px] leading-snug break-words whitespace-pre-wrap">{n.body}</span>
+                <span className="text-[13px] text-muted">{[shortWhen(new Date(n.createdAt), p.now), n.source === 'telegram' ? 'Telegram' : null].filter(Boolean).join(' · ')}</span>
+              </div>
+            ))}
+          </div>
+          <AddLine label="Agregar nota" placeholder="Nueva nota" onSubmit={(b) => p.onAdd(p.folder.id, b)} />
+        </section>
+
+        <section className="flex min-w-0 flex-col gap-3 rounded-[var(--r)] border border-line p-5 md:p-6">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-[17px] leading-tight font-bold tracking-tight">Para llevar</h2>
+            <span className="text-[13px] text-muted">{tasks.length === 0 ? 'Nada pendiente' : `${ready} de ${tasks.length} ${tasks.length === 1 ? 'listo' : 'listos'}`}</span>
+          </div>
+          <ul className="flex flex-col">
+            {tasks.map((n) => (
+              <li key={n.clientId} className={rowBorder}>
+                <button type="button" role="checkbox" aria-checked={n.done} aria-label={firstLine(n.body)} className="gi" disabled={!p.online} onClick={() => p.onPatch(n, { done: !n.done })}>
+                  <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
+                  <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>{firstLine(n.body)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <AddLine label="Agregar" placeholder="Algo para llevar" onSubmit={(b) => p.onAdd(p.folder.id, `#tarea ${b}`)} />
+        </section>
+
+        <section className="flex min-w-0 flex-col gap-3 rounded-[var(--r)] border border-line p-5 md:p-6">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-[17px] leading-tight font-bold tracking-tight">Preguntas</h2>
+            <span className="text-[13px] text-muted">{questions.length}</span>
+          </div>
+          {questions.length === 0 ? (
+            <p className="text-[15px] leading-snug text-muted">Todavía no anotaste preguntas para esta consulta.</p>
+          ) : (
+            <div className="flex flex-col">
+              {questions.map((n) => (
+                <span key={n.clientId} className={`py-3 text-[16px] leading-snug break-words ${rowBorder}`}>
+                  {n.body}
+                </span>
+              ))}
+            </div>
+          )}
+          <AddLine label="Agregar pregunta" placeholder="¿Qué querés preguntar?" onSubmit={(b) => p.onAdd(p.folder.id, /\?\s*$/.test(b) ? b : `${b}?`)} />
+        </section>
+      </div>
+      <MoreButton p={p} />
+      <p className="pt-5 text-[13px] text-muted">Mandá “#medico” al bot y la nota cae en la especialidad que nombres.</p>
+    </Shell>
+  );
+}
+
+interface Song {
+  note: NoteDto;
+  title: string;
+  chords: string[];
+  caption: string;
+}
+
+function songOf(note: NoteDto, index: number): Song {
+  const split = leadingChords(note.body);
+  const rest = split ? split.rest : note.body;
+  const text = firstLine(rest).trim();
+  const chords = split?.chords ?? [];
+  const title = text ? (text.length > 44 ? `${text.slice(0, 43)}…` : text) : chords.length > 0 ? chords.slice(0, 4).join(' ') : `Sin título ${index + 1}`;
+  const parts = [chords.length > 0 ? chords.slice(0, 5).join(' ') : text ? 'solo letra' : '', note.hasAudio ? 'con grabación' : ''].filter(Boolean);
+  return { note, title, chords, caption: parts.join(' · ') || 'nota' };
+}
+
+export function MusicaView(p: FolderViewProps) {
+  const songs = useMemo(() => p.notes.map(songOf), [p.notes]);
+  const [selected, setSelected] = useState<number | null>(null);
+  const active = songs.find((s) => s.note.id === selected) ?? songs[0] ?? null;
+  const [draft, setDraft] = useState('');
+  const [newIdea, setNewIdea] = useState(false);
+  useEffect(() => {
+    setDraft(active?.note.body ?? '');
+  }, [active?.note.id, active?.note.updatedAt]);
+
+  const recorded = songs.filter((s) => s.note.hasAudio).length;
+  const body = active?.note.body ?? '';
+  const capo = body.match(/\bcapo\s*(?:en\s*)?(\d{1,2})/i)?.[1];
+  const bpm = body.match(/\b(\d{2,3})\s*bpm\b/i)?.[1];
+  const tags = [active?.chords[0] ? `Tono ${active.chords[0]}` : null, capo ? `Capo ${capo}` : null, bpm ? `${bpm} bpm` : null].filter((t): t is string => t !== null);
+
+  return (
+    <Shell
+      {...p}
+      icon={<IconMusic width={28} height={28} />}
+      caption="Canciones"
+      title={p.folder.name}
+      subtitle={`${songs.length} ${songs.length === 1 ? 'idea' : 'ideas'} · ${recorded} con grabación · las notas de voz del bot caen acá`}
+      action={
+        <button type="button" className="btn-dark gap-2" onClick={() => setNewIdea(true)}>
+          <IconPlus width={18} height={18} />
+          Nueva canción
+        </button>
+      }
+    >
+      <div className="grid items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <nav aria-label="Canciones" className="flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-[var(--r)] border border-line p-3 lg:max-h-[70vh]">
+          {newIdea && (
+            <form
+              className="flex gap-2 pb-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const el = e.currentTarget.elements.namedItem('idea') as HTMLInputElement;
+                const text = el.value.trim();
+                if (!text) return;
+                p.onAdd(p.folder.id, text);
+                setNewIdea(false);
+              }}
+            >
+              <input name="idea" autoFocus aria-label="Nueva canción" placeholder="Acordes, letra o idea" autoComplete="off" className="pillinput min-h-11 min-w-0 flex-1 px-3 text-[15px]" style={{ borderRadius: 'var(--rc)' }} onBlur={(e) => !e.currentTarget.value && setNewIdea(false)} />
+              <button type="submit" className="btn-dark px-3">
+                OK
+              </button>
+            </form>
+          )}
+          {songs.length === 0 && <Empty loading={p.loading} text="Todavía no hay ideas." />}
+          {songs.map((s) => {
+            const on = s.note.id === active?.note.id;
+            return (
+              <button key={s.note.clientId} type="button" aria-current={on} onClick={() => setSelected(s.note.id)} className={`flex flex-col gap-0.5 rounded-[var(--rc)] px-3.5 py-3 text-left ${on ? 'tint' : 'hover:bg-surface'}`}>
+                <span className={`truncate text-[16px] ${on ? 'font-bold' : 'font-medium'}`}>{s.title}</span>
+                <span className="truncate text-[13px] text-muted">{s.caption}</span>
+              </button>
+            );
+          })}
+          <MoreButton p={p} />
+        </nav>
+
+        {active ? (
+          <div className="flex min-w-0 flex-col gap-5">
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--r)] border border-line p-5 md:p-6">
+              <h2 className="min-w-0 text-[24px] leading-tight font-bold tracking-[-0.03em] break-words md:text-[28px]">{active.title}</h2>
+              <div className="flex flex-wrap gap-2">
+                {tags.map((t) => (
+                  <span key={t} className="tint ink rounded-[var(--rc)] px-3 py-1.5 text-[13px] font-medium">
+                    {t}
+                  </span>
+                ))}
+              </div>
+            </section>
+
+            {active.chords.length > 0 && (
+              <section className="flex flex-col gap-3 rounded-[var(--r)] border border-line p-5 md:p-6">
+                <h2 className="text-[17px] leading-tight font-bold tracking-tight">Acordes</h2>
+                <div className="flex flex-wrap gap-2">
+                  {active.chords.map((c, i) => (
+                    <span key={i} className="tint ink flex min-w-12 items-center justify-center rounded-[var(--rc)] px-3 py-2 text-[17px] font-bold">
+                      {c}
+                    </span>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <section className="flex flex-col gap-3 rounded-[var(--r)] border border-line p-5 md:p-6">
+              <h2 className="text-[17px] leading-tight font-bold tracking-tight">Letra y notas</h2>
+              <textarea
+                aria-label="Letra"
+                rows={Math.min(14, Math.max(6, draft.split('\n').length + 1))}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onBlur={() => {
+                  const next = draft.trim();
+                  if (next && next !== active.note.body) p.onPatch(active.note, { body: next });
+                }}
+                className="pillinput w-full resize-none px-4 py-3.5 text-[16px] leading-relaxed"
+                style={{ borderRadius: 'var(--rc)' }}
+              />
+              <span className="text-[13px] text-muted">Se guarda al salir del campo. Mandala al bot con #musica y la suma acá.</span>
+            </section>
+
+            {active.note.hasAudio && (
+              <section className="flex flex-col gap-3 rounded-[var(--r)] border border-line p-5 md:p-6">
+                <h2 className="text-[17px] leading-tight font-bold tracking-tight">Grabación</h2>
+                <audio controls preload="none" src={`/api/audio/${active.note.id}`} className="w-full max-w-md" />
+                <span className="text-[13px] text-muted">
+                  {active.note.audioSeconds !== null ? `${formatDuration(active.note.audioSeconds)} · ` : ''}
+                  {shortWhen(new Date(active.note.createdAt), p.now)}
+                </span>
+              </section>
+            )}
+          </div>
+        ) : (
+          <Empty loading={p.loading} text="Elegí o creá una canción." />
+        )}
+      </div>
+    </Shell>
+  );
+}

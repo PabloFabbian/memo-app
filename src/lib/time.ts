@@ -100,3 +100,21 @@ export function shortDay(date: Date): string {
   const p = toLocal(date);
   return `${DAYS[p.dow]} ${p.d}`;
 }
+
+export function shortWhen(date: Date, now: Date): string {
+  const k = dayKey(date);
+  if (k === dayKey(now)) return 'hoy';
+  if (k === dayKey(addDays(now, -1))) return 'ayer';
+  const p = toLocal(date);
+  return `${p.d} ${MONTHS[p.m - 1].slice(0, 3)}`;
+}
+
+export function toInputValue(date: Date): string {
+  const p = toLocal(date);
+  return `${p.y}-${two(p.m)}-${two(p.d)}T${two(p.hh)}:${two(p.mm)}`;
+}
+
+export function fromInputValue(value: string): Date | null {
+  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+  return m ? fromLocal(Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5])) : null;
+}
