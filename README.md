@@ -150,11 +150,15 @@ Qué pasa con el grupo en sí: WhatsApp no permite que otra app lea o escriba ah
 
 **Objetivos:** todo lo que guardes dentro de la carpeta Objetivos (o de sus subcarpetas) es una tarea con casillero. En Inicio, cada lista muestra hasta 6 ítems, los pendientes primero, con «Ver las N» para abrir la carpeta completa y un campo para agregar. **Diarios** cuenta los pendientes y lo que completaste hoy; en «Objetivos de hoy» entran solo los de Diarios. Para que una frase caiga en la lista correcta, usá el tag (`#social`, `#material`…) o movela con el menú ⋯. Sin tag, las tareas se reparten por palabras clave: «hoy» o «todos los días» → Diarios; «este año» → De año; «largo plazo» o «a futuro» → Largo plazo; amigos, familia o cumpleaños → Sociales; «comprarme», «ahorrar» o «auto» → Materiales; el resto va a Extras. Esas reglas están en `src/lib/classify.ts`.
 
-**Carpetas:** el **+** de la barra lateral crea carpetas y subcarpetas, con color propio o heredado. El ⋯ del encabezado de una carpeta permite renombrar, cambiar color, moverla o eliminarla (las notas no se borran: quedan sin carpeta).
+**Carpetas:** el **+** de la barra lateral abre «Nueva carpeta»: nombre, dónde va (raíz, otra carpeta o una subcarpeta), color propio o heredado y, si querés, contraseña (se escribe dos veces). El ⋯ del encabezado de una carpeta permite renombrar, cambiar color, moverla o eliminarla (las notas no se borran: quedan sin carpeta).
 
-**Con contraseña:** al crear la carpeta podés ponerle una (mínimo 4 caracteres). Mientras esté bloqueada, sus notas no aparecen en Todo, búsqueda, conteos ni bot. Se desbloquea 8 horas en ese navegador, o hasta tocar *Bloquear carpetas*. La contraseña no se puede cambiar después.
+**Con contraseña:** al crear la carpeta podés ponerle una (mínimo 4 caracteres). Mientras esté bloqueada, sus notas no aparecen en Todo, búsqueda, conteos ni bot, y al entrar ves una pantalla de «Carpeta protegida» con el campo de contraseña. Se desbloquea 8 horas en ese navegador, o hasta tocar *Bloquear carpetas*. La contraseña no se puede cambiar después.
 
-**Eventos:** reúne toda nota con fecha y hora, esté en la carpeta que esté (cada nota muestra su carpeta). **Buscar** resalta lo encontrado, sin importar mayúsculas ni tildes. El botón **Atrás** del navegador o del celular vuelve a la sección anterior.
+**Eventos:** calendario del mes con un punto en los días con eventos, panel «Hoy» y lista de próximos (filtros Todos / Con hora / Sin hora; tocá un día para ver solo ese). Reúne toda nota con fecha, esté en la carpeta que esté: las que vienen de otra carpeta dicen «Detectado de una nota» y enlazan a su origen. El botón **Evento** crea uno con título, fecha y hora opcional.
+
+**Psicóloga:** próxima sesión (la nota con fecha de la carpeta; los borradores de *Mensajes* no cuentan), y tres listas: temas a charlar, ejercicios con casillero y mensajes para ella con botón *Copiar*.
+
+**Frases sueltas:** tarjetas grandes, de a 5. *Mover a…* abre un panel con las carpetas sugeridas (la primera, según el texto) y un «Deshacer» al moverla. **Buscar** resalta lo encontrado, sin importar mayúsculas ni tildes. El botón **Atrás** del navegador o del celular vuelve a la sección anterior.
 
 **Actualización:** la app consulta de a un pedido por cambio de sección y se refresca sola cada minuto mientras la usás. Si pasan 3 minutos sin tocarla, deja de consultar hasta que vuelvas: así la base de Neon puede descansar.
 

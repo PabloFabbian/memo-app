@@ -1,3 +1,5 @@
+export const UNLOCK_HOURS = 8;
+
 export interface FolderAccessRow {
   id: number;
   parentId: number | null;

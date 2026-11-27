@@ -1,8 +1,9 @@
+import { UNLOCK_HOURS } from './access';
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 export const UNLOCK_COOKIE = 'mn_unlock';
 export const AUTH_COOKIE = 'mn_auth';
-export const UNLOCK_TTL = 60 * 60 * 8;
+export const UNLOCK_TTL = 60 * 60 * UNLOCK_HOURS;
 export const AUTH_TTL = 60 * 60 * 24 * 180;
 
 function secret(): string {

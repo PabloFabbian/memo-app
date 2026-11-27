@@ -7,12 +7,15 @@ import { eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, unt
 import type { FolderDto, NoteDto } from '@/lib/types';
 import { IconBack, IconBriefcase, IconCheck, IconLink, IconMusic, IconPlus, IconSearch } from './icons';
 
-export type FolderKind = 'links' | 'musica' | 'medico';
+export type FolderKind = 'links' | 'musica' | 'medico' | 'frases' | 'psicologa' | 'eventos';
 
 export function folderKind(folder: FolderDto | null | undefined): FolderKind | null {
   const key = folder?.key ?? '';
   if (key === 'links') return 'links';
   if (key === 'musica') return 'musica';
+  if (key === 'frases') return 'frases';
+  if (key === 'psicologa') return 'psicologa';
+  if (key === 'eventos') return 'eventos';
   if (key === 'medico' || key.startsWith('medico.')) return 'medico';
   return null;
 }
@@ -32,14 +35,16 @@ export interface FolderViewProps {
   onPatch: (note: NoteDto, patch: { done?: boolean; body?: string; eventAt?: string }) => void;
   onOpenFolder: (folder: FolderDto) => void;
   onOpenKey: (key: string) => void;
+  onMove: (note: NoteDto, folderId: number | null) => void;
+  session: NoteDto | null;
   onHome: () => void;
   onSearch: () => void;
 }
 
 const firstLine = (text: string) => text.split('\n')[0];
-const rowBorder = 'border-b border-line last:border-b-0';
+export const rowBorder = 'border-b border-line last:border-b-0';
 
-function Shell(p: { fade: boolean; folder: FolderDto; icon: ReactNode; caption: string; title: string; subtitle: string; action?: ReactNode; onHome: () => void; onSearch: () => void; children: ReactNode }) {
+export function Shell(p: { fade: boolean; folder: FolderDto; icon: ReactNode; caption: string; title: string; subtitle: string; action?: ReactNode; onHome: () => void; onSearch: () => void; children: ReactNode }) {
   return (
     <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto ${p.fade ? 'vfade' : ''}`}>
       <header className="flex items-center gap-2 border-b border-line px-3 pt-[env(safe-area-inset-top)] md:hidden" style={{ minHeight: 56 }}>
@@ -78,11 +83,11 @@ function MoreButton({ p }: { p: FolderViewProps }) {
   );
 }
 
-function Empty({ loading, text }: { loading: boolean; text: string }) {
+export function Empty({ loading, text }: { loading: boolean; text: string }) {
   return <p className="py-8 text-center text-[14px] text-faint">{loading ? 'Cargando…' : text}</p>;
 }
 
-function AddLine({ label, placeholder, onSubmit, disabled }: { label: string; placeholder: string; onSubmit: (value: string) => void; disabled?: boolean }) {
+export function AddLine({ label, placeholder, onSubmit, disabled }: { label: string; placeholder: string; onSubmit: (value: string) => void; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
   if (!open) {

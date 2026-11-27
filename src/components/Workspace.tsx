@@ -11,6 +11,8 @@ import type { ObjetivosDto, BandejaDto, BandejaItem, FolderDto, HomeDto, NoteDto
 import { EMPTY_VIEW, HOME_VIEW, parseView, sameBase, viewUrl, type View } from '@/lib/view';
 import { Bandeja } from './Bandeja';
 import { folderKind, LinksView, MedicoView, MusicaView } from './FolderViews';
+import { LockedScreen } from './LockedScreen';
+import { EventosView, folderPath, FrasesView, PsicologaView } from './SectionViews';
 import { Objetivos } from './Objetivos';
 import { Composer } from './Composer';
 import { FolderDialog } from './FolderDialog';
@@ -20,7 +22,6 @@ import { MoveDialog } from './MoveDialog';
 import { NoteRow, type RowActions, type RowColors, type RowNote } from './NoteRow';
 import { Sidebar } from './Sidebar';
 import { ThemePicker } from './ThemePicker';
-import { UnlockDialog } from './UnlockDialog';
 import { IconBack, IconCalendar, IconCloudOff, IconHome, IconInbox, IconLines, IconLock, IconMore, IconSearch } from './icons';
 
 type Status = 'loading' | 'ready' | 'offline' | 'locked' | 'error';
@@ -121,7 +122,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const [themeOpen, setThemeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [folderDialog, setFolderDialog] = useState<{ editing: FolderDto | null; parent: number | null } | null>(null);
-  const [unlockTarget, setUnlockTarget] = useState<FolderDto | null>(null);
   const [moveTarget, setMoveTarget] = useState<NoteDto | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -137,7 +137,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const fresh = useRef(initial !== null && Date.now() - new Date(initialNow).getTime() < FRESH_MS);
   const lastView = useRef<View | null>(null);
   const lastActive = useRef(Date.now());
-  const unlockThen = useRef<number | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const viewRef = useRef(view);
   const foldersRef = useRef(folders);
@@ -459,11 +458,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   };
 
   const openFolder = (f: FolderDto) => {
-    if (f.locked) {
-      unlockThen.current = f.id;
-      setUnlockTarget(lockGateFor(f));
-      return;
-    }
     setQInput('');
     setView({ ...EMPTY_VIEW, folderId: f.id });
   };
@@ -652,20 +646,19 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   };
 
   const unlock = async (password: string): Promise<boolean> => {
-    const target = unlockTarget;
-    if (!target) return false;
+    const gate = lockedGate;
+    if (!gate) return false;
     try {
-      await api.unlockFolder(target.id, password);
+      await api.unlockFolder(gate.id, password);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return false;
       showToast(errorText(e));
       return false;
     }
     touch();
-    setUnlockTarget(null);
-    setQInput('');
-    setView({ ...EMPTY_VIEW, folderId: unlockThen.current ?? target.id });
-    unlockThen.current = null;
+    await refreshFolders();
+    const v = viewRef.current;
+    setView({ ...EMPTY_VIEW, folderId: v.folderId });
     return true;
   };
 
@@ -728,8 +721,10 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
   const focusComposer = () => document.querySelector<HTMLElement>('[aria-label="Nueva nota"]')?.focus();
 
+  const scopeFolder = !view.home && !view.q && !view.filter && !view.unfiled && view.folderId !== null ? (byId.get(view.folderId) ?? null) : null;
+  const lockedGate = scopeFolder && (scopeFolder.locked || status === 'locked') ? lockGateFor(scopeFolder) : null;
   const showBandeja = view.unfiled && !view.q && !view.home;
-  const showGoals = goalsView(view, folders);
+  const showGoals = goalsView(view, folders) && !lockedGate;
 
   useEffect(() => {
     if (!showGoals) return;
@@ -815,8 +810,25 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const bandejaAcceptAll = (items: BandejaItem[]) =>
     void bandejaMove(items.flatMap((i) => (i.suggestion ? [{ note: i.note, folderId: i.suggestion.folderId }] : [])));
 
-  const kindFolder = !view.home && !view.q && !view.filter && !view.unfiled && status !== 'locked' && view.folderId !== null ? (byId.get(view.folderId) ?? null) : null;
+  const kindFolder = lockedGate ? null : scopeFolder;
   const kind = folderKind(kindFolder);
+
+  const moveFromView = (note: NoteDto, folderId: number | null) =>
+    mutate(async () => {
+      const from = note.folderId;
+      await api.patchNote(note.id, { folderId });
+      setNotes((prev) => prev.filter((n) => n.id !== note.id));
+      void refresh();
+      const target = folderId === null ? null : byId.get(folderId);
+      const label = target ? folderPath(target, foldersRef.current) : 'Bandeja';
+      showToast(`Movida → ${label}`, () =>
+        void mutate(async () => {
+          await api.patchNote(note.id, { folderId: from });
+          void loadFirst(viewRef.current, 'silent');
+          void refresh();
+        }),
+      );
+    });
 
   const patchNote = (note: NoteDto, patch: { done?: boolean; body?: string; eventAt?: string }) =>
     mutate(async () => {
@@ -978,6 +990,15 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                 onLogout={logout}
               />
             </>
+          ) : lockedGate && scopeFolder ? (
+            <LockedScreen
+              key={lockedGate.id}
+              gate={lockedGate}
+              path={folderPath(scopeFolder, folders).replace(/ › /g, ' / ')}
+              fade={navigated}
+              onUnlock={unlock}
+              onBack={openHome}
+            />
           ) : showGoals ? (
             <Objetivos
               data={goals}
@@ -1013,10 +1034,25 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                 onPatch: (n: NoteDto, patch: { done?: boolean; body?: string; eventAt?: string }) => void patchNote(n, patch),
                 onOpenFolder: openFolder,
                 onOpenKey: openKey,
+                onMove: (n: NoteDto, folderId: number | null) => void moveFromView(n, folderId),
+                session: home?.session ?? null,
                 onHome: openHome,
                 onSearch: openSearch,
               };
-              return kind === 'links' ? <LinksView {...props} /> : kind === 'musica' ? <MusicaView {...props} /> : <MedicoView {...props} />;
+              switch (kind) {
+                case 'links':
+                  return <LinksView {...props} />;
+                case 'musica':
+                  return <MusicaView {...props} />;
+                case 'frases':
+                  return <FrasesView {...props} />;
+                case 'psicologa':
+                  return <PsicologaView {...props} />;
+                case 'eventos':
+                  return <EventosView {...props} />;
+                default:
+                  return <MedicoView {...props} />;
+              }
             })()
           ) : showBandeja ? (
             <Bandeja
@@ -1101,62 +1137,42 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
               <div key={`${viewKey(view)}${view.q ? ':q' : ''}`} ref={scrollRef} className={`scroll-thin min-h-0 flex-1 overflow-y-auto ${navigated ? 'vfade' : ''}`}>
                 <div className="flex w-full flex-col px-5 pb-4 md:px-12">
-                  {status === 'locked' ? (
-                    <div className="mt-16 flex flex-col items-center gap-3 text-center">
-                      <IconLock width={28} height={28} className="text-faint" />
-                      <p className="text-[15px] font-medium">Carpeta protegida</p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const f = view.folderId !== null ? byId.get(view.folderId) : undefined;
-                          if (f) {
-                            unlockThen.current = f.id;
-                            setUnlockTarget(lockGateFor(f));
-                          }
-                        }}
-                        className="h-11 rounded-[var(--rc)] bg-btn px-5 text-[14px] font-medium text-btn-fg"
-                      >
-                        Ingresar contraseña
+                  <>
+                    {next && (
+                      <button ref={moreRef} type="button" onClick={loadMore} disabled={loadingMore} className="pill mx-auto mt-4">
+                        {loadingMore ? 'Cargando…' : 'Ver anteriores'}
                       </button>
-                    </div>
-                  ) : (
-                    <>
-                      {next && (
-                        <button ref={moreRef} type="button" onClick={loadMore} disabled={loadingMore} className="pill mx-auto mt-4">
-                          {loadingMore ? 'Cargando…' : 'Ver anteriores'}
+                    )}
+                    {status === 'loading' && notes.length === 0 && <p className="mt-16 text-center text-[14px] text-faint">Cargando…</p>}
+                    {status === 'error' && (
+                      <div className="mt-16 text-center">
+                        <p className="text-[14px] text-muted">No se pudo cargar.</p>
+                        <button type="button" onClick={() => void loadFirst(view)} className="pill mt-2">
+                          Reintentar
                         </button>
-                      )}
-                      {status === 'loading' && notes.length === 0 && <p className="mt-16 text-center text-[14px] text-faint">Cargando…</p>}
-                      {status === 'error' && (
-                        <div className="mt-16 text-center">
-                          <p className="text-[14px] text-muted">No se pudo cargar.</p>
-                          <button type="button" onClick={() => void loadFirst(view)} className="pill mt-2">
-                            Reintentar
-                          </button>
-                        </div>
-                      )}
-                      {status === 'offline' && notes.length === 0 && <p className="mt-16 text-center text-[14px] text-muted">Sin conexión y sin datos guardados en este dispositivo.</p>}
-                      {empty && status === 'ready' && <p className="mt-16 text-center text-[14px] text-faint">{emptyText}</p>}
-                      {groups.map((g) => (
-                        <section key={g.key} aria-label={g.label}>
-                          <h2 className="dsep">
-                            <span>{g.label}</span>
-                          </h2>
-                          {g.items.map((n) => (
-                            <NoteRow
-                              key={n.clientId}
-                              note={n}
-                              label={n.folderId !== null && !view.unfiled && n.folderId !== view.folderId ? (byId.get(n.folderId) ?? null) : null}
-                              showUnfiled={n.folderId === null && !scoped}
-                              colors={colors}
-                              actions={actions}
-                              query={view.q}
-                            />
-                          ))}
-                        </section>
-                      ))}
-                    </>
-                  )}
+                      </div>
+                    )}
+                    {status === 'offline' && notes.length === 0 && <p className="mt-16 text-center text-[14px] text-muted">Sin conexión y sin datos guardados en este dispositivo.</p>}
+                    {empty && status === 'ready' && <p className="mt-16 text-center text-[14px] text-faint">{emptyText}</p>}
+                    {groups.map((g) => (
+                      <section key={g.key} aria-label={g.label}>
+                        <h2 className="dsep">
+                          <span>{g.label}</span>
+                        </h2>
+                        {g.items.map((n) => (
+                          <NoteRow
+                            key={n.clientId}
+                            note={n}
+                            label={n.folderId !== null && !view.unfiled && n.folderId !== view.folderId ? (byId.get(n.folderId) ?? null) : null}
+                            showUnfiled={n.folderId === null && !scoped}
+                            colors={colors}
+                            actions={actions}
+                            query={view.q}
+                          />
+                        ))}
+                      </section>
+                    ))}
+                  </>
                 </div>
               </div>
 
@@ -1225,7 +1241,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
           onDelete={folderApi.remove}
         />
       )}
-      {unlockTarget && <UnlockDialog folder={unlockTarget} onClose={() => setUnlockTarget(null)} onSubmit={unlock} />}
       {moveTarget && <MoveDialog note={moveTarget} folders={folders} onClose={() => setMoveTarget(null)} onPick={pickFolder} />}
     </div>
   );

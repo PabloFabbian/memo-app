@@ -10,6 +10,21 @@ import { EMPTY_VIEW, HOME_VIEW, parseView, viewUrl, type View } from '@/lib/view
 
 const now = fromLocal(2026, 11, 24, 10, 0);
 
+describe('evento creado desde el formulario', () => {
+  const ref = fromLocal(2026, 11, 22, 12, 0);
+  it('toma fecha y hora numéricas aunque el título no tenga palabra de evento', () => {
+    const e = parseEvent('Proyecto nuevo 24/12/2026 10:30', ref)!;
+    const p = toLocal(e.at);
+    expect([p.y, p.m, p.d, p.hh, p.mm]).toEqual([2026, 12, 24, 10, 30]);
+    expect(e.hasTime).toBe(true);
+  });
+  it('sin hora queda como evento de día completo', () => {
+    const e = parseEvent('Cumpleaños de Ana 12/12/2026', ref)!;
+    expect(e.hasTime).toBe(false);
+    expect(toLocal(e.at).d).toBe(12);
+  });
+});
+
 describe('events', () => {
   it('reads tomorrow with time', () => {
     const e = parseEvent('turno con el dentista mañana 15:30', now)!;

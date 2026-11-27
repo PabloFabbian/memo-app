@@ -180,6 +180,13 @@ export async function homeSummary(unlocked: ReadonlySet<number>, now: Date = new
     return root && !locked.has(root.id) ? subtreeIds(folders, root.id).filter((id) => !locked.has(id)) : null;
   };
   const hidden = locked.size > 0 ? [...locked] : null;
+  const sessionScope = (): number[] | null => {
+    const ids = visible('psicologa');
+    const drafts = folders.find((f) => f.key === 'psicologa.mensajes');
+    if (!ids || !drafts) return ids;
+    const skip = new Set(subtreeIds(folders, drafts.id));
+    return ids.filter((id) => !skip.has(id));
+  };
 
   const nextEventIn = async (ids: number[] | null | 'any'): Promise<NoteDto | null> => {
     if (ids === null) return null;
@@ -224,7 +231,7 @@ export async function homeSummary(unlocked: ReadonlySet<number>, now: Date = new
     };
   };
 
-  const [nextEvent, session, found] = await Promise.all([nextEventIn('any'), nextEventIn(visible('psicologa')), Promise.all(GOAL_LISTS.map(listFor))]);
+  const [nextEvent, session, found] = await Promise.all([nextEventIn('any'), nextEventIn(sessionScope()), Promise.all(GOAL_LISTS.map(listFor))]);
   const lists = found.filter((l): l is HomeList => l !== null);
   const daily = lists.find((l) => l.key === 'objetivos.diarios');
   return { nextEvent, session, goals: { done: daily?.done ?? 0, total: daily?.total ?? 0 }, lists };

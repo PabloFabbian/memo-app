@@ -379,4 +379,14 @@ describe('repo (pglite)', () => {
     expect(g.week[6].done).toBeGreaterThanOrEqual(1);
     expect(g.streak).toBeGreaterThanOrEqual(1);
   });
+  it('ignores message drafts when picking the next therapy session', async () => {
+    const folders = await repo.listFolders(none);
+    const drafts = folders.find((f) => f.key === 'psicologa.mensajes')!;
+    const soon = new Date(Date.now() + 2 * 86400000);
+    const draft = await repo.createNote({ clientId: 'dr-1', body: `¿Podemos mover la sesión ${soon.getUTCDate()}/${soon.getUTCMonth() + 1}?`, folderId: drafts.id, source: 'web', unlocked: none });
+    expect(draft.note?.folderId).toBe(drafts.id);
+    expect(draft.note?.eventAt).not.toBeNull();
+    const home = await repo.homeSummary(none);
+    expect(home.session?.id).not.toBe(draft.note?.id);
+  });
 });
