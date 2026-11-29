@@ -848,3 +848,202 @@ dialog {
     opacity: 0.45;
   }
 }
+
+:root {
+  --danger: #c23a2d;
+}
+[data-theme='grafito'],
+[data-theme='medianoche'] {
+  --danger: #f2766a;
+}
+[data-theme='contraste'] {
+  --danger: #b00020;
+}
+
+@layer components {
+  .swipe {
+    position: relative;
+    background: var(--bg);
+  }
+  .swipe.is-clipped {
+    overflow: hidden;
+    overflow: clip;
+  }
+  .swipe-actions {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 112px;
+  }
+  .swipe-body {
+    position: relative;
+    background: var(--bg);
+    touch-action: pan-y;
+    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .swipe-body.is-dragging {
+    transition: none;
+    cursor: grabbing;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .swipe-btn {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--surface-2);
+    color: var(--fg);
+  }
+  .swipe-btn:hover,
+  .swipe-btn:focus-visible {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .swipe-btn.danger {
+    color: var(--danger);
+  }
+  .swipe-btn.danger:hover,
+  .swipe-btn.danger:focus-visible {
+    background: var(--danger);
+    color: var(--bg);
+  }
+  @media (pointer: coarse) {
+    .swipe-btn {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  .tip {
+    position: fixed;
+    z-index: 90;
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: var(--fg);
+    color: var(--bg);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .tip.top {
+    transform: translate(-50%, calc(-100% - 8px));
+  }
+  .tip.bottom {
+    transform: translate(-50%, 8px);
+  }
+  .tip.right {
+    transform: translate(10px, -50%);
+  }
+
+  .monthbar {
+    position: relative;
+    flex: none;
+    height: 3px;
+    background: var(--surface-2);
+  }
+  .monthbar > span {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: var(--btn-bg);
+    transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .monthbar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(
+      to right,
+      transparent 0,
+      transparent calc(100% / var(--days) - 1px),
+      var(--bg) calc(100% / var(--days) - 1px),
+      var(--bg) calc(100% / var(--days))
+    );
+  }
+  .ni.compact {
+    position: relative;
+    justify-content: center;
+    width: 48px;
+    padding: 0;
+    gap: 0;
+  }
+  .btn-dash.sq {
+    justify-content: center;
+    width: 48px;
+    padding: 0;
+  }
+
+  .recdot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--danger);
+  }
+
+  .lpv {
+    display: flex;
+    min-width: 0;
+    overflow: hidden;
+    color: inherit;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--rc);
+  }
+  a.lpv:hover {
+    border-color: var(--line-strong);
+  }
+  .lpv-pic {
+    flex: none;
+    align-self: stretch;
+    width: 88px;
+    min-height: 88px;
+    object-fit: cover;
+    background: var(--surface-2);
+  }
+  .lpv-ph {
+    display: grid;
+    place-items: center;
+    font-size: 30px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .lpv-tx {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    flex: 1;
+    padding: 10px 14px;
+  }
+  @media (max-width: 479px) {
+    .lpv-pic {
+      width: 76px;
+      min-height: 76px;
+    }
+  }
+}
+
+@keyframes recpulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .recdot {
+    animation: recpulse 1.1s ease-in-out infinite;
+  }
+  .tip {
+    animation: vfade 0.12s ease-out;
+  }
+}

@@ -2,13 +2,15 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { RepoError } from './repo';
 import { UNLOCK_COOKIE, UNLOCK_TTL, sealUnlocked, unlockedFrom } from './session';
+import type { LinkEdit } from './repo';
+import { cleanSong, type SongFields } from './song';
 
 export async function unlockedSet(): Promise<Set<number>> {
   const jar = await cookies();
   return unlockedFrom(jar.get(UNLOCK_COOKIE)?.value);
 }
 
-const STATUS: Record<RepoError['code'], number> = { locked: 423, not_found: 404, invalid: 400, conflict: 409 };
+const STATUS: Record<RepoError['code'], number> = { locked: 423, not_found: 404, invalid: 400, conflict: 409, too_large: 413, unreachable: 502 };
 
 export function fail(error: unknown): NextResponse {
   if (error instanceof RepoError) return NextResponse.json({ error: error.code, message: error.message }, { status: STATUS[error.code] });
@@ -31,6 +33,18 @@ export const asInt = (v: unknown): number | null => {
 };
 
 export const asString = (v: unknown): string | null => (typeof v === 'string' ? v : null);
+
+export function asLink(v: unknown): LinkEdit | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  const image = 'image' in o ? (o.image === null ? null : (asString(o.image) ?? undefined)) : undefined;
+  return { title: asString(o.title) ?? '', description: asString(o.description) ?? '', image };
+}
+
+export function asSong(v: unknown): SongFields | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  return cleanSong(v as Record<string, unknown>);
+}
 
 export function cookieOptions(maxAge: number) {
   return { httpOnly: true, sameSite: 'lax' as const, secure: process.env.NODE_ENV === 'production', path: '/', maxAge };

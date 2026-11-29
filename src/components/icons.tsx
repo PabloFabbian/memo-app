@@ -185,3 +185,21 @@ export const IconHome = (p: SVGProps<SVGSVGElement>) => (
     <path d="m3 11 9-8 9 8M5 10v10h5v-6h4v6h5V10" />
   </Svg>
 );
+
+export const IconPencil = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M4 20l1.2-4.4L16.6 4.2a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.4 18.8z" />
+    <path d="M14.5 6.3l3.2 3.2" />
+  </Svg>
+);
+export const IconSidebar = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+    <path d="M9.5 4.5v15" />
+  </Svg>
+);
+export const IconStop = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" />
+  </Svg>
+);

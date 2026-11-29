@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { asInt, asString, fail, readJson, unlockedSet } from '@/lib/http';
+import { asInt, asSong, asString, fail, readJson, unlockedSet } from '@/lib/http';
 import { createNote, listNotes } from '@/lib/repo';
 import type { NoteFilter } from '@/lib/types';
 
@@ -34,6 +34,7 @@ export async function POST(req: NextRequest) {
       source: 'web',
       createdAt: valid ? when : new Date(),
       folderId: b.folderId === undefined || b.folderId === null ? null : asInt(b.folderId),
+      song: asSong(b.song),
       unlocked: await unlockedSet(),
     });
     return NextResponse.json(result, { status: result.duplicate ? 200 : 201 });

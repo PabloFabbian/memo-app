@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { asInt, asString, fail, readJson, unlockedSet } from '@/lib/http';
+import { asInt, asLink, asSong, asString, fail, readJson, unlockedSet } from '@/lib/http';
 import { RepoError, deleteNote, updateNote } from '@/lib/repo';
 
 export const dynamic = 'force-dynamic';
@@ -22,6 +22,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       done: typeof b.done === 'boolean' ? b.done : undefined,
       isTask: typeof b.isTask === 'boolean' ? b.isTask : undefined,
       eventAt: 'eventAt' in b ? asString(b.eventAt) : undefined,
+      song: asSong(b.song) ?? undefined,
+      link: asLink(b.link),
       unlocked: await unlockedSet(),
     });
     return NextResponse.json({ note });

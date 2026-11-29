@@ -5,6 +5,7 @@ import { lockedIds, subtreeIds } from '@/lib/access';
 import * as api from '@/lib/client/api';
 import { ApiError, NetworkError } from '@/lib/client/api';
 import { clearPageCache, clearSnapshots, newClientId, readOutbox, readSnapshot, saveSnapshot, writeOutbox, type OutboxItem } from '@/lib/client/storage';
+import { editorKind } from '@/lib/editor';
 import { SEED_FOLDERS, UNFILED_COLOR } from '@/lib/seed';
 import { dayKey, dayLabel, formatTime } from '@/lib/time';
 import type { ObjetivosDto, BandejaDto, BandejaItem, FolderDto, HomeDto, NoteDto, StateDto, StatsDto } from '@/lib/types';
@@ -18,11 +19,14 @@ import { Composer } from './Composer';
 import { FolderDialog } from './FolderDialog';
 import { Home } from './Home';
 import { ImportDialog } from './ImportDialog';
+import { MonthBar, monthSummary } from './MonthBar';
 import { MoveDialog } from './MoveDialog';
+import { NoteEditor, type EditorTarget, type SavedInfo } from './NoteEditor';
 import { NoteRow, type RowActions, type RowColors, type RowNote } from './NoteRow';
 import { Sidebar } from './Sidebar';
 import { ThemePicker } from './ThemePicker';
-import { IconBack, IconCalendar, IconCloudOff, IconHome, IconInbox, IconLines, IconLock, IconMore, IconSearch } from './icons';
+import { useTooltip } from './tooltip';
+import { IconBack, IconCalendar, IconCloudOff, IconHome, IconInbox, IconLines, IconLock, IconMore, IconSearch, IconSidebar } from './icons';
 
 type Status = 'loading' | 'ready' | 'offline' | 'locked' | 'error';
 
@@ -32,6 +36,7 @@ interface ViewData {
   scope: StatsDto | null;
 }
 
+const SIDEBAR_KEY = 'mn_sidebar';
 const IDLE_MS = 3 * 60 * 1000;
 const POLL_MS = 60 * 1000;
 const FRESH_MS = 20 * 1000;
@@ -123,7 +128,12 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const [importOpen, setImportOpen] = useState(false);
   const [folderDialog, setFolderDialog] = useState<{ editing: FolderDto | null; parent: number | null } | null>(null);
   const [moveTarget, setMoveTarget] = useState<NoteDto | null>(null);
+  const [editor, setEditor] = useState<EditorTarget | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
 
+  const previewTried = useRef(new Set<number>());
+  const previewWaiting = useRef<NoteDto[]>([]);
+  const previewActive = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const loadMoreRef = useRef<() => Promise<void>>(async () => {});
@@ -317,6 +327,20 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     const timer = setInterval(tick, 60000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(SIDEBAR_KEY) === '1') setCollapsed(true);
+    } catch {}
+  }, []);
+
+  const toggleSidebar = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      localStorage.setItem(SIDEBAR_KEY, next ? '1' : '0');
+    } catch {}
+  };
 
   useEffect(() => {
     const t = setTimeout(() => setView((v) => (v.q === qInput.trim() ? v : { ...v, q: qInput.trim(), home: qInput.trim() ? false : v.home })), 280);
@@ -523,6 +547,73 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
   const replaceNote = (note: NoteDto) => setNotes((prev) => prev.map((n) => (n.id === note.id ? note : n)));
 
+  const swapNote = useCallback((note: NoteDto) => {
+    const same = (n: NoteDto) => (n.id === note.id ? note : n);
+    setNotes((prev) => prev.map(same));
+    setBandeja((prev) => (prev ? { ...prev, items: prev.items.map((i) => (i.note.id === note.id ? { ...i, note } : i)), today: prev.today.map(same) } : prev));
+    setGoals((prev) => (prev ? { ...prev, lists: prev.lists.map((l) => ({ ...l, items: l.items.map(same) })) } : prev));
+    setHome((prev) =>
+      prev
+        ? { ...prev, nextEvent: prev.nextEvent?.id === note.id ? note : prev.nextEvent, session: prev.session?.id === note.id ? note : prev.session, lists: prev.lists.map((l) => ({ ...l, items: l.items.map(same) })) }
+        : prev,
+    );
+  }, []);
+
+  const dropEverywhere = useCallback((note: NoteDto) => {
+    const keep = (n: NoteDto) => n.id !== note.id;
+    const shrink = <T extends { items: NoteDto[]; total: number; done: number }>(l: T): T => {
+      const items = l.items.filter(keep);
+      return items.length === l.items.length ? l : { ...l, items, total: Math.max(0, l.total - 1), done: Math.max(0, l.done - (note.done ? 1 : 0)) };
+    };
+    setNotes((prev) => prev.filter(keep));
+    setBandeja((prev) => {
+      if (!prev) return prev;
+      const items = prev.items.filter((i) => keep(i.note));
+      return { ...prev, items, total: Math.max(0, prev.total - (prev.items.length - items.length)), today: prev.today.filter(keep) };
+    });
+    setGoals((prev) => (prev ? { ...prev, lists: prev.lists.map(shrink) } : prev));
+    setHome((prev) =>
+      prev ? { ...prev, nextEvent: prev.nextEvent?.id === note.id ? null : prev.nextEvent, session: prev.session?.id === note.id ? null : prev.session, lists: prev.lists.map(shrink) } : prev,
+    );
+  }, []);
+
+  const reinsert = useCallback((note: NoteDto) => {
+    const v = viewRef.current;
+    if (v.home || v.q) return;
+    if (v.filter === 'tasks' && !(note.isTask && !note.done)) return;
+    if (v.unfiled && note.folderId !== null) return;
+    if (v.folderId !== null && !subtreeIds(foldersRef.current, v.folderId).includes(note.folderId ?? -1)) return;
+    setNotes((prev) => (prev.some((n) => n.id === note.id) ? prev : mergeFirstPage(prev, [note])));
+  }, []);
+
+  const pumpPreviews = useCallback(() => {
+    while (previewActive.current < 2 && previewWaiting.current.length > 0) {
+      const note = previewWaiting.current.shift();
+      if (!note) break;
+      previewActive.current += 1;
+      api
+        .fetchPreview(note.id)
+        .then(swapNote)
+        .catch((e) => {
+          if (e instanceof NetworkError) previewTried.current.delete(note.id);
+        })
+        .finally(() => {
+          previewActive.current -= 1;
+          pumpPreviews();
+        });
+    }
+  }, [swapNote]);
+
+  const requestPreview = useCallback(
+    (note: NoteDto) => {
+      if (note.link || previewTried.current.has(note.id)) return;
+      previewTried.current.add(note.id);
+      previewWaiting.current.push(note);
+      pumpPreviews();
+    },
+    [pumpPreviews],
+  );
+
   const mutate = async (fn: () => Promise<void>) => {
     try {
       await fn();
@@ -566,25 +657,57 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
         void refresh();
       }),
     move: (n) => setMoveTarget(n),
-    edit: async (n, body) => {
-      let ok = false;
-      await mutate(async () => {
-        replaceNote(await api.patchNote(n.id, { body }));
-        ok = true;
-      });
-      return ok;
-    },
-    remove: (n) =>
-      mutate(async () => {
-        await api.removeNote(n.id);
-        setNotes((prev) => prev.filter((x) => x.id !== n.id));
-        void refresh();
-      }),
+    edit: (n) => openEditor(n),
+    remove: (n) => void deleteNote(n),
     openFolder: (id) => {
       const f = byId.get(id);
       if (f) openFolder(f);
     },
+    preview: requestPreview,
   };
+
+  function openEditor(note: NoteDto) {
+    const folder = note.folderId !== null ? byId.get(note.folderId) : undefined;
+    setEditor({ note, kind: editorKind(note, folder?.key ?? null), folderId: note.folderId });
+  }
+
+  function openNewSong() {
+    const music = folders.find((f) => f.key === 'musica');
+    setEditor({ note: null, kind: 'song', folderId: music?.id ?? null });
+  }
+
+  function savedFromEditor(note: NoteDto, info: SavedInfo) {
+    setEditor(null);
+    touch();
+    if (info.created) insertCreated(note);
+    else {
+      swapNote(note);
+      void refresh();
+    }
+    showToast(info.warning ?? (info.created ? 'Canción creada.' : 'Cambios guardados.'));
+  }
+
+  async function restoreDeleted(note: NoteDto) {
+    try {
+      const back = await api.restoreNote(note.id);
+      touch();
+      reinsert(back);
+      void refresh();
+      showToast(note.song ? 'Canción restaurada.' : 'Nota restaurada.');
+    } catch (e) {
+      showToast(e instanceof ApiError && e.code === 'not_found' ? 'Ya no se puede restaurar.' : errorText(e));
+    }
+  }
+
+  function deleteNote(note: NoteDto) {
+    return mutate(async () => {
+      await api.removeNote(note.id);
+      dropEverywhere(note);
+      void refresh();
+      const song = Boolean(note.song) || (note.folderId !== null && byId.get(note.folderId)?.key === 'musica');
+      showToast(song ? 'Canción eliminada.' : 'Nota eliminada.', () => void restoreDeleted(note));
+    });
+  }
 
   const pickFolder = (folderId: number | null) => {
     const note = moveTarget;
@@ -858,6 +981,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       eventHasTime: false,
       hasAudio: false,
       audioSeconds: null,
+      song: null,
+      link: null,
       createdAt: i.createdAt,
       updatedAt: i.createdAt,
       pending: true,
@@ -925,13 +1050,17 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
       <header className="hidden h-16 flex-none items-center gap-6 border-b border-line px-6 md:flex">
-        <button type="button" onClick={openHome} className="w-[240px] flex-none truncate text-left text-[20px] leading-none font-bold tracking-tight">
-          {appName}
-        </button>
+        <div className="flex w-[240px] flex-none items-center gap-1">
+          <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} />
+          <button type="button" onClick={openHome} className="min-w-0 flex-1 truncate text-left text-[20px] leading-none font-bold tracking-tight">
+            {appName}
+          </button>
+        </div>
         <div className="max-w-[460px] flex-1">
           <SearchField value={qInput} onChange={setQInput} placeholder="Buscar en todo" />
         </div>
         <div className="ml-auto flex items-center gap-5">
+          <span className="hidden text-[13px] text-muted lg:inline">{monthSummary(now)}</span>
           <span role="status" className="flex items-center gap-2 text-[13px] text-muted" title={online ? undefined : 'Sin conexión'}>
             {syncMark}
             {syncText}
@@ -941,13 +1070,22 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
           </button>
         </div>
       </header>
+      <MonthBar now={now} className="hidden md:block" />
 
       <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-[264px] flex-none border-r border-line md:block">
-          <Sidebar {...sidebarProps} atHome={view.home} atAll={!view.home && !scoped && view.filter === null} unfiled={view.unfiled && !view.home} folderId={view.home ? null : view.folderId} />
+        <aside id="sidebar" className={`hidden flex-none overflow-hidden border-r border-line md:block ${collapsed ? 'w-[76px]' : 'w-[264px]'}`}>
+          <Sidebar
+            {...sidebarProps}
+            collapsed={collapsed}
+            atHome={view.home}
+            atAll={!view.home && !scoped && view.filter === null}
+            unfiled={view.unfiled && !view.home}
+            folderId={view.home ? null : view.folderId}
+          />
         </aside>
 
         <main className="flex min-w-0 flex-1 flex-col">
+          <MonthBar now={now} className="md:hidden" />
           {!online && (
             <div role="status" className="flex flex-none items-center gap-2.5 border-b border-line bg-surface px-5 py-2.5 text-[14px] md:px-12">
               <IconCloudOff width={18} height={18} className="flex-none" />
@@ -1009,6 +1147,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
               online={online}
               queued={queued}
               onToggle={(n) => void toggleGoalView(n)}
+              onEdit={openEditor}
+              onDelete={(n) => void deleteNote(n)}
               onAdd={addGoal}
               onOpen={(id) => {
                 const f = byId.get(id);
@@ -1035,6 +1175,10 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                 onOpenFolder: openFolder,
                 onOpenKey: openKey,
                 onMove: (n: NoteDto, folderId: number | null) => void moveFromView(n, folderId),
+                onEdit: openEditor,
+                onDelete: (n: NoteDto) => void deleteNote(n),
+                onNewSong: openNewSong,
+                onPreview: requestPreview,
                 session: home?.session ?? null,
                 onHome: openHome,
                 onSearch: openSearch,
@@ -1065,6 +1209,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
               onAccept={bandejaAcceptAll}
               onMove={(note, folderId) => void bandejaMove([{ note, folderId }])}
               onUndo={(note) => void bandejaUndo(note)}
+              onEdit={openEditor}
+              onDelete={(n) => void deleteNote(n)}
               onHome={openHome}
               onSearch={openSearch}
             />
@@ -1242,7 +1388,31 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
         />
       )}
       {moveTarget && <MoveDialog note={moveTarget} folders={folders} onClose={() => setMoveTarget(null)} onPick={pickFolder} />}
+      {editor && (
+        <NoteEditor
+          key={editor.note?.id ?? 'new'}
+          target={editor}
+          online={online}
+          linkColor={colors.links}
+          onClose={() => setEditor(null)}
+          onSaved={savedFromEditor}
+          onChanged={swapNote}
+        />
+      )}
     </div>
+  );
+}
+
+function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  const label = collapsed ? 'Expandir barra lateral' : 'Contraer barra lateral';
+  const { bind, node } = useTooltip(label);
+  return (
+    <>
+      <button type="button" aria-label={label} aria-expanded={!collapsed} aria-controls="sidebar" onClick={onToggle} className="-ml-2 grid h-10 w-10 flex-none place-items-center rounded-full text-muted hover:bg-surface hover:text-fg" {...bind}>
+        <IconSidebar />
+      </button>
+      {node}
+    </>
   );
 }
 

@@ -8,6 +8,7 @@ import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
 import { flatTree } from './FolderDialog';
 import { AddLine, Empty, Shell, rowBorder, type FolderViewProps } from './FolderViews';
 import { IconCalendar, IconCheck, IconChat, IconClose, IconLock, IconPlus, IconQuote } from './icons';
+import { SwipeRow } from './SwipeRow';
 
 const firstLine = (text: string) => text.split('\n')[0];
 const panel = 'flex min-w-0 flex-col gap-4 rounded-[var(--r)] border border-line p-5 md:p-6';
@@ -93,20 +94,21 @@ export function FrasesView(p: FolderViewProps) {
           {shown.map((n) => {
             const on = moving?.id === n.id;
             return (
-              <article
-                key={n.clientId}
-                className={`nrise flex min-h-44 min-w-0 flex-col justify-between gap-5 rounded-[var(--r)] border p-5 md:min-h-50 md:p-6 ${on ? 'tint' : 'border-line'}`}
-                style={on ? { borderColor: 'var(--a)' } : undefined}
-              >
-                <span aria-hidden="true" className="h-[3px] w-6 rounded-sm" style={{ background: 'var(--a)' }} />
-                <p className="m-0 text-[22px] leading-tight font-medium tracking-[-0.02em] break-words md:text-[24px]">“{unquote(n.body)}”</p>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[13px] text-muted">{shortWhen(new Date(n.createdAt), p.now)}</span>
-                  <button type="button" className={on ? 'btn-dark' : 'btn-line'} disabled={!p.online} onClick={() => setMoving(on ? null : n)}>
-                    Mover a…
-                  </button>
-                </div>
-              </article>
+              <SwipeRow key={n.clientId} fill className="rounded-[var(--r)]" onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+                <article
+                  className={`nrise flex h-full min-h-44 min-w-0 flex-col justify-between gap-5 rounded-[var(--r)] border p-5 md:min-h-50 md:p-6 ${on ? 'tint' : 'border-line'}`}
+                  style={on ? { borderColor: 'var(--a)' } : undefined}
+                >
+                  <span aria-hidden="true" className="h-[3px] w-6 rounded-sm" style={{ background: 'var(--a)' }} />
+                  <p className="m-0 text-[22px] leading-tight font-medium tracking-[-0.02em] break-words md:text-[24px]">“{unquote(n.body)}”</p>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[13px] text-muted">{shortWhen(new Date(n.createdAt), p.now)}</span>
+                    <button type="button" className={on ? 'btn-dark' : 'btn-line'} disabled={!p.online} onClick={() => setMoving(on ? null : n)}>
+                      Mover a…
+                    </button>
+                  </div>
+                </article>
+              </SwipeRow>
             );
           })}
           {!all && remaining > 0 && (
@@ -227,13 +229,15 @@ export function PsicologaView(p: FolderViewProps) {
           <div className="flex flex-col">
             {temas.length === 0 && <p className="text-[14px] text-faint">{p.loading ? 'Cargando…' : 'Todavía no hay temas.'}</p>}
             {temas.map((n) => (
-              <div key={n.clientId} className={`flex items-start gap-3 py-3 ${rowBorder}`}>
-                <span className="kd mt-[9px]" style={{ background: 'var(--a)' }} />
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-[16px] leading-snug break-words whitespace-pre-wrap">{n.body}</span>
-                  <span className="text-[13px] text-muted">{[`anotado ${shortWhen(new Date(n.createdAt), p.now)}`, n.source === 'telegram' ? 'Telegram' : null].filter(Boolean).join(' · ')}</span>
+              <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+                <div className="flex items-start gap-3 py-3">
+                  <span className="kd mt-[9px]" style={{ background: 'var(--a)' }} />
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-[16px] leading-snug break-words whitespace-pre-wrap">{n.body}</span>
+                    <span className="text-[13px] text-muted">{[`anotado ${shortWhen(new Date(n.createdAt), p.now)}`, n.source === 'telegram' ? 'Telegram' : null].filter(Boolean).join(' · ')}</span>
+                  </div>
                 </div>
-              </div>
+              </SwipeRow>
             ))}
           </div>
           <AddLine label="Agregar tema" placeholder="Nuevo tema" onSubmit={(b) => p.onAdd(target(temasFolder), b)} />
@@ -249,21 +253,23 @@ export function PsicologaView(p: FolderViewProps) {
           <div className="flex flex-col">
             {ejercicios.length === 0 && <p className="text-[14px] text-faint">{p.loading ? 'Cargando…' : 'Todavía no hay ejercicios.'}</p>}
             {ejercicios.map((n) => (
-              <div key={n.clientId} className={`flex items-center gap-3.5 py-3 ${rowBorder}`}>
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={n.done}
-                  aria-label={firstLine(n.body)}
-                  disabled={!p.online}
-                  onClick={() => p.onPatch(n, { done: !n.done })}
-                  className={`grid h-6 w-6 flex-none place-items-center rounded-md border-[1.5px] ${n.done ? 'tint' : 'border-line-strong bg-bg'}`}
-                  style={n.done ? { borderColor: 'var(--a)' } : undefined}
-                >
-                  {n.done && <IconCheck width={14} height={14} />}
-                </button>
-                <span className={`min-w-0 text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>{firstLine(n.body)}</span>
-              </div>
+              <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+                <div className="flex items-center gap-3.5 py-3">
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={n.done}
+                    aria-label={firstLine(n.body)}
+                    disabled={!p.online}
+                    onClick={() => p.onPatch(n, { done: !n.done })}
+                    className={`grid h-6 w-6 flex-none place-items-center rounded-md border-[1.5px] ${n.done ? 'tint' : 'border-line-strong bg-bg'}`}
+                    style={n.done ? { borderColor: 'var(--a)' } : undefined}
+                  >
+                    {n.done && <IconCheck width={14} height={14} />}
+                  </button>
+                  <span className={`min-w-0 text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>{firstLine(n.body)}</span>
+                </div>
+              </SwipeRow>
             ))}
           </div>
           <AddLine label="Agregar ejercicio" placeholder="Nuevo ejercicio" onSubmit={(b) => p.onAdd(target(ejerciciosFolder), b)} />
@@ -283,15 +289,17 @@ export function PsicologaView(p: FolderViewProps) {
           <div className="flex flex-col gap-3">
             {mensajes.length === 0 && <p className="text-[14px] text-faint">{p.loading ? 'Cargando…' : 'Todavía no hay borradores.'}</p>}
             {mensajes.map((n) => (
-              <div key={n.clientId} className="tint flex flex-col gap-3 rounded-[var(--rc)] p-4">
-                <p className="m-0 text-[15px] leading-snug break-words whitespace-pre-wrap">{n.body}</p>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[13px] text-muted">borrador de {shortWhen(new Date(n.createdAt), p.now)}</span>
-                  <button type="button" className="btn-line min-h-9 bg-bg" onClick={() => void copy(n)}>
-                    {copied === n.id ? 'Copiado' : 'Copiar'}
-                  </button>
+              <SwipeRow key={n.clientId} className="rounded-[var(--rc)]" onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+                <div className="tint flex flex-col gap-3 rounded-[var(--rc)] p-4">
+                  <p className="m-0 text-[15px] leading-snug break-words whitespace-pre-wrap">{n.body}</p>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[13px] text-muted">borrador de {shortWhen(new Date(n.createdAt), p.now)}</span>
+                    <button type="button" className="btn-line min-h-9 bg-bg" onClick={() => void copy(n)}>
+                      {copied === n.id ? 'Copiado' : 'Copiar'}
+                    </button>
+                  </div>
                 </div>
-              </div>
+              </SwipeRow>
             ))}
           </div>
           <AddLine label="Escribir mensaje" placeholder="Nuevo mensaje" onSubmit={(b) => p.onAdd(target(mensajesFolder), b)} />
@@ -478,10 +486,12 @@ export function EventosView(p: FolderViewProps) {
             ) : (
               <div className="flex flex-col">
                 {todays.map(({ note, at }) => (
-                  <div key={note.clientId} className={`flex flex-col gap-0.5 py-2.5 ${rowBorder}`}>
-                    <span className="text-[16px] leading-snug font-semibold break-words">{firstLine(note.body)}</span>
-                    <span className="text-[13px] text-muted">{eventWhen(at, note.eventHasTime, p.now)}</span>
-                  </div>
+                  <SwipeRow key={note.clientId} className={rowBorder} onEdit={() => p.onEdit(note)} onDelete={() => p.onDelete(note)}>
+                    <div className="flex flex-col gap-0.5 py-2.5">
+                      <span className="text-[16px] leading-snug font-semibold break-words">{firstLine(note.body)}</span>
+                      <span className="text-[13px] text-muted">{eventWhen(at, note.eventHasTime, p.now)}</span>
+                    </div>
+                  </SwipeRow>
                 ))}
               </div>
             )}
@@ -512,24 +522,26 @@ export function EventosView(p: FolderViewProps) {
                 const parts = toLocal(at);
                 const where = placeOf(note);
                 return (
-                  <div key={note.clientId} className={`flex items-start gap-4 py-3.5 ${rowBorder}`}>
-                    <div className="flex w-[52px] flex-none flex-col items-center overflow-hidden rounded-[var(--rc)] border border-line">
-                      <span className="tint ink w-full py-0.5 text-center text-[12px] font-bold tracking-[0.08em] uppercase">{DAYS_SHORT[parts.dow]}</span>
-                      <span className="pt-0.5 pb-1 text-[22px] leading-tight font-bold">{parts.d}</span>
+                  <SwipeRow key={note.clientId} className={rowBorder} onEdit={() => p.onEdit(note)} onDelete={() => p.onDelete(note)}>
+                    <div className="flex items-start gap-4 py-3.5">
+                      <div className="flex w-[52px] flex-none flex-col items-center overflow-hidden rounded-[var(--rc)] border border-line">
+                        <span className="tint ink w-full py-0.5 text-center text-[12px] font-bold tracking-[0.08em] uppercase">{DAYS_SHORT[parts.dow]}</span>
+                        <span className="pt-0.5 pb-1 text-[22px] leading-tight font-bold">{parts.d}</span>
+                      </div>
+                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <span className="text-[16px] leading-snug font-semibold break-words">{firstLine(note.body)}</span>
+                        <span className="text-[13px] text-muted">{eventWhen(at, note.eventHasTime, p.now)}</span>
+                        {where && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-[var(--rc)] bg-surface px-3 py-1.5 text-[13px] font-medium text-muted">Detectado de una nota</span>
+                            <button type="button" className="min-h-9 px-2 text-[14px] text-muted underline underline-offset-2" onClick={() => p.onOpenFolder(where)}>
+                              Ver {where.name} →
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                      <span className="text-[16px] leading-snug font-semibold break-words">{firstLine(note.body)}</span>
-                      <span className="text-[13px] text-muted">{eventWhen(at, note.eventHasTime, p.now)}</span>
-                      {where && (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-[var(--rc)] bg-surface px-3 py-1.5 text-[13px] font-medium text-muted">Detectado de una nota</span>
-                          <button type="button" className="min-h-9 px-2 text-[14px] text-muted underline underline-offset-2" onClick={() => p.onOpenFolder(where)}>
-                            Ver {where.name} →
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                  </SwipeRow>
                 );
               })}
             </div>

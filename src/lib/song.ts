@@ -1,0 +1,80 @@
+import { leadingChords } from './chords';
+
+export interface SongFields {
+  title: string;
+  lyrics: string;
+  chords: string;
+}
+
+export const SONG_MAX = { title: 120, chords: 2000, lyrics: 16000 } as const;
+export const AUDIO_MAX_BYTES = 4 * 1024 * 1024;
+export const AUDIO_MAX_LABEL = '4 MB';
+
+const TITLE_GUESS_MAX = 80;
+const unixLines = (text: string) => text.replace(/\r\n?/g, '\n');
+
+export function cleanSong(input: { title?: unknown; lyrics?: unknown; chords?: unknown }): SongFields {
+  const text = (value: unknown, max: number) => (typeof value === 'string' ? unixLines(value).trim().slice(0, max) : '');
+  return {
+    title: text(input.title, SONG_MAX.title).replace(/\s*\n\s*/g, ' '),
+    chords: text(input.chords, SONG_MAX.chords),
+    lyrics: text(input.lyrics, SONG_MAX.lyrics),
+  };
+}
+
+export const isEmptySong = (song: SongFields): boolean => !song.title && !song.chords && !song.lyrics;
+
+export function composeSong(song: SongFields): string {
+  return [song.title, song.chords, song.lyrics].filter(Boolean).join('\n\n');
+}
+
+function chordsOnly(line: string): string | null {
+  const split = leadingChords(line.trim());
+  return split && split.rest === '' ? split.chords.join(' ') : null;
+}
+
+export function songFromBody(body: string): SongFields {
+  const text = unixLines(body).trim();
+  if (!text) return { title: '', chords: '', lyrics: '' };
+
+  const lead = leadingChords(text);
+  if (lead) {
+    const [first = '', ...more] = lead.rest.split('\n');
+    const head = first.trim();
+    if (head && head.length <= TITLE_GUESS_MAX) return cleanSong({ title: head, chords: lead.chords.join(' '), lyrics: more.join('\n') });
+    return cleanSong({ title: '', chords: lead.chords.join(' '), lyrics: lead.rest });
+  }
+
+  const [first = '', ...tail] = text.split('\n');
+  const head = first.trim();
+  if (head.length > TITLE_GUESS_MAX) return cleanSong({ title: '', chords: '', lyrics: text });
+  const rest = tail.join('\n').trim();
+  const [second = '', ...after] = rest.split('\n');
+  const asChords = second ? chordsOnly(second) : null;
+  if (asChords) return cleanSong({ title: head, chords: asChords, lyrics: after.join('\n') });
+  return cleanSong({ title: head, chords: '', lyrics: rest });
+}
+
+export function songOfNote(note: { body: string; song: SongFields | null }): SongFields {
+  return note.song ?? songFromBody(note.body);
+}
+
+export function chordRows(text: string): string[][] {
+  return unixLines(text)
+    .split('\n')
+    .map((line) => line.split(/[\s,;]+/).filter((token) => token && !/^[-–|/]+$/.test(token)))
+    .filter((row) => row.length > 0);
+}
+
+export function parseSong(value: unknown): SongFields | null {
+  let raw = value;
+  if (typeof raw === 'string') {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  return cleanSong(raw as Record<string, unknown>);
+}

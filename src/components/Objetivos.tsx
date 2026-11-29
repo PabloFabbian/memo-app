@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { shortDay } from '@/lib/time';
 import type { FolderDto, GoalListDto, NoteDto, ObjetivosDto } from '@/lib/types';
 import { IconBack, IconCheck, IconPlus, IconSearch, IconTarget } from './icons';
+import { SwipeRow } from './SwipeRow';
 
 export interface ObjetivosProps {
   data: ObjetivosDto | null;
@@ -14,6 +15,8 @@ export interface ObjetivosProps {
   online: boolean;
   queued: Record<number, string[]>;
   onToggle: (note: NoteDto) => void;
+  onEdit: (note: NoteDto) => void;
+  onDelete: (note: NoteDto) => void;
   onAdd: (folderId: number, body: string) => void;
   onOpen: (folderId: number) => void;
   onHome: () => void;
@@ -157,10 +160,12 @@ export function Objetivos(p: ObjetivosProps) {
               <ul className="flex flex-col">
                 {active.items.map((n) => (
                   <li key={n.id} className="border-b border-line last:border-b-0">
-                    <button type="button" role="checkbox" aria-checked={n.done} aria-label={firstLine(n.body)} className="gi" disabled={!p.online} onClick={() => p.onToggle(n)}>
-                      <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
-                      <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>{firstLine(n.body)}</span>
-                    </button>
+                    <SwipeRow onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+                      <button type="button" role="checkbox" aria-checked={n.done} aria-label={firstLine(n.body)} className="gi" disabled={!p.online} onClick={() => p.onToggle(n)}>
+                        <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
+                        <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>{firstLine(n.body)}</span>
+                      </button>
+                    </SwipeRow>
                   </li>
                 ))}
                 {queued.map((body, i) => (

@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { leadingChords } from '@/lib/chords';
-import { extractUrls, hostOf, pathPreview, stripUrls } from '@/lib/text';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { chordRows, songOfNote, type SongFields } from '@/lib/song';
+import { extractUrls, stripUrls } from '@/lib/text';
 import { eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
 import type { FolderDto, NoteDto } from '@/lib/types';
-import { IconBack, IconBriefcase, IconCheck, IconLink, IconMusic, IconPlus, IconSearch } from './icons';
+import { IconBack, IconBriefcase, IconCheck, IconLink, IconMusic, IconPencil, IconPlus, IconSearch } from './icons';
+import { LinkPreviewCard } from './LinkPreviewCard';
+import { SwipeRow } from './SwipeRow';
 
 export type FolderKind = 'links' | 'musica' | 'medico' | 'frases' | 'psicologa' | 'eventos';
 
@@ -36,6 +38,10 @@ export interface FolderViewProps {
   onOpenFolder: (folder: FolderDto) => void;
   onOpenKey: (key: string) => void;
   onMove: (note: NoteDto, folderId: number | null) => void;
+  onEdit: (note: NoteDto) => void;
+  onDelete: (note: NoteDto) => void;
+  onNewSong: () => void;
+  onPreview: (note: NoteDto) => void;
   session: NoteDto | null;
   onHome: () => void;
   onSearch: () => void;
@@ -128,20 +134,18 @@ export function AddLine({ label, placeholder, onSubmit, disabled }: { label: str
   );
 }
 
-function linkParts(note: NoteDto) {
-  const url = extractUrls(note.body)[0] ?? null;
-  const text = firstLine(stripUrls(note.body)).trim();
-  const host = url ? hostOf(url) : '';
-  const title = text || (url ? (pathPreview(url, 90).split('/').filter(Boolean).pop()?.replace(/[-_]+/g, ' ') || host) : firstLine(note.body));
-  return { url, host, title };
-}
+const hasUrl = (note: NoteDto) => extractUrls(note.body).length > 0;
 
 export function LinksView(p: FolderViewProps) {
   const [seen, setSeen] = useState(false);
   const [value, setValue] = useState('');
-  const pending = p.notes.filter((n) => !n.done);
-  const done = p.notes.filter((n) => n.done);
+  const pending = useMemo(() => p.notes.filter((n) => !n.done), [p.notes]);
+  const done = useMemo(() => p.notes.filter((n) => n.done), [p.notes]);
   const shown = seen ? done : pending;
+
+  useEffect(() => {
+    for (const n of shown) if (!n.link && hasUrl(n)) p.onPreview(n);
+  }, [shown]);
 
   const save = () => {
     const body = value.trim();
@@ -186,30 +190,21 @@ export function LinksView(p: FolderViewProps) {
       <section className="rounded-[var(--r)] border border-line px-4 py-1 md:px-6">
         {shown.length === 0 && <Empty loading={p.loading} text={seen ? 'Todavía no marcaste ningún link como visto.' : 'No tenés links por ver.'} />}
         {shown.map((n) => {
-          const { url, host, title } = linkParts(n);
+          const url = extractUrls(n.body)[0] ?? null;
+          const own = firstLine(stripUrls(n.body)).trim();
+          const title = n.link?.title || own;
           return (
-            <div key={n.clientId} className={`flex flex-wrap items-center gap-x-4 gap-y-2 py-4 ${rowBorder}`}>
-              <span aria-hidden="true" className="tint ink flex h-10 w-10 flex-none items-center justify-center rounded-[var(--rc)] text-[16px] font-bold uppercase">
-                {(host || title).charAt(0)}
-              </span>
-              <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-                <span className="text-[17px] leading-snug font-semibold break-words">{title}</span>
-                <span className="truncate text-[13px] text-muted">
-                  {[host, `guardado ${shortWhen(new Date(n.createdAt), p.now)}`].filter(Boolean).join(' · ')}
-                </span>
+            <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+              <div className="flex flex-col gap-3 py-4">
+                {own && n.link?.title && own !== n.link.title && <p className="m-0 text-[15px] leading-snug break-words">{own}</p>}
+                <LinkPreviewCard url={url} title={title} description={n.link?.description ?? ''} image={n.link?.image ?? null} caption={`guardado ${shortWhen(new Date(n.createdAt), p.now)}`} color={p.folder.color} />
+                <div className="flex gap-2">
+                  <button type="button" className="btn-line" disabled={!p.online} onClick={() => p.onPatch(n, { done: !n.done })}>
+                    {seen ? 'Volver a ver' : 'Ya lo vi'}
+                  </button>
+                </div>
               </div>
-              <div className="flex gap-2">
-                {url && (
-                  <a href={url} target="_blank" rel="noopener noreferrer" className="btn-line gap-2">
-                    Abrir
-                    <span aria-hidden="true">↗</span>
-                  </a>
-                )}
-                <button type="button" className="btn-line" disabled={!p.online} onClick={() => p.onPatch(n, { done: !n.done })}>
-                  {seen ? 'Volver a ver' : 'Ya lo vi'}
-                </button>
-              </div>
-            </div>
+            </SwipeRow>
           );
         })}
       </section>
@@ -325,10 +320,12 @@ export function MedicoView(p: FolderViewProps) {
           <div className="flex flex-col">
             {notes.length === 0 && <p className="text-[14px] text-faint">{p.loading ? 'Cargando…' : 'Todavía no hay notas.'}</p>}
             {notes.map((n) => (
-              <div key={n.clientId} className={`flex flex-col gap-0.5 py-3 ${rowBorder}`}>
-                <span className="text-[16px] leading-snug break-words whitespace-pre-wrap">{n.body}</span>
-                <span className="text-[13px] text-muted">{[shortWhen(new Date(n.createdAt), p.now), n.source === 'telegram' ? 'Telegram' : null].filter(Boolean).join(' · ')}</span>
-              </div>
+              <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+                <div className="flex flex-col gap-0.5 py-3">
+                  <span className="text-[16px] leading-snug break-words whitespace-pre-wrap">{n.body}</span>
+                  <span className="text-[13px] text-muted">{[shortWhen(new Date(n.createdAt), p.now), n.source === 'telegram' ? 'Telegram' : null].filter(Boolean).join(' · ')}</span>
+                </div>
+              </SwipeRow>
             ))}
           </div>
           <AddLine label="Agregar nota" placeholder="Nueva nota" onSubmit={(b) => p.onAdd(p.folder.id, b)} />
@@ -342,10 +339,12 @@ export function MedicoView(p: FolderViewProps) {
           <ul className="flex flex-col">
             {tasks.map((n) => (
               <li key={n.clientId} className={rowBorder}>
-                <button type="button" role="checkbox" aria-checked={n.done} aria-label={firstLine(n.body)} className="gi" disabled={!p.online} onClick={() => p.onPatch(n, { done: !n.done })}>
-                  <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
-                  <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>{firstLine(n.body)}</span>
-                </button>
+                <SwipeRow onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+                  <button type="button" role="checkbox" aria-checked={n.done} aria-label={firstLine(n.body)} className="gi" disabled={!p.online} onClick={() => p.onPatch(n, { done: !n.done })}>
+                    <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
+                    <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>{firstLine(n.body)}</span>
+                  </button>
+                </SwipeRow>
               </li>
             ))}
           </ul>
@@ -362,9 +361,9 @@ export function MedicoView(p: FolderViewProps) {
           ) : (
             <div className="flex flex-col">
               {questions.map((n) => (
-                <span key={n.clientId} className={`py-3 text-[16px] leading-snug break-words ${rowBorder}`}>
-                  {n.body}
-                </span>
+                <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+                  <span className="block py-3 text-[16px] leading-snug break-words">{n.body}</span>
+                </SwipeRow>
               ))}
             </div>
           )}
@@ -379,36 +378,44 @@ export function MedicoView(p: FolderViewProps) {
 
 interface Song {
   note: NoteDto;
+  fields: SongFields;
   title: string;
-  chords: string[];
   caption: string;
 }
 
 function songOf(note: NoteDto, index: number): Song {
-  const split = leadingChords(note.body);
-  const rest = split ? split.rest : note.body;
-  const text = firstLine(rest).trim();
-  const chords = split?.chords ?? [];
-  const title = text ? (text.length > 44 ? `${text.slice(0, 43)}…` : text) : chords.length > 0 ? chords.slice(0, 4).join(' ') : `Sin título ${index + 1}`;
-  const parts = [chords.length > 0 ? chords.slice(0, 5).join(' ') : text ? 'solo letra' : '', note.hasAudio ? 'con grabación' : ''].filter(Boolean);
-  return { note, title, chords, caption: parts.join(' · ') || 'nota' };
+  const fields = songOfNote(note);
+  const lyric = firstLine(fields.lyrics).trim();
+  const chords = chordRows(fields.chords).flat();
+  const title = fields.title || (lyric.length > 44 ? `${lyric.slice(0, 43)}…` : lyric) || chords.slice(0, 4).join(' ') || `Sin nombre ${index + 1}`;
+  const parts = [chords.length > 0 ? chords.slice(0, 5).join(' ') : lyric ? 'solo letra' : '', note.hasAudio ? 'con audio' : ''].filter(Boolean);
+  return { note, fields, title, caption: parts.join(' · ') || 'canción' };
 }
+
+const section = 'flex flex-col gap-3 rounded-[var(--r)] border border-line p-5 md:p-6';
+const heading = 'text-[17px] leading-tight font-bold tracking-tight';
 
 export function MusicaView(p: FolderViewProps) {
   const songs = useMemo(() => p.notes.map(songOf), [p.notes]);
   const [selected, setSelected] = useState<number | null>(null);
   const active = songs.find((s) => s.note.id === selected) ?? songs[0] ?? null;
-  const [draft, setDraft] = useState('');
-  const [newIdea, setNewIdea] = useState(false);
+  const topId = songs[0]?.note.id ?? null;
+  const previousTop = useRef(topId);
+
   useEffect(() => {
-    setDraft(active?.note.body ?? '');
-  }, [active?.note.id, active?.note.updatedAt]);
+    if (previousTop.current !== topId) {
+      if (topId !== null && previousTop.current !== null) setSelected(topId);
+      previousTop.current = topId;
+    }
+  }, [topId]);
 
   const recorded = songs.filter((s) => s.note.hasAudio).length;
-  const body = active?.note.body ?? '';
-  const capo = body.match(/\bcapo\s*(?:en\s*)?(\d{1,2})/i)?.[1];
-  const bpm = body.match(/\b(\d{2,3})\s*bpm\b/i)?.[1];
-  const tags = [active?.chords[0] ? `Tono ${active.chords[0]}` : null, capo ? `Capo ${capo}` : null, bpm ? `${bpm} bpm` : null].filter((t): t is string => t !== null);
+  const fields = active?.fields ?? null;
+  const rows = fields ? chordRows(fields.chords) : [];
+  const text = fields ? `${fields.title}\n${fields.chords}\n${fields.lyrics}` : '';
+  const capo = text.match(/\bcapo\s*(?:en\s*)?(\d{1,2})/i)?.[1];
+  const bpm = text.match(/\b(\d{2,3})\s*bpm\b/i)?.[1];
+  const tags = [rows[0]?.[0] ? `Tono ${rows[0][0]}` : null, capo ? `Capo ${capo}` : null, bpm ? `${bpm} bpm` : null].filter((t): t is string => t !== null);
 
   return (
     <Shell
@@ -416,9 +423,9 @@ export function MusicaView(p: FolderViewProps) {
       icon={<IconMusic width={28} height={28} />}
       caption="Canciones"
       title={p.folder.name}
-      subtitle={`${songs.length} ${songs.length === 1 ? 'idea' : 'ideas'} · ${recorded} con grabación · las notas de voz del bot caen acá`}
+      subtitle={`${songs.length} ${songs.length === 1 ? 'canción' : 'canciones'} · ${recorded} con audio · las notas de voz del bot caen acá`}
       action={
-        <button type="button" className="btn-dark gap-2" onClick={() => setNewIdea(true)}>
+        <button type="button" className="btn-dark gap-2" onClick={p.onNewSong}>
           <IconPlus width={18} height={18} />
           Nueva canción
         </button>
@@ -426,90 +433,81 @@ export function MusicaView(p: FolderViewProps) {
     >
       <div className="grid items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
         <nav aria-label="Canciones" className="flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-[var(--r)] border border-line p-3 lg:max-h-[70vh]">
-          {newIdea && (
-            <form
-              className="flex gap-2 pb-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const el = e.currentTarget.elements.namedItem('idea') as HTMLInputElement;
-                const text = el.value.trim();
-                if (!text) return;
-                p.onAdd(p.folder.id, text);
-                setNewIdea(false);
-              }}
-            >
-              <input name="idea" autoFocus aria-label="Nueva canción" placeholder="Acordes, letra o idea" autoComplete="off" className="pillinput min-h-11 min-w-0 flex-1 px-3 text-[15px]" style={{ borderRadius: 'var(--rc)' }} onBlur={(e) => !e.currentTarget.value && setNewIdea(false)} />
-              <button type="submit" className="btn-dark px-3">
-                OK
-              </button>
-            </form>
-          )}
-          {songs.length === 0 && <Empty loading={p.loading} text="Todavía no hay ideas." />}
+          {songs.length === 0 && <Empty loading={p.loading} text="Todavía no hay canciones." />}
           {songs.map((s) => {
             const on = s.note.id === active?.note.id;
             return (
-              <button key={s.note.clientId} type="button" aria-current={on} onClick={() => setSelected(s.note.id)} className={`flex flex-col gap-0.5 rounded-[var(--rc)] px-3.5 py-3 text-left ${on ? 'tint' : 'hover:bg-surface'}`}>
-                <span className={`truncate text-[16px] ${on ? 'font-bold' : 'font-medium'}`}>{s.title}</span>
-                <span className="truncate text-[13px] text-muted">{s.caption}</span>
-              </button>
+              <SwipeRow key={s.note.clientId} onEdit={() => p.onEdit(s.note)} onDelete={() => p.onDelete(s.note)}>
+                <button type="button" aria-current={on} onClick={() => setSelected(s.note.id)} className={`flex w-full flex-col gap-0.5 rounded-[var(--rc)] px-3.5 py-3 text-left ${on ? 'tint' : 'hover:bg-surface'}`}>
+                  <span className={`truncate text-[16px] ${on ? 'font-bold' : 'font-medium'}`}>{s.title}</span>
+                  <span className="truncate text-[13px] text-muted">{s.caption}</span>
+                </button>
+              </SwipeRow>
             );
           })}
           <MoreButton p={p} />
         </nav>
 
-        {active ? (
+        {active && fields ? (
           <div className="flex min-w-0 flex-col gap-5">
             <section className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--r)] border border-line p-5 md:p-6">
-              <h2 className="min-w-0 text-[24px] leading-tight font-bold tracking-[-0.03em] break-words md:text-[28px]">{active.title}</h2>
-              <div className="flex flex-wrap gap-2">
-                {tags.map((t) => (
-                  <span key={t} className="tint ink rounded-[var(--rc)] px-3 py-1.5 text-[13px] font-medium">
-                    {t}
-                  </span>
-                ))}
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className="text-[13px] text-muted">Nombre</span>
+                <h2 className={`min-w-0 text-[24px] leading-tight font-bold tracking-[-0.03em] break-words md:text-[28px] ${fields.title ? '' : 'text-faint'}`}>{fields.title || 'Sin nombre'}</h2>
+                {tags.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {tags.map((t) => (
+                      <span key={t} className="tint ink rounded-[var(--rc)] px-3 py-1.5 text-[13px] font-medium">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
+              <button type="button" className="btn-line gap-2" onClick={() => p.onEdit(active.note)}>
+                <IconPencil width={16} height={16} />
+                Editar
+              </button>
             </section>
 
-            {active.chords.length > 0 && (
-              <section className="flex flex-col gap-3 rounded-[var(--r)] border border-line p-5 md:p-6">
-                <h2 className="text-[17px] leading-tight font-bold tracking-tight">Acordes</h2>
-                <div className="flex flex-wrap gap-2">
-                  {active.chords.map((c, i) => (
-                    <span key={i} className="tint ink flex min-w-12 items-center justify-center rounded-[var(--rc)] px-3 py-2 text-[17px] font-bold">
-                      {c}
-                    </span>
+            <section className={section}>
+              <h2 className={heading}>Letra</h2>
+              {fields.lyrics ? <p className="m-0 text-[17px] leading-relaxed break-words whitespace-pre-wrap">{fields.lyrics}</p> : <p className="m-0 text-[14px] text-faint">Sin letra.</p>}
+            </section>
+
+            <section className={section}>
+              <h2 className={heading}>Acordes</h2>
+              {rows.length > 0 ? (
+                <div className="flex flex-col gap-2">
+                  {rows.map((row, r) => (
+                    <div key={r} className="flex flex-wrap gap-2">
+                      {row.map((c, i) => (
+                        <span key={i} className="tint ink flex min-w-12 items-center justify-center rounded-[var(--rc)] px-3 py-2 text-[17px] font-bold">
+                          {c}
+                        </span>
+                      ))}
+                    </div>
                   ))}
                 </div>
-              </section>
-            )}
-
-            <section className="flex flex-col gap-3 rounded-[var(--r)] border border-line p-5 md:p-6">
-              <h2 className="text-[17px] leading-tight font-bold tracking-tight">Letra y notas</h2>
-              <textarea
-                aria-label="Letra"
-                rows={Math.min(14, Math.max(6, draft.split('\n').length + 1))}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onBlur={() => {
-                  const next = draft.trim();
-                  if (next && next !== active.note.body) p.onPatch(active.note, { body: next });
-                }}
-                className="pillinput w-full resize-none px-4 py-3.5 text-[16px] leading-relaxed"
-                style={{ borderRadius: 'var(--rc)' }}
-              />
-              <span className="text-[13px] text-muted">Se guarda al salir del campo. Mandala al bot con #musica y la suma acá.</span>
+              ) : (
+                <p className="m-0 text-[14px] text-faint">Sin acordes.</p>
+              )}
             </section>
 
-            {active.note.hasAudio && (
-              <section className="flex flex-col gap-3 rounded-[var(--r)] border border-line p-5 md:p-6">
-                <h2 className="text-[17px] leading-tight font-bold tracking-tight">Grabación</h2>
-                <audio controls preload="none" src={`/api/audio/${active.note.id}`} className="w-full max-w-md" />
-                <span className="text-[13px] text-muted">
-                  {active.note.audioSeconds !== null ? `${formatDuration(active.note.audioSeconds)} · ` : ''}
-                  {shortWhen(new Date(active.note.createdAt), p.now)}
-                </span>
-              </section>
-            )}
+            <section className={section}>
+              <h2 className={heading}>Audio</h2>
+              {active.note.hasAudio ? (
+                <>
+                  <audio controls preload="none" src={`/api/audio/${active.note.id}?v=${encodeURIComponent(active.note.updatedAt)}`} className="w-full max-w-md" />
+                  <span className="text-[13px] text-muted">
+                    {active.note.audioSeconds !== null ? `${formatDuration(active.note.audioSeconds)} · ` : ''}
+                    {shortWhen(new Date(active.note.createdAt), p.now)}
+                  </span>
+                </>
+              ) : (
+                <p className="m-0 text-[14px] text-faint">Sin audio. Sumá uno desde Editar.</p>
+              )}
+            </section>
           </div>
         ) : (
           <Empty loading={p.loading} text="Elegí o creá una canción." />

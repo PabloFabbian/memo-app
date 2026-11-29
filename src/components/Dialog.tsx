@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { IconClose } from './icons';
 
-export function Dialog({ title, onClose, children, wide, top }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; top?: boolean }) {
+export function Dialog({ title, onClose, children, wide, top, lockBackdrop }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; top?: boolean; lockBackdrop?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -19,7 +19,7 @@ export function Dialog({ title, onClose, children, wide, top }: { title: string;
       aria-labelledby={titleId}
       onClose={onClose}
       onClick={(e) => {
-        if (e.target === ref.current) onClose();
+        if (!lockBackdrop && e.target === ref.current) onClose();
       }}
       className={`${top ? 'mx-auto mt-[6dvh] mb-auto' : 'm-auto'} max-h-[88dvh] w-[calc(100%-24px)] ${wide ? 'max-w-lg' : 'max-w-sm'} overflow-visible rounded-2xl border border-line-strong bg-bg p-0 shadow-2xl`}
     >

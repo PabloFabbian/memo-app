@@ -1,3 +1,6 @@
+import type { LinkPreview } from './linkmeta';
+import type { SongFields } from './song';
+
 export type Source = 'web' | 'telegram' | 'whatsapp';
 export type FolderSource = 'none' | 'auto' | 'manual' | 'tag';
 
@@ -26,6 +29,8 @@ export interface NoteDto {
   eventHasTime: boolean;
   hasAudio: boolean;
   audioSeconds: number | null;
+  song: SongFields | null;
+  link: LinkPreview | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -118,3 +118,19 @@ export function fromInputValue(value: string): Date | null {
   const m = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
   return m ? fromLocal(Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5])) : null;
 }
+
+export interface MonthProgress {
+  day: number;
+  days: number;
+  left: number;
+  fraction: number;
+  month: string;
+  year: number;
+}
+
+export function monthProgress(now: Date): MonthProgress {
+  const p = toLocal(now);
+  const days = new Date(Date.UTC(p.y, p.m, 0)).getUTCDate();
+  const elapsed = p.d - 1 + (p.hh * 60 + p.mm) / 1440;
+  return { day: p.d, days, left: days - p.d, fraction: Math.min(1, Math.max(0, elapsed / days)), month: MONTHS[p.m - 1], year: p.y };
+}

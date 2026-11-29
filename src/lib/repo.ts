@@ -1,16 +1,19 @@
 import { lockedIds, subtreeIds, type FolderAccessRow } from './access';
-import { classify } from './classify';
+import { classify, type Classified } from './classify';
 import { parseEvent } from './events';
 import { query, type Row } from './db';
 import { hashPassword, verifyPassword } from './session';
-import { clampText, escapeLike, normalize } from './text';
+import { clampText, escapeLike, extractUrls, normalize } from './text';
+import { AUDIO_MAX_BYTES, cleanSong, composeSong, isEmptySong, parseSong, type SongFields } from './song';
 import { suggest } from './suggest';
+import { cleanImageUrl, IMAGE_MAX_BYTES, LINK_MAX, parseStoredLink, searchable, toPreview, type StoredLink } from './linkmeta';
+import { fetchPreview } from './preview';
 import { addDays, dayKey, DAYS_SHORT, startOfDay, toLocal } from './time';
 import type { BandejaDto, GoalListDto, ObjetivosDto, CreateResult, FolderDto, FolderSource, HomeDto, HomeList, ImportsDto, NoteDto, NoteFilter, NotesPage, Source } from './types';
 
 export class RepoError extends Error {
   constructor(
-    public code: 'locked' | 'not_found' | 'invalid' | 'conflict',
+    public code: 'locked' | 'not_found' | 'invalid' | 'conflict' | 'too_large' | 'unreachable',
     message: string,
   ) {
     super(message);
@@ -77,15 +80,33 @@ function toNote(r: Row): NoteDto {
     done: Boolean(r.done),
     eventAt: r.event_at ? iso(r.event_at) : null,
     eventHasTime: Boolean(r.event_has_time),
-    hasAudio: r.audio_file_id !== null && r.audio_file_id !== undefined,
+    hasAudio: (r.audio_file_id !== null && r.audio_file_id !== undefined) || Boolean(r.audio_local),
     audioSeconds: r.audio_seconds === null || r.audio_seconds === undefined ? null : Number(r.audio_seconds),
+    song: parseSong(r.song),
+    link: toPreview(parseStoredLink(r.link), Number(r.id), Date.parse(iso(r.updated_at))),
     createdAt: iso(r.created_at),
     updatedAt: iso(r.updated_at),
   };
 }
 
 const NOTE_COLUMNS =
-  'id, client_id, body, folder_id, folder_source, source, is_task, done, event_at, event_has_time, audio_file_id, audio_seconds, created_at, updated_at';
+  'id, client_id, body, folder_id, folder_source, source, is_task, done, event_at, event_has_time, audio_file_id, audio_seconds, audio_local, song, link, created_at, updated_at';
+
+const TRASH_COLUMNS =
+  'id, client_id, body, body_norm, folder_id, folder_source, source, is_task, done, event_at, event_has_time, audio_file_id, audio_seconds, audio_local, song, link, created_at, updated_at, import_batch';
+const TRASH_TTL_MS = 10 * 60 * 1000;
+const PURGE_EVERY_MS = 60 * 1000;
+let lastPurge = 0;
+
+export async function purgeTrash(force = false, now = Date.now()): Promise<void> {
+  if (!force && now - lastPurge < PURGE_EVERY_MS) return;
+  lastPurge = now;
+  await query('DELETE FROM notes_trash WHERE deleted_at < $1', [new Date(now - TRASH_TTL_MS)]);
+  await query(
+    `DELETE FROM note_blobs b
+     WHERE NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = b.note_id) AND NOT EXISTS (SELECT 1 FROM notes_trash t WHERE t.id = b.note_id)`,
+  );
+}
 
 export async function listFolders(unlocked: ReadonlySet<number>): Promise<FolderDto[]> {
   const folders = await loadFolders();
@@ -94,6 +115,7 @@ export async function listFolders(unlocked: ReadonlySet<number>): Promise<Folder
   const [counts, dated] = await Promise.all([
     query('SELECT folder_id, count(*)::int AS n FROM notes WHERE folder_id IS NOT NULL GROUP BY folder_id'),
     query('SELECT folder_id, count(*)::int AS n FROM notes WHERE event_at IS NOT NULL GROUP BY folder_id'),
+    purgeTrash().catch(() => {}),
   ]);
   const direct = new Map(counts.map((r) => [Number(r.folder_id), Number(r.n)]));
   const datedElsewhere = (own: Set<number>): number =>
@@ -293,6 +315,7 @@ export interface CreateParams {
   audioFileId?: string | null;
   audioSeconds?: number | null;
   importBatch?: string | null;
+  song?: SongFields | null;
   unlocked: ReadonlySet<number>;
 }
 
@@ -302,14 +325,16 @@ async function findByClientId(clientId: string): Promise<NoteDto | null> {
 }
 
 export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Promise<CreateResult> {
-  const body = clampText(p.body.replace(/\r\n?/g, '\n').trim(), MAX_BODY);
+  const song = p.song ? cleanSong(p.song) : null;
+  if (song && isEmptySong(song)) throw new RepoError('invalid', 'empty song');
+  const body = song ? composeSong(song) : clampText(p.body.replace(/\r\n?/g, '\n').trim(), MAX_BODY);
   if (!body) throw new RepoError('invalid', 'empty body');
   if (!p.clientId || p.clientId.length > 120) throw new RepoError('invalid', 'client id');
 
   const folders = preloaded ?? (await loadFolders());
   const locked = lockedIds(folders, p.unlocked);
   const when = p.createdAt ?? new Date();
-  const c = classify(body, when);
+  const c: Classified = song ? { body, folderKey: 'musica', folderSource: 'auto', isTask: false, eventAt: null, eventHasTime: false } : classify(body, when);
 
   let folderId: number | null = null;
   let source: FolderSource = c.folderSource;
@@ -325,8 +350,8 @@ export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Prom
   }
 
   const rows = await query(
-    `INSERT INTO notes (client_id, body, body_norm, folder_id, folder_source, source, is_task, event_at, event_has_time, audio_file_id, audio_seconds, created_at, updated_at, import_batch)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12,$13)
+    `INSERT INTO notes (client_id, body, body_norm, folder_id, folder_source, source, is_task, event_at, event_has_time, audio_file_id, audio_seconds, created_at, updated_at, import_batch, song)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12,$13,$14::jsonb)
      ON CONFLICT (client_id) DO NOTHING RETURNING ${NOTE_COLUMNS}`,
     [
       p.clientId,
@@ -342,6 +367,7 @@ export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Prom
       p.audioSeconds ?? null,
       when,
       p.importBatch ?? null,
+      song ? JSON.stringify(song) : null,
     ],
   );
   if (rows.length === 0) {
@@ -356,12 +382,20 @@ export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Prom
   return { note, duplicate: false, hiddenIn: null };
 }
 
+export interface LinkEdit {
+  title: string;
+  description: string;
+  image?: string | null;
+}
+
 export interface UpdateParams {
   body?: string;
   folderId?: number | null;
   done?: boolean;
   isTask?: boolean;
   eventAt?: string | null;
+  song?: SongFields;
+  link?: LinkEdit;
   unlocked: ReadonlySet<number>;
 }
 
@@ -373,27 +407,72 @@ async function assertNoteAccess(id: number, unlocked: ReadonlySet<number>, folde
   return note;
 }
 
+async function storedLinkOf(id: number): Promise<StoredLink | null> {
+  const rows = await query('SELECT link FROM notes WHERE id = $1', [id]);
+  return parseStoredLink(rows[0]?.link);
+}
+
+const blankLink = (body: string): StoredLink => ({ url: extractUrls(body)[0] ?? '', title: '', description: '', image: '', at: new Date().toISOString() });
+
 export async function updateNote(id: number, p: UpdateParams): Promise<NoteDto> {
   const folders = await loadFolders();
   const current = await assertNoteAccess(id, p.unlocked, folders);
   const sets: string[] = [];
   const args: unknown[] = [];
-  const set = (column: string, value: unknown) => {
+  const set = (column: string, value: unknown, cast = '') => {
     args.push(value);
-    sets.push(`${column} = $${args.length}`);
+    sets.push(`${column} = $${args.length}${cast}`);
   };
 
-  if (p.body !== undefined) {
-    const body = clampText(p.body.replace(/\r\n?/g, '\n').trim(), MAX_BODY);
-    if (!body) throw new RepoError('invalid', 'empty body');
+  let body = current.body;
+  let bodyChanged = false;
+  let link: StoredLink | null | undefined;
+  let linkChanged = false;
+  const stored = async () => (link === undefined ? (link = await storedLinkOf(id)) : link);
+
+  if (p.song !== undefined) {
+    const song = cleanSong(p.song);
+    if (isEmptySong(song)) throw new RepoError('invalid', 'empty song');
+    const composed = composeSong(song);
+    set('body', composed);
+    set('body_norm', normalize(composed));
+    set('song', JSON.stringify(song), '::jsonb');
+    set('event_at', null);
+    set('event_has_time', false);
+    set('is_task', false);
+    set('done', false);
+  } else if (p.body !== undefined) {
+    const next = clampText(p.body.replace(/\r\n?/g, '\n').trim(), MAX_BODY);
+    if (!next) throw new RepoError('invalid', 'empty body');
+    body = next;
+    bodyChanged = true;
     set('body', body);
-    set('body_norm', normalize(body));
+    set('song', null, '::jsonb');
     if (p.eventAt === undefined) {
       const ev = parseEvent(body, new Date());
       set('event_at', ev?.at ?? null);
       set('event_has_time', ev?.hasTime ?? false);
     }
+    const before = await stored();
+    if (before && before.url !== (extractUrls(body)[0] ?? '')) {
+      if (before.image === 'local') await dropBlob(id, 'image');
+      link = null;
+      linkChanged = true;
+      set('link', null, '::jsonb');
+    }
   }
+  if (p.link !== undefined) {
+    const base = (await stored()) ?? blankLink(body);
+    const next: StoredLink = { ...base, title: p.link.title.trim().slice(0, LINK_MAX.title), description: p.link.description.trim().slice(0, LINK_MAX.description) };
+    if (p.link.image !== undefined) {
+      next.image = p.link.image === null ? '' : cleanImageUrl(p.link.image);
+      if (base.image === 'local') await dropBlob(id, 'image');
+    }
+    link = next;
+    linkChanged = true;
+    set('link', JSON.stringify(next), '::jsonb');
+  }
+  if (bodyChanged || linkChanged) set('body_norm', normalize(searchable(body, link === undefined ? await stored() : link)));
   if (p.folderId !== undefined) {
     if (p.folderId !== null) {
       const target = folders.find((f) => f.id === p.folderId);
@@ -429,16 +508,130 @@ export async function updateNote(id: number, p: UpdateParams): Promise<NoteDto> 
 
 export async function deleteNote(id: number, unlocked: ReadonlySet<number>): Promise<void> {
   await assertNoteAccess(id, unlocked, await loadFolders());
-  await query('DELETE FROM notes WHERE id = $1', [id]);
+  await query(
+    `WITH gone AS (DELETE FROM notes WHERE id = $1 RETURNING ${TRASH_COLUMNS})
+     INSERT INTO notes_trash (${TRASH_COLUMNS}) SELECT ${TRASH_COLUMNS} FROM gone ON CONFLICT (id) DO NOTHING`,
+    [id],
+  );
+  await purgeTrash().catch(() => {});
 }
 
-export async function getAudio(id: number, unlocked: ReadonlySet<number>): Promise<string | null> {
+export async function restoreNote(id: number, unlocked: ReadonlySet<number>): Promise<NoteDto> {
   const folders = await loadFolders();
-  const rows = await query('SELECT folder_id, audio_file_id FROM notes WHERE id = $1', [id]);
+  const held = await query('SELECT folder_id FROM notes_trash WHERE id = $1', [id]);
+  if (!held[0]) throw new RepoError('not_found', 'note');
+  const folderId = held[0].folder_id === null ? null : Number(held[0].folder_id);
+  if (folderId !== null && lockedIds(folders, unlocked).has(folderId)) throw new RepoError('locked', 'folder is locked');
+  const pick = TRASH_COLUMNS.split(', ')
+    .map((c) => (c === 'folder_id' ? '(SELECT f.id FROM folders f WHERE f.id = t.folder_id)' : `t.${c}`))
+    .join(', ');
+  const rows = await query(`INSERT INTO notes (${TRASH_COLUMNS}) SELECT ${pick} FROM notes_trash t WHERE t.id = $1 ON CONFLICT DO NOTHING RETURNING ${NOTE_COLUMNS}`, [id]);
+  if (!rows[0]) throw new RepoError('conflict', 'note exists');
+  await query('DELETE FROM notes_trash WHERE id = $1', [id]);
+  return toNote(rows[0]);
+}
+
+type BlobKind = 'audio' | 'image';
+
+async function putBlob(id: number, kind: BlobKind, mime: string, data: Buffer): Promise<void> {
+  await query(
+    `INSERT INTO note_blobs (note_id, kind, mime, size, data) VALUES ($1, $2, $3, $4, decode($5, 'base64'))
+     ON CONFLICT (note_id, kind) DO UPDATE SET mime = EXCLUDED.mime, size = EXCLUDED.size, data = EXCLUDED.data, created_at = now()`,
+    [id, kind, mime, data.length, data.toString('base64')],
+  );
+}
+
+async function dropBlob(id: number, kind: BlobKind): Promise<void> {
+  await query('DELETE FROM note_blobs WHERE note_id = $1 AND kind = $2', [id, kind]);
+}
+
+export async function readBlobRange(id: number, kind: BlobKind, start: number, end: number): Promise<Buffer | null> {
+  const rows = await query(
+    `SELECT encode(substring(data FROM $3::int FOR $4::int), 'base64') AS chunk FROM note_blobs WHERE note_id = $1 AND kind = $2`,
+    [id, kind, start + 1, end - start + 1],
+  );
+  return rows[0] ? Buffer.from(String(rows[0].chunk), 'base64') : null;
+}
+
+export type AudioSource = { kind: 'telegram'; fileId: string } | { kind: 'local'; mime: string; size: number };
+
+export async function getAudio(id: number, unlocked: ReadonlySet<number>): Promise<AudioSource | null> {
+  const folders = await loadFolders();
+  const rows = await query(
+    `SELECT n.folder_id, n.audio_file_id, n.audio_local, b.mime, b.size FROM notes n
+     LEFT JOIN note_blobs b ON b.note_id = n.id AND b.kind = 'audio' WHERE n.id = $1`,
+    [id],
+  );
   if (!rows[0]) return null;
   const folderId = rows[0].folder_id === null ? null : Number(rows[0].folder_id);
   if (folderId !== null && lockedIds(folders, unlocked).has(folderId)) throw new RepoError('locked', 'folder is locked');
-  return (rows[0].audio_file_id as string | null) ?? null;
+  if (rows[0].audio_local && rows[0].mime) return { kind: 'local', mime: String(rows[0].mime), size: Number(rows[0].size) };
+  const fileId = (rows[0].audio_file_id as string | null) ?? null;
+  return fileId ? { kind: 'telegram', fileId } : null;
+}
+
+const AUDIO_TYPE = /^(audio\/[a-z0-9.+-]+|video\/(webm|mp4)|application\/ogg)$/;
+
+export async function saveAudio(id: number, mime: string, data: Buffer, seconds: number | null, unlocked: ReadonlySet<number>): Promise<NoteDto> {
+  const type = mime.split(';')[0].trim().toLowerCase();
+  if (!AUDIO_TYPE.test(type)) throw new RepoError('invalid', 'audio type');
+  if (data.length === 0) throw new RepoError('invalid', 'empty audio');
+  if (data.length > AUDIO_MAX_BYTES) throw new RepoError('too_large', 'audio too large');
+  await assertNoteAccess(id, unlocked, await loadFolders());
+  await putBlob(id, 'audio', type, data);
+  const length = seconds !== null && Number.isFinite(seconds) ? Math.min(Math.max(Math.round(seconds), 0), 86400) : null;
+  const rows = await query(`UPDATE notes SET audio_local = true, audio_file_id = NULL, audio_seconds = $2, updated_at = now() WHERE id = $1 RETURNING ${NOTE_COLUMNS}`, [id, length]);
+  return toNote(rows[0]);
+}
+
+export async function removeAudio(id: number, unlocked: ReadonlySet<number>): Promise<NoteDto> {
+  await assertNoteAccess(id, unlocked, await loadFolders());
+  await dropBlob(id, 'audio');
+  const rows = await query(`UPDATE notes SET audio_local = false, audio_file_id = NULL, audio_seconds = NULL, updated_at = now() WHERE id = $1 RETURNING ${NOTE_COLUMNS}`, [id]);
+  return toNote(rows[0]);
+}
+
+const IMAGE_TYPE = /^image\/(jpeg|png|webp|gif|avif)$/;
+
+export async function saveImage(id: number, mime: string, data: Buffer, unlocked: ReadonlySet<number>): Promise<NoteDto> {
+  const type = mime.split(';')[0].trim().toLowerCase();
+  if (!IMAGE_TYPE.test(type)) throw new RepoError('invalid', 'image type');
+  if (data.length === 0) throw new RepoError('invalid', 'empty image');
+  if (data.length > IMAGE_MAX_BYTES) throw new RepoError('too_large', 'image too large');
+  const note = await assertNoteAccess(id, unlocked, await loadFolders());
+  const base = (await storedLinkOf(id)) ?? blankLink(note.body);
+  await putBlob(id, 'image', type, data);
+  const rows = await query(`UPDATE notes SET link = $2::jsonb, updated_at = now() WHERE id = $1 RETURNING ${NOTE_COLUMNS}`, [id, JSON.stringify({ ...base, image: 'local' })]);
+  return toNote(rows[0]);
+}
+
+export async function getImage(id: number, unlocked: ReadonlySet<number>): Promise<{ mime: string; size: number } | null> {
+  const folders = await loadFolders();
+  const rows = await query(
+    `SELECT n.folder_id, b.mime, b.size FROM notes n JOIN note_blobs b ON b.note_id = n.id AND b.kind = 'image' WHERE n.id = $1`,
+    [id],
+  );
+  if (!rows[0]) return null;
+  const folderId = rows[0].folder_id === null ? null : Number(rows[0].folder_id);
+  if (folderId !== null && lockedIds(folders, unlocked).has(folderId)) throw new RepoError('locked', 'folder is locked');
+  return { mime: String(rows[0].mime), size: Number(rows[0].size) };
+}
+
+export async function previewNote(id: number, force: boolean, unlocked: ReadonlySet<number>): Promise<NoteDto> {
+  const note = await assertNoteAccess(id, unlocked, await loadFolders());
+  if (note.link && !force) return note;
+  const url = extractUrls(note.body)[0];
+  if (!url) throw new RepoError('invalid', 'no link');
+  let found = { title: '', description: '', image: '' };
+  try {
+    found = await fetchPreview(url);
+  } catch {
+    if (force) throw new RepoError('unreachable', 'could not read the page');
+  }
+  if ((await storedLinkOf(id))?.image === 'local') await dropBlob(id, 'image');
+  const next: StoredLink = { url, ...found, at: new Date().toISOString() };
+  const rows = await query(`UPDATE notes SET link = $2::jsonb, body_norm = $3 WHERE id = $1 RETURNING ${NOTE_COLUMNS}`, [id, JSON.stringify(next), normalize(searchable(note.body, next))]);
+  return toNote(rows[0]);
 }
 
 export interface CreateFolderParams {

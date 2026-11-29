@@ -1,3 +1,4 @@
+import type { SongFields } from '../song';
 import type { BandejaDto, CreateResult, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto } from '../types';
 
 export class ApiError extends Error {
@@ -77,6 +78,59 @@ export const patchNote = (id: number, patch: Record<string, unknown>) =>
   request<{ note: NoteDto }>(`/api/notes/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }).then((r) => r.note);
 
 export const removeNote = (id: number) => request<{ ok: true }>(`/api/notes/${id}`, { method: 'DELETE' });
+
+export const restoreNote = (id: number) => request<{ note: NoteDto }>(`/api/notes/${id}/restore`, { method: 'POST' }).then((r) => r.note);
+
+export const postSong = (item: { clientId: string; folderId: number | null; createdAt: string; song: SongFields }) =>
+  request<CreateResult>('/api/notes', { method: 'POST', body: JSON.stringify({ ...item, body: '' }) });
+
+export const patchSong = (id: number, song: SongFields) => patchNote(id, { song });
+
+export async function putAudio(id: number, blob: Blob, seconds: number | null): Promise<NoteDto> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/notes/${id}/audio${seconds !== null ? `?seconds=${Math.round(seconds)}` : ''}`, {
+      method: 'PUT',
+      headers: { 'content-type': blob.type || 'audio/webm' },
+      body: blob,
+    });
+  } catch {
+    throw new NetworkError('network');
+  }
+  const data = (await res.json().catch(() => ({}))) as { note?: NoteDto; error?: string };
+  if (res.status === 401) {
+    window.location.href = '/login';
+    throw new ApiError(401, 'unauthorized');
+  }
+  if (res.status === 413) throw new ApiError(413, 'too_large');
+  if (!res.ok || !data.note) throw new ApiError(res.status, typeof data.error === 'string' ? data.error : 'error');
+  return data.note;
+}
+
+export const fetchPreview = (id: number, force = false) =>
+  request<{ note: NoteDto }>(`/api/notes/${id}/preview`, { method: 'POST', body: JSON.stringify({ force }) }).then((r) => r.note);
+
+export const patchLink = (id: number, link: { title: string; description: string; image?: string | null }, body?: string) =>
+  patchNote(id, { link, ...(body !== undefined ? { body } : {}) });
+
+export async function putImage(id: number, blob: Blob): Promise<NoteDto> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/notes/${id}/image`, { method: 'PUT', headers: { 'content-type': blob.type || 'image/jpeg' }, body: blob });
+  } catch {
+    throw new NetworkError('network');
+  }
+  const data = (await res.json().catch(() => ({}))) as { note?: NoteDto; error?: string };
+  if (res.status === 401) {
+    window.location.href = '/login';
+    throw new ApiError(401, 'unauthorized');
+  }
+  if (res.status === 413) throw new ApiError(413, 'too_large');
+  if (!res.ok || !data.note) throw new ApiError(res.status, typeof data.error === 'string' ? data.error : 'error');
+  return data.note;
+}
+
+export const deleteAudio = (id: number) => request<{ note: NoteDto }>(`/api/notes/${id}/audio`, { method: 'DELETE' }).then((r) => r.note);
 
 export const createFolder = (body: { name: string; parentId: number | null; color: string | null; password: string | null }) =>
   request<{ folders: FolderDto[] }>('/api/folders', { method: 'POST', body: JSON.stringify(body) }).then((r) => r.folders);

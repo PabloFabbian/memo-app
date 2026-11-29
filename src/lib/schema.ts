@@ -86,4 +86,41 @@ export const MIGRATIONS: string[][] = [
     )
     UPDATE notes SET is_task = true WHERE is_task = false AND folder_id IN (SELECT id FROM sub)`,
   ],
+  [
+    `ALTER TABLE notes ADD COLUMN IF NOT EXISTS song jsonb`,
+    `ALTER TABLE notes ADD COLUMN IF NOT EXISTS link jsonb`,
+    `ALTER TABLE notes ADD COLUMN IF NOT EXISTS audio_local boolean NOT NULL DEFAULT false`,
+    `CREATE TABLE IF NOT EXISTS note_blobs (
+      note_id integer NOT NULL,
+      kind text NOT NULL,
+      mime text NOT NULL,
+      size integer NOT NULL,
+      data bytea NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (note_id, kind)
+    )`,
+    `CREATE TABLE IF NOT EXISTS notes_trash (
+      id integer PRIMARY KEY,
+      client_id text NOT NULL,
+      body text NOT NULL,
+      body_norm text NOT NULL,
+      folder_id integer,
+      folder_source text NOT NULL,
+      source text NOT NULL,
+      is_task boolean NOT NULL,
+      done boolean NOT NULL,
+      event_at timestamptz,
+      event_has_time boolean NOT NULL,
+      audio_file_id text,
+      audio_seconds integer,
+      audio_local boolean NOT NULL DEFAULT false,
+      song jsonb,
+      link jsonb,
+      created_at timestamptz NOT NULL,
+      updated_at timestamptz NOT NULL,
+      import_batch text,
+      deleted_at timestamptz NOT NULL DEFAULT now()
+    )`,
+    `CREATE INDEX IF NOT EXISTS notes_trash_deleted_idx ON notes_trash (deleted_at)`,
+  ],
 ];
