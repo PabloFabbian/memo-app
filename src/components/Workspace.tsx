@@ -7,9 +7,10 @@ import { ApiError, NetworkError } from '@/lib/client/api';
 import { clearPageCache, clearSnapshots, newClientId, readOutbox, readSnapshot, saveSnapshot, writeOutbox, type OutboxItem } from '@/lib/client/storage';
 import { editorKind } from '@/lib/editor';
 import { SEED_FOLDERS, UNFILED_COLOR } from '@/lib/seed';
+import { normalize } from '@/lib/text';
 import { dayKey, dayLabel, formatTime } from '@/lib/time';
 import type { ObjetivosDto, BandejaDto, BandejaItem, FolderDto, HomeDto, NoteDto, StateDto, StatsDto } from '@/lib/types';
-import { EMPTY_VIEW, HOME_VIEW, parseView, sameBase, viewUrl, type View } from '@/lib/view';
+import { EMPTY_VIEW, HOME_VIEW, itemOnly, parseView, sameBase, viewUrl, type View } from '@/lib/view';
 import { Bandeja } from './Bandeja';
 import { folderKind, LinksView, MedicoView, MusicaView } from './FolderViews';
 import { LockedScreen } from './LockedScreen';
@@ -146,6 +147,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const cache = useRef(new Map<string, ViewData>());
   const fresh = useRef(initial !== null && Date.now() - new Date(initialNow).getTime() < FRESH_MS);
   const lastView = useRef<View | null>(null);
+  const replaceNext = useRef(false);
+  const backing = useRef(false);
   const lastActive = useRef(Date.now());
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const viewRef = useRef(view);
@@ -299,13 +302,16 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   useEffect(() => {
     const prev = lastView.current;
     lastView.current = view;
+    const replaceOnce = replaceNext.current;
+    replaceNext.current = false;
+    backing.current = false;
     if (prev === null && fresh.current) return;
-    void loadFirst(view);
+    if (prev === null || !itemOnly(prev, view)) void loadFirst(view);
     const url = viewUrl(view);
     if (url !== `${window.location.pathname}${window.location.search}`) {
-      const replace = prev === null || (prev.q !== '' && view.q !== '' && sameBase(prev, view));
+      const replace = prev === null || replaceOnce || (prev.q !== '' && view.q !== '' && sameBase(prev, view));
       if (replace) window.history.replaceState(null, '', url);
-      else window.history.pushState(null, '', url);
+      else window.history.pushState(view.item !== null ? { item: true } : null, '', url);
     }
   }, [view, loadFirst]);
 
@@ -343,7 +349,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   };
 
   useEffect(() => {
-    const t = setTimeout(() => setView((v) => (v.q === qInput.trim() ? v : { ...v, q: qInput.trim(), home: qInput.trim() ? false : v.home })), 280);
+    const t = setTimeout(() => setView((v) => (v.q === qInput.trim() ? v : { ...v, q: qInput.trim(), item: null, home: qInput.trim() ? false : v.home })), 280);
     return () => clearTimeout(t);
   }, [qInput]);
 
@@ -452,6 +458,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     swapped.current = view;
     if (prev === null) return;
     setNavigated(true);
+    if (itemOnly(prev, view)) return;
     if (view.home) return;
     if (view.q) {
       if (!prev.q) {
@@ -484,6 +491,24 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const openFolder = (f: FolderDto) => {
     setQInput('');
     setView({ ...EMPTY_VIEW, folderId: f.id });
+  };
+
+  const openItem = (id: number | null) => {
+    if (id !== null) {
+      setView((v) => (v.folderId === null ? v : { ...v, item: id }));
+      return;
+    }
+    if (viewRef.current.item === null || backing.current) return;
+    if ((window.history.state as { item?: boolean } | null)?.item) {
+      backing.current = true;
+      setTimeout(() => {
+        backing.current = false;
+      }, 1000);
+      window.history.back();
+      return;
+    }
+    replaceNext.current = true;
+    setView((v) => ({ ...v, item: null }));
   };
 
   function lockGateFor(f: FolderDto): FolderDto {
@@ -768,6 +793,29 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     },
   };
 
+  const addDiscipline = async (parentId: number, rawName: string): Promise<boolean> => {
+    const name = rawName.trim().slice(0, 60);
+    if (!name) return false;
+    const twin = foldersRef.current.find((f) => f.parentId === parentId && normalize(f.name) === normalize(name));
+    if (twin) {
+      openFolder(twin);
+      showToast(`Ya existe «${twin.name}».`);
+      return true;
+    }
+    try {
+      const list = await api.createFolder({ name, parentId, color: null, password: null });
+      setFolders(list);
+      touch();
+      const created = list.filter((f) => f.parentId === parentId && f.name === name).sort((a, b) => b.id - a.id)[0];
+      if (created) openFolder(created);
+      showToast(`Disciplina «${name}» agregada.`);
+      return true;
+    } catch (e) {
+      showToast(errorText(e));
+      return false;
+    }
+  };
+
   const unlock = async (password: string): Promise<boolean> => {
     const gate = lockedGate;
     if (!gate) return false;
@@ -934,7 +982,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     void bandejaMove(items.flatMap((i) => (i.suggestion ? [{ note: i.note, folderId: i.suggestion.folderId }] : [])));
 
   const kindFolder = lockedGate ? null : scopeFolder;
-  const kind = folderKind(kindFolder);
+  const kind = folderKind(kindFolder, folders);
 
   const moveFromView = (note: NoteDto, folderId: number | null) =>
     mutate(async () => {
@@ -1180,6 +1228,11 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                 onNewSong: openNewSong,
                 onPreview: requestPreview,
                 session: home?.session ?? null,
+                itemId: view.item,
+                onOpenItem: openItem,
+                onToast: showToast,
+                onAddFolder: addDiscipline,
+                onEditFolder: (f: FolderDto) => setFolderDialog({ editing: f, parent: null }),
                 onHome: openHome,
                 onSearch: openSearch,
               };

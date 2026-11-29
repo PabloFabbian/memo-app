@@ -1,4 +1,4 @@
-const PAGES = 'mn-pages-v1';
+const PAGES = 'mn-pages-v2';
 const ASSETS = 'mn-assets-v1';
 const OFFLINE = '/offline.html';
 const SLOW_MS = 2000;
@@ -24,18 +24,20 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) return;
 
   if (req.mode === 'navigate') {
+    const key = url.pathname + url.search;
+    const keep = !url.searchParams.has('q') && !url.searchParams.has('n');
     const network = fetch(req).then((res) => {
-      if (res.ok && !res.redirected) {
+      if (keep && res.ok && !res.redirected) {
         const copy = res.clone();
-        caches.open(PAGES).then((cache) => cache.put(url.pathname, copy));
+        caches.open(PAGES).then((cache) => cache.put(key, copy));
       }
       return res;
     });
     const timeout = new Promise((resolve) => setTimeout(resolve, SLOW_MS, null));
     event.respondWith(
       Promise.race([network, timeout])
-        .then(async (res) => res || (await caches.match(url.pathname)) || network)
-        .catch(async () => (await caches.match(url.pathname)) || (await caches.match(OFFLINE))),
+        .then(async (res) => res || (keep && (await caches.match(key))) || network)
+        .catch(async () => (keep && (await caches.match(key))) || (await caches.match(OFFLINE))),
     );
     event.waitUntil(network.catch(() => {}));
     return;

@@ -18,7 +18,7 @@ const DESCRIPTIONS: Record<string, string> = {
   musica: 'Acordes, letras y grabaciones',
   eventos: 'Próximos y calendario',
   links: 'Guardados para después',
-  medico: 'Especialidades y turnos',
+  medico: 'Disciplinas y turnos',
 };
 
 export interface HomeProps {

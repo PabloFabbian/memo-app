@@ -11,8 +11,9 @@ import { SwipeRow } from './SwipeRow';
 
 export type FolderKind = 'links' | 'musica' | 'medico' | 'frases' | 'psicologa' | 'eventos';
 
-export function folderKind(folder: FolderDto | null | undefined): FolderKind | null {
+export function folderKind(folder: FolderDto | null | undefined, folders: FolderDto[] = []): FolderKind | null {
   const key = folder?.key ?? '';
+  if (folder && key === '' && folder.parentId !== null && folders.some((f) => f.id === folder.parentId && f.key === 'medico')) return 'medico';
   if (key === 'links') return 'links';
   if (key === 'musica') return 'musica';
   if (key === 'frases') return 'frases';
@@ -43,6 +44,11 @@ export interface FolderViewProps {
   onNewSong: () => void;
   onPreview: (note: NoteDto) => void;
   session: NoteDto | null;
+  itemId: number | null;
+  onOpenItem: (id: number | null) => void;
+  onToast: (message: string, undo?: () => void) => void;
+  onAddFolder: (parentId: number, name: string) => Promise<boolean>;
+  onEditFolder: (folder: FolderDto) => void;
   onHome: () => void;
   onSearch: () => void;
 }
@@ -276,6 +282,61 @@ function Turno({ note, now, onOpenKey, onPatch, online }: { note: NoteDto | null
   );
 }
 
+function AddDiscipline({ disabled, onSubmit }: { disabled: boolean; onSubmit: (name: string) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const close = () => {
+    setOpen(false);
+    setValue('');
+  };
+
+  if (!open) {
+    return (
+      <button type="button" className="btn-dash" disabled={disabled} onClick={() => setOpen(true)}>
+        <IconPlus width={16} height={16} />
+        Agregar disciplina
+      </button>
+    );
+  }
+
+  return (
+    <form
+      className="flex items-center gap-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const name = value.trim();
+        if (!name || busy) return;
+        setBusy(true);
+        const ok = await onSubmit(name);
+        setBusy(false);
+        if (ok) close();
+      }}
+    >
+      <input
+        autoFocus
+        type="text"
+        value={value}
+        maxLength={60}
+        autoComplete="off"
+        aria-label="Nombre de la disciplina"
+        placeholder="Ej: Cardiología"
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') close();
+        }}
+        onBlur={() => !value && setOpen(false)}
+        className="pillinput min-h-11 w-52 min-w-0 px-4 text-[15px]"
+        style={{ borderRadius: 'var(--rc)' }}
+      />
+      <button type="submit" disabled={!value.trim() || busy} className="btn-dark">
+        Agregar
+      </button>
+    </form>
+  );
+}
+
 export function MedicoView(p: FolderViewProps) {
   const root = p.folders.find((f) => f.key === 'medico');
   const specialties = useMemo(() => p.folders.filter((f) => root && f.parentId === root.id).sort((a, b) => a.position - b.position), [p.folders, root]);
@@ -291,8 +352,25 @@ export function MedicoView(p: FolderViewProps) {
   const isRoot = root?.id === p.folder.id;
 
   return (
-    <Shell {...p} icon={<IconBriefcase width={28} height={28} />} caption={isRoot ? 'Especialidades y turnos' : (root?.name ?? 'Médico Clínico')} title={p.folder.name} subtitle={`${specialties.length} especialidades · cada una guarda sus notas y turnos`}>
-      <div className="scroll-thin -mx-5 flex gap-2 overflow-x-auto px-5 pb-5 md:mx-0 md:flex-wrap md:px-0" role="tablist" aria-label="Especialidades">
+    <Shell
+      {...p}
+      icon={<IconBriefcase width={28} height={28} />}
+      caption={isRoot ? 'Disciplinas y turnos' : (root?.name ?? 'Médico Clínico')}
+      title={p.folder.name}
+      subtitle={`${specialties.length} ${specialties.length === 1 ? 'disciplina' : 'disciplinas'} · cada una guarda sus notas y turnos`}
+      action={
+        <div className="flex flex-wrap items-center gap-2">
+          {!isRoot && (
+            <button type="button" className="btn-line gap-2" disabled={!p.online} onClick={() => p.onEditFolder(p.folder)}>
+              <IconPencil width={16} height={16} />
+              Editar disciplina
+            </button>
+          )}
+          {root && <AddDiscipline disabled={!p.online} onSubmit={(name) => p.onAddFolder(root.id, name)} />}
+        </div>
+      }
+    >
+      <div className="scroll-thin -mx-5 flex gap-2 overflow-x-auto px-5 pb-5 md:mx-0 md:flex-wrap md:px-0" role="tablist" aria-label="Disciplinas">
         {root && (
           <button type="button" role="tab" aria-selected={isRoot} className={`btn-line flex-none ${isRoot ? 'tint font-bold' : ''}`} style={isRoot ? { borderColor: root.color } : undefined} onClick={() => p.onOpenFolder(root)}>
             Todas
@@ -371,7 +449,7 @@ export function MedicoView(p: FolderViewProps) {
         </section>
       </div>
       <MoreButton p={p} />
-      <p className="pt-5 text-[13px] text-muted">Mandá “#medico” al bot y la nota cae en la especialidad que nombres.</p>
+      <p className="pt-5 text-[13px] text-muted">Mandá “#medico” al bot y la nota cae en la disciplina que nombres.</p>
     </Shell>
   );
 }

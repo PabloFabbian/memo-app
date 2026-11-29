@@ -59,8 +59,8 @@ export function clearSnapshots(): void {
 export async function clearPageCache(): Promise<void> {
   try {
     if (typeof caches === 'undefined') return;
-    await caches.delete('mn-pages-v1');
-    const cache = await caches.open('mn-pages-v1');
+    await caches.delete('mn-pages-v2');
+    const cache = await caches.open('mn-pages-v2');
     await cache.add('/offline.html');
   } catch {}
 }

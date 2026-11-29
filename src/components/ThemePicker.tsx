@@ -28,10 +28,11 @@ export function ThemePicker({ onClose }: { onClose: () => void }) {
             >
               <span
                 aria-hidden="true"
-                className="grid h-11 w-16 shrink-0 place-items-center rounded-lg border text-[15px] font-semibold"
-                style={{ background: t.bg, color: t.fg, borderColor: t.dark ? t.line : t.id === 'contraste' ? '#000' : '#cfcfcf' }}
+                className="relative grid h-11 w-16 shrink-0 place-items-center rounded-lg border text-[15px] font-semibold"
+                style={{ background: t.bg, color: t.fg, borderColor: t.dark ? t.line : '#cfcfcf' }}
               >
                 Aa
+                <span className="absolute right-1.5 bottom-1.5 h-2 w-2 rounded-full" style={{ background: t.accent }} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-medium">{t.name}</span>

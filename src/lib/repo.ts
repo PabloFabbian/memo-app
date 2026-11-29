@@ -1,12 +1,12 @@
 import { lockedIds, subtreeIds, type FolderAccessRow } from './access';
-import { classify, type Classified } from './classify';
+import { classify, customDisciplineId, type Classified } from './classify';
 import { parseEvent } from './events';
 import { query, type Row } from './db';
 import { hashPassword, verifyPassword } from './session';
 import { clampText, escapeLike, extractUrls, normalize } from './text';
 import { AUDIO_MAX_BYTES, cleanSong, composeSong, isEmptySong, parseSong, type SongFields } from './song';
 import { suggest } from './suggest';
-import { cleanImageUrl, IMAGE_MAX_BYTES, LINK_MAX, parseStoredLink, searchable, toPreview, type StoredLink } from './linkmeta';
+import { cleanImageUrl, IMAGE_MAX_BYTES, IMAGE_TYPE, LINK_MAX, parseStoredLink, searchable, toPreview, type StoredLink } from './linkmeta';
 import { fetchPreview } from './preview';
 import { addDays, dayKey, DAYS_SHORT, startOfDay, toLocal } from './time';
 import type { BandejaDto, GoalListDto, ObjetivosDto, CreateResult, FolderDto, FolderSource, HomeDto, HomeList, ImportsDto, NoteDto, NoteFilter, NotesPage, Source } from './types';
@@ -25,7 +25,7 @@ const DEFAULT_COLOR = '#6B6B6B';
 const GOAL_LISTS = ['diarios', 'materiales', 'sociales', 'anuales', 'largo_plazo'];
 const GOAL_LIST_LIMIT = 6;
 
-interface FolderRow extends FolderAccessRow {
+export interface FolderRow extends FolderAccessRow {
   key: string | null;
   name: string;
   color: string | null;
@@ -46,7 +46,7 @@ function toFolderRow(r: Row): FolderRow {
   };
 }
 
-async function loadFolders(): Promise<FolderRow[]> {
+export async function loadFolders(): Promise<FolderRow[]> {
   const rows = await query('SELECT id, parent_id, key, name, color, position, password_hash FROM folders ORDER BY position, id');
   return rows.map(toFolderRow);
 }
@@ -101,11 +101,18 @@ let lastPurge = 0;
 export async function purgeTrash(force = false, now = Date.now()): Promise<void> {
   if (!force && now - lastPurge < PURGE_EVERY_MS) return;
   lastPurge = now;
-  await query('DELETE FROM notes_trash WHERE deleted_at < $1', [new Date(now - TRASH_TTL_MS)]);
+  const cutoff = new Date(now - TRASH_TTL_MS);
+  await query('DELETE FROM notes_trash WHERE deleted_at < $1', [cutoff]);
   await query(
     `DELETE FROM note_blobs b
      WHERE NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = b.note_id) AND NOT EXISTS (SELECT 1 FROM notes_trash t WHERE t.id = b.note_id)`,
   );
+  await query('DELETE FROM note_entries WHERE deleted_at IS NOT NULL AND deleted_at < $1', [cutoff]);
+  await query(
+    `DELETE FROM note_entries e
+     WHERE NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = e.note_id) AND NOT EXISTS (SELECT 1 FROM notes_trash t WHERE t.id = e.note_id)`,
+  );
+  await query('DELETE FROM entry_blobs b WHERE NOT EXISTS (SELECT 1 FROM note_entries e WHERE e.id = b.entry_id)');
 }
 
 export async function listFolders(unlocked: ReadonlySet<number>): Promise<FolderDto[]> {
@@ -344,9 +351,15 @@ export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Prom
     if (locked.has(target.id)) throw new RepoError('locked', 'folder is locked');
     folderId = target.id;
     source = 'manual';
-  } else if (c.folderKey) {
-    folderId = folders.find((f) => f.key === c.folderKey)?.id ?? null;
-    if (folderId === null) source = 'none';
+  } else {
+    const custom = song ? null : customDisciplineId(c, folders);
+    if (custom !== null) {
+      folderId = custom;
+      if (source === 'none') source = 'auto';
+    } else if (c.folderKey) {
+      folderId = folders.find((f) => f.key === c.folderKey)?.id ?? null;
+      if (folderId === null) source = 'none';
+    }
   }
 
   const rows = await query(
@@ -399,7 +412,7 @@ export interface UpdateParams {
   unlocked: ReadonlySet<number>;
 }
 
-async function assertNoteAccess(id: number, unlocked: ReadonlySet<number>, folders: FolderRow[]): Promise<NoteDto> {
+export async function assertNoteAccess(id: number, unlocked: ReadonlySet<number>, folders: FolderRow[]): Promise<NoteDto> {
   const rows = await query(`SELECT ${NOTE_COLUMNS} FROM notes WHERE id = $1`, [id]);
   if (!rows[0]) throw new RepoError('not_found', 'note');
   const note = toNote(rows[0]);
@@ -590,8 +603,6 @@ export async function removeAudio(id: number, unlocked: ReadonlySet<number>): Pr
   const rows = await query(`UPDATE notes SET audio_local = false, audio_file_id = NULL, audio_seconds = NULL, updated_at = now() WHERE id = $1 RETURNING ${NOTE_COLUMNS}`, [id]);
   return toNote(rows[0]);
 }
-
-const IMAGE_TYPE = /^image\/(jpeg|png|webp|gif|avif)$/;
 
 export async function saveImage(id: number, mime: string, data: Buffer, unlocked: ReadonlySet<number>): Promise<NoteDto> {
   const type = mime.split(';')[0].trim().toLowerCase();

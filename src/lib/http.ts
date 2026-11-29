@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { IMAGE_MAX_BYTES } from './linkmeta';
 import { RepoError } from './repo';
 import { UNLOCK_COOKIE, UNLOCK_TTL, sealUnlocked, unlockedFrom } from './session';
 import type { LinkEdit } from './repo';
@@ -44,6 +45,17 @@ export function asLink(v: unknown): LinkEdit | undefined {
 export function asSong(v: unknown): SongFields | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   return cleanSong(v as Record<string, unknown>);
+}
+
+export function asImage(v: unknown): { mime: string; data: Buffer } | null {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== 'object' || Array.isArray(v)) throw new RepoError('invalid', 'image');
+  const o = v as Record<string, unknown>;
+  const mime = asString(o.mime);
+  const data = asString(o.data);
+  if (!mime || !data) throw new RepoError('invalid', 'image');
+  if (data.length > Math.ceil((IMAGE_MAX_BYTES * 4) / 3) + 16) throw new RepoError('too_large', 'image too large');
+  return { mime, data: Buffer.from(data, 'base64') };
 }
 
 export function cookieOptions(maxAge: number) {

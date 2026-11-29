@@ -1,13 +1,15 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import * as api from '@/lib/client/api';
 import { suggest } from '@/lib/suggest';
 import { addDays, DAYS_SHORT, dayKey, eventWhen, fromLocal, MONTHS, sessionLabel, shortWhen, startOfDay, toLocal, untilLabel } from '@/lib/time';
 import type { FolderDto, NoteDto } from '@/lib/types';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
+import { ExerciseDetail } from './Exercise';
 import { flatTree } from './FolderDialog';
 import { AddLine, Empty, Shell, rowBorder, type FolderViewProps } from './FolderViews';
-import { IconCalendar, IconCheck, IconChat, IconClose, IconLock, IconPlus, IconQuote } from './icons';
+import { IconCalendar, IconCheck, IconChat, IconChevron, IconClose, IconLock, IconPlus, IconQuote } from './icons';
 import { SwipeRow } from './SwipeRow';
 
 const firstLine = (text: string) => text.split('\n')[0];
@@ -199,6 +201,47 @@ export function PsicologaView(p: FolderViewProps) {
 
   const target = (folder: FolderDto | null) => folder?.id ?? p.folder.id;
 
+  const idsKey = ejercicios
+    .map((n) => n.id)
+    .filter((id) => id > 0)
+    .join(',');
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const loadCounts = useCallback(() => {
+    if (!idsKey) {
+      setCounts({});
+      return;
+    }
+    api
+      .fetchEntryCounts(idsKey.split(',').map(Number))
+      .then(setCounts)
+      .catch(() => {});
+  }, [idsKey]);
+
+  useEffect(() => {
+    loadCounts();
+  }, [loadCounts, p.online]);
+
+  if (p.itemId !== null) {
+    return (
+      <ExerciseDetail
+        key={p.itemId}
+        id={p.itemId}
+        listed={ejercicios.find((n) => n.id === p.itemId) ?? null}
+        accept={(n) => ejerciciosFolder !== null && n.folderId === ejerciciosFolder.id}
+        folder={p.folder}
+        now={p.now}
+        online={p.online}
+        onBack={() => p.onOpenItem(null)}
+        onSearch={p.onSearch}
+        onToggle={(n) => p.onPatch(n, { done: !n.done })}
+        onEditTitle={p.onEdit}
+        onToast={p.onToast}
+        onChanged={loadCounts}
+        onGone={() => p.onOpenItem(null)}
+      />
+    );
+  }
+
   return (
     <Shell {...p} icon={<IconChat width={28} height={28} />} caption="Salud mental" title={p.folder.name} subtitle="3 listas · se ordena sola desde el bot">
       <section className="tint mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-[var(--r)] p-5 md:p-6">
@@ -267,11 +310,22 @@ export function PsicologaView(p: FolderViewProps) {
                   >
                     {n.done && <IconCheck width={14} height={14} />}
                   </button>
-                  <span className={`min-w-0 text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>{firstLine(n.body)}</span>
+                  <button type="button" onClick={() => p.onOpenItem(n.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className={`text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>{firstLine(n.body)}</span>
+                      {(counts[n.id] ?? 0) > 0 && (
+                        <span className="text-[13px] text-muted">
+                          {counts[n.id]} {counts[n.id] === 1 ? 'nota' : 'notas'}
+                        </span>
+                      )}
+                    </span>
+                    <IconChevron width={16} height={16} className="flex-none text-faint" />
+                  </button>
                 </div>
               </SwipeRow>
             ))}
           </div>
+          {ejercicios.length > 0 && <p className="m-0 text-[13px] text-faint">Tocá un ejercicio para escribir notas, sumar fotos y links adentro.</p>}
           <AddLine label="Agregar ejercicio" placeholder="Nuevo ejercicio" onSubmit={(b) => p.onAdd(target(ejerciciosFolder), b)} />
         </section>
 

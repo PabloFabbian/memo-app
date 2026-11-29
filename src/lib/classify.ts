@@ -155,6 +155,32 @@ export function classify(input: string, now: Date): Classified {
   return { ...base, folderKey: null, folderSource: 'none' };
 }
 
+export interface DisciplineFolder {
+  id: number;
+  parentId: number | null;
+  key: string | null;
+  name: string;
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export function customDisciplineId(c: Classified, folders: DisciplineFolder[]): number | null {
+  const root = folders.find((f) => f.key === 'medico');
+  if (!root) return null;
+  const n = normalize(c.body);
+  const medical = c.folderKey === 'medico';
+  const appointment = c.folderSource !== 'tag' && (c.folderKey === null || c.folderKey === 'eventos') && (c.eventAt !== null || /\bturno\b/.test(n));
+  if (!medical && !appointment) return null;
+  let best: { id: number; length: number } | null = null;
+  for (const f of folders) {
+    if (f.parentId !== root.id || f.key !== null) continue;
+    const name = normalize(f.name).trim();
+    if (name.length < 3 || !new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`, 'u').test(n)) continue;
+    if (!best || name.length > best.length) best = { id: f.id, length: name.length };
+  }
+  return best?.id ?? null;
+}
+
 function psychSub(n: string): string {
   if (PSYCH_MESSAGE_START.test(n) || PSYCH_MESSAGE.test(n)) return 'psicologa.mensajes';
   if (/\bejercicios?\b/.test(n)) return 'psicologa.ejercicios';

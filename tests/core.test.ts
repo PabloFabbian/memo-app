@@ -6,7 +6,7 @@ import { chatLabel, occurrences, parseWhatsApp } from '@/lib/whatsapp';
 import { suggest } from '@/lib/suggest';
 import { matchRanges } from '@/lib/text';
 import { fromLocal, toLocal } from '@/lib/time';
-import { EMPTY_VIEW, HOME_VIEW, parseView, viewUrl, type View } from '@/lib/view';
+import { EMPTY_VIEW, HOME_VIEW, itemOnly, parseView, viewUrl, type View } from '@/lib/view';
 
 const now = fromLocal(2026, 11, 24, 10, 0);
 
@@ -298,8 +298,30 @@ describe('view urls', () => {
       { ...EMPTY_VIEW, folderId: 7, filter: 'tasks' },
       { ...EMPTY_VIEW, unfiled: true },
       { ...EMPTY_VIEW, q: 'hola mundo' },
+      { ...EMPTY_VIEW, folderId: 7, item: 42 },
     ];
     for (const v of views) expect(read(v)).toEqual(v);
+  });
+
+  it('keeps an open item only inside a folder and without a search', () => {
+    expect(viewUrl({ ...EMPTY_VIEW, folderId: 7, item: 42 })).toBe('/?f=7&n=42');
+    expect(viewUrl({ ...EMPTY_VIEW, item: 42 })).toBe('/?v=todo');
+    expect(viewUrl({ ...EMPTY_VIEW, folderId: 7, item: 42, q: 'x' })).toBe('/?f=7&q=x');
+    const get = (raw: Record<string, string>) => parseView((key) => raw[key]);
+    expect(get({ f: '7', n: '42' }).item).toBe(42);
+    expect(get({ f: '7', n: '-3' }).item).toBeNull();
+    expect(get({ f: '7', n: 'abc' }).item).toBeNull();
+    expect(get({ n: '42', v: 'todo' }).item).toBeNull();
+    expect(get({ f: '7', n: '42', q: 'x' }).item).toBeNull();
+  });
+
+  it('tells apart a change of data from a change of the open item', () => {
+    const base: View = { ...EMPTY_VIEW, folderId: 7 };
+    expect(itemOnly(base, { ...base, item: 5 })).toBe(true);
+    expect(itemOnly({ ...base, item: 5 }, base)).toBe(true);
+    expect(itemOnly(base, { ...base })).toBe(false);
+    expect(itemOnly(base, { ...base, folderId: 8, item: 5 })).toBe(false);
+    expect(itemOnly(base, { ...base, q: 'a', item: 5 })).toBe(false);
   });
 
   it('uses the home page only without parameters', () => {

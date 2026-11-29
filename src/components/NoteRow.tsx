@@ -56,7 +56,7 @@ function Marked({ text, query }: { text: string; query: string }) {
   return <>{out}</>;
 }
 
-function RichText({ text, query }: { text: string; query: string }) {
+export function RichText({ text, query }: { text: string; query: string }) {
   const parts = text.split(URL_SPLIT);
   return (
     <>

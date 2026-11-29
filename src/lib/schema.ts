@@ -123,4 +123,25 @@ export const MIGRATIONS: string[][] = [
     )`,
     `CREATE INDEX IF NOT EXISTS notes_trash_deleted_idx ON notes_trash (deleted_at)`,
   ],
+  [
+    `CREATE TABLE IF NOT EXISTS note_entries (
+      id serial PRIMARY KEY,
+      note_id integer NOT NULL,
+      body text NOT NULL DEFAULT '',
+      link jsonb,
+      has_image boolean NOT NULL DEFAULT false,
+      image_at timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      deleted_at timestamptz
+    )`,
+    `CREATE INDEX IF NOT EXISTS note_entries_note_idx ON note_entries (note_id, created_at DESC, id DESC)`,
+    `CREATE TABLE IF NOT EXISTS entry_blobs (
+      entry_id integer PRIMARY KEY,
+      mime text NOT NULL,
+      size integer NOT NULL,
+      data bytea NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`,
+  ],
 ];

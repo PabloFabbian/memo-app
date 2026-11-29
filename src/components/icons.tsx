@@ -203,3 +203,10 @@ export const IconStop = (p: SVGProps<SVGSVGElement>) => (
     <rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" />
   </Svg>
 );
+export const IconImage = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+    <circle cx="9" cy="10.5" r="1.6" />
+    <path d="m4.5 17 4.6-4.4a1.5 1.5 0 0 1 2.1 0l3.3 3.3 1.5-1.4a1.5 1.5 0 0 1 2.1 0l1.9 1.9" />
+  </Svg>
+);

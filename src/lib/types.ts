@@ -35,6 +35,21 @@ export interface NoteDto {
   updatedAt: string;
 }
 
+export interface EntryDto {
+  id: number;
+  noteId: number;
+  body: string;
+  image: string | null;
+  link: LinkPreview | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EntriesDto {
+  note: NoteDto;
+  entries: EntryDto[];
+}
+
 export interface NotesPage {
   notes: NoteDto[];
   next: string | null;

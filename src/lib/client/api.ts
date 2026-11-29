@@ -1,5 +1,5 @@
 import type { SongFields } from '../song';
-import type { BandejaDto, CreateResult, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto } from '../types';
+import type { BandejaDto, CreateResult, EntriesDto, EntryDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto } from '../types';
 
 export class ApiError extends Error {
   constructor(
@@ -128,6 +128,43 @@ export async function putImage(id: number, blob: Blob): Promise<NoteDto> {
   if (res.status === 413) throw new ApiError(413, 'too_large');
   if (!res.ok || !data.note) throw new ApiError(res.status, typeof data.error === 'string' ? data.error : 'error');
   return data.note;
+}
+
+export const fetchEntries = (noteId: number) => request<EntriesDto>(`/api/notes/${noteId}/entries`);
+
+export const fetchEntryCounts = (ids: number[]) =>
+  request<{ counts: Record<string, number> }>(`/api/entries?ids=${ids.join(',')}`).then((r) => r.counts);
+
+export const postEntry = (noteId: number, body: string, image?: { mime: string; data: string }) =>
+  request<{ entry: EntryDto }>(`/api/notes/${noteId}/entries`, { method: 'POST', body: JSON.stringify({ body, ...(image ? { image } : {}) }) }).then((r) => r.entry);
+
+export const patchEntry = (id: number, body: string) =>
+  request<{ entry: EntryDto }>(`/api/entries/${id}`, { method: 'PATCH', body: JSON.stringify({ body }) }).then((r) => r.entry);
+
+export const removeEntry = (id: number) => request<{ ok: true }>(`/api/entries/${id}`, { method: 'DELETE' });
+
+export const restoreEntry = (id: number) => request<{ entry: EntryDto }>(`/api/entries/${id}/restore`, { method: 'POST' }).then((r) => r.entry);
+
+export const fetchEntryPreview = (id: number, force = false) =>
+  request<{ entry: EntryDto }>(`/api/entries/${id}/preview`, { method: 'POST', body: JSON.stringify({ force }) }).then((r) => r.entry);
+
+export const deleteEntryImage = (id: number) => request<{ entry: EntryDto }>(`/api/entries/${id}/image`, { method: 'DELETE' }).then((r) => r.entry);
+
+export async function putEntryImage(id: number, blob: Blob): Promise<EntryDto> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/entries/${id}/image`, { method: 'PUT', headers: { 'content-type': blob.type || 'image/jpeg' }, body: blob });
+  } catch {
+    throw new NetworkError('network');
+  }
+  const data = (await res.json().catch(() => ({}))) as { entry?: EntryDto; error?: string };
+  if (res.status === 401) {
+    window.location.href = '/login';
+    throw new ApiError(401, 'unauthorized');
+  }
+  if (res.status === 413) throw new ApiError(413, 'too_large');
+  if (!res.ok || !data.entry) throw new ApiError(res.status, typeof data.error === 'string' ? data.error : 'error');
+  return data.entry;
 }
 
 export const deleteAudio = (id: number) => request<{ note: NoteDto }>(`/api/notes/${id}/audio`, { method: 'DELETE' }).then((r) => r.note);

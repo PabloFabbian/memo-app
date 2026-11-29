@@ -1,5 +1,6 @@
 export const LINK_MAX = { title: 200, description: 600, image: 1000 } as const;
 export const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+export const IMAGE_TYPE = /^image\/(jpeg|png|webp|gif|avif)$/;
 
 export interface LinkPreview {
   url: string | null;
