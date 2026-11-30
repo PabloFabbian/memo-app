@@ -367,7 +367,7 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
       >
         <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
           Nombre
-          <input autoFocus={!note} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className={fieldClass} placeholder="Nombre de la canción" autoComplete="off" />
+          <input autoFocus={!note} data-plain value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className={fieldClass} placeholder="Nombre de la canción" autoComplete="off" />
         </label>
         <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
           Letra
@@ -383,6 +383,7 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
           Acordes
           <textarea
             value={chords}
+            data-plain
             rows={Math.min(6, Math.max(2, chords.split('\n').length))}
             onChange={(e) => setChords(e.target.value)}
             className={`${fieldClass} resize-y leading-relaxed`}
@@ -522,11 +523,11 @@ function LinkEditor({ note, online, linkColor, onClose, onSaved, onChanged }: { 
         {url && <span className="-mt-2 truncate text-[12px] text-faint">{url}</span>}
         <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
           Título
-          <input autoFocus value={title} maxLength={LINK_MAX.title} onChange={(e) => setTitle(e.target.value)} className={fieldClass} placeholder="Título que se ve en la tarjeta" autoComplete="off" />
+          <input autoFocus data-plain value={title} maxLength={LINK_MAX.title} onChange={(e) => setTitle(e.target.value)} className={fieldClass} placeholder="Título que se ve en la tarjeta" autoComplete="off" />
         </label>
         <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
           Descripción
-          <textarea value={description} rows={3} maxLength={LINK_MAX.description} onChange={(e) => setDescription(e.target.value)} className={`${fieldClass} resize-y leading-relaxed`} placeholder="Texto que se ve debajo del título" />
+          <textarea data-plain value={description} rows={3} maxLength={LINK_MAX.description} onChange={(e) => setDescription(e.target.value)} className={`${fieldClass} resize-y leading-relaxed`} placeholder="Texto que se ve debajo del título" />
         </label>
         <div className="flex flex-col gap-2">
           <span className="text-[13px] font-medium text-muted">Imagen</span>

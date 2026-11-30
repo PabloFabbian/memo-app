@@ -249,7 +249,7 @@ export function ImportDialog({ folders, onClose, onDone }: { folders: FolderDto[
 
           <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
             …o pegá el texto
-            <textarea value={pasted} onChange={(e) => setPasted(e.target.value)} rows={3} className={`${fieldClass} font-mono text-[13px]`} placeholder="[25/11/26, 21:15] Tu nombre: Comprar yerba" />
+            <textarea data-plain value={pasted} onChange={(e) => setPasted(e.target.value)} rows={3} className={`${fieldClass} font-mono text-[13px]`} placeholder="[25/11/26, 21:15] Tu nombre: Comprar yerba" />
           </label>
 
           {entries.map((e) => {

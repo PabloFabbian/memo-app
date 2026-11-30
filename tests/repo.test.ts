@@ -155,7 +155,6 @@ describe('repo (pglite)', () => {
     await repo.updateNote(g2.note!.id, { done: true, unlocked: none });
 
     const home = await repo.homeSummary(none);
-    expect(home.nextEvent?.eventAt).not.toBeNull();
     expect(home.session?.id).toBe(ses.note?.id);
     expect(home.goals.total).toBeGreaterThanOrEqual(2);
     expect(home.goals.done).toBeGreaterThanOrEqual(1);
@@ -174,12 +173,12 @@ describe('repo (pglite)', () => {
     expect(await rootKeys()).toEqual(expected);
   });
 
-  const LIST_KEYS = ['objetivos.diarios', 'objetivos.materiales', 'objetivos.sociales', 'objetivos.anuales', 'objetivos.largo_plazo'];
+  const LIST_KEYS = ['objetivos.diarios', 'objetivos.materiales', 'objetivos.sociales', 'objetivos.anuales'];
 
   it('seeds the objetivos lists in the requested order', async () => {
     const kids = (await repo.listFolders(none)).filter((f) => f.key?.startsWith('objetivos.')).sort((a, b) => a.position - b.position);
     expect(kids.map((f) => f.key)).toEqual([...LIST_KEYS, 'objetivos.semanales', 'objetivos.mensuales', 'objetivos.extras']);
-    expect(kids.map((f) => f.name).slice(0, 5)).toEqual(['Diarios', 'Materiales', 'Sociales', 'De año', 'Largo plazo']);
+    expect(kids.map((f) => f.name).slice(0, 4)).toEqual(['Diarios', 'Materiales', 'Sociales', 'De año']);
   });
 
   it('keeps every note of the objetivos lists tickable', async () => {
@@ -200,7 +199,6 @@ describe('repo (pglite)', () => {
     const mk = (id: string, body: string) => repo.createNote({ clientId: id, body, source: 'web', unlocked: none });
     const a = await mk('gl-1', 'Ahorrar para la notebook #material');
     const b = await mk('gl-2', 'Cambiar el monitor #material');
-    await mk('gl-3', 'Aprender japonés #largo');
     await mk('gl-4', 'Terminar la carrera #año');
     await repo.updateNote(a.note!.id, { done: true, unlocked: none });
 
@@ -211,7 +209,6 @@ describe('repo (pglite)', () => {
     expect(materiales.total).toBe(2);
     expect(materiales.done).toBe(1);
     expect(materiales.items.map((n) => n.id)).toEqual([b.note!.id, a.note!.id]);
-    expect(home.lists.find((l) => l.key === 'objetivos.largo_plazo')?.total).toBe(1);
     expect(home.lists.find((l) => l.key === 'objetivos.anuales')?.name).toBe('De año');
     const daily = home.lists.find((l) => l.key === 'objetivos.diarios')!;
     expect(home.goals).toEqual({ done: daily.done, total: daily.total });
@@ -294,14 +291,29 @@ describe('repo (pglite)', () => {
 
     for (const statement of MIGRATIONS[4]) await query(statement);
     for (const statement of MIGRATIONS[4]) await query(statement);
+    for (const statement of MIGRATIONS[8]) await query(statement);
 
     const kids = (await repo.listFolders(none)).filter((f) => f.key?.startsWith('objetivos.')).sort((a, b) => a.position - b.position);
     expect(kids.map((f) => f.key)).toEqual([...LIST_KEYS, 'objetivos.semanales', 'objetivos.mensuales', 'objetivos.extras']);
     expect(kids.find((f) => f.key === 'objetivos.anuales')?.name).toBe('De año');
-    expect(kids.find((f) => f.key === 'objetivos.largo_plazo')?.color).toBe('#2FA866');
+    expect(kids.some((f) => f.key === 'objetivos.largo_plazo')).toBe(false);
     const after = await repo.listNotes({ q: 'ordenar mis ideas del taller', unlocked: none });
     expect(after.notes[0].isTask).toBe(true);
   });
+  it('retires the Largo plazo list and keeps its notes in Extras', async () => {
+    const { query } = await import('@/lib/db');
+    const { MIGRATIONS } = await import('@/lib/schema');
+    const parent = (await repo.listFolders(none)).find((f) => f.key === 'objetivos')!;
+    await query(`INSERT INTO folders (parent_id, key, name, color, position) VALUES ($1, 'objetivos.largo_plazo', 'Largo plazo', '#2FA866', 5)`, [parent.id]);
+    const old = (await repo.listFolders(none)).find((f) => f.key === 'objetivos.largo_plazo')!;
+    await repo.createNote({ clientId: 'lp-1', body: 'Aprender japonés para viajar', source: 'web', folderId: old.id, unlocked: none });
+    for (let i = 0; i < 2; i += 1) for (const statement of MIGRATIONS[8]) await query(statement);
+    const folders = await repo.listFolders(none);
+    expect(folders.some((f) => f.key === 'objetivos.largo_plazo')).toBe(false);
+    const moved = await repo.listNotes({ q: 'Aprender japonés para viajar', unlocked: none });
+    expect(moved.notes[0].folderId).toBe(folders.find((f) => f.key === 'objetivos.extras')!.id);
+  });
+
   it('gathers every dated note in the Eventos folder, except those in locked folders', async () => {
     const folders = await repo.listFolders(none);
     const eventos = folders.find((f) => f.key === 'eventos')!;
@@ -331,7 +343,7 @@ describe('repo (pglite)', () => {
     const full = await loadState({ unlocked: none, folderId: 'none', limit: 5, notes: true, folders: true });
     expect(full.folders?.length).toBeGreaterThan(15);
     expect(full.scope).not.toBeNull();
-    expect(full.home.lists.length).toBe(5);
+    expect(full.home.lists.length).toBe(4);
     expect(full.page?.notes.length).toBeLessThanOrEqual(5);
 
     const light = await loadState({ unlocked: none, notes: false, folders: false });

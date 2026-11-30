@@ -15,7 +15,6 @@ export const SEED_FOLDERS: SeedFolder[] = [
   { key: 'objetivos.materiales', name: 'Materiales', color: '#2FA866', parent: 'objetivos' },
   { key: 'objetivos.sociales', name: 'Sociales', color: '#2FA866', parent: 'objetivos' },
   { key: 'objetivos.anuales', name: 'De año', color: '#2FA866', parent: 'objetivos' },
-  { key: 'objetivos.largo_plazo', name: 'Largo plazo', color: '#2FA866', parent: 'objetivos' },
   { key: 'objetivos.semanales', name: 'Semanales', color: '#2FA866', parent: 'objetivos' },
   { key: 'objetivos.mensuales', name: 'Mensuales', color: '#2FA866', parent: 'objetivos' },
   { key: 'objetivos.extras', name: 'Extras', color: '#2FA866', parent: 'objetivos' },

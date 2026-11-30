@@ -18,7 +18,7 @@ export function parseView(get: (key: string) => string | undefined): View {
   const folderId = !unfiled && Number.isInteger(id) && id > 0 ? id : null;
   const item = Number(get('n'));
   return {
-    home: raw === undefined && get('t') === undefined && q === '' && get('v') !== 'todo',
+    home: raw === undefined && get('t') === undefined && q === '' && get('v') !== 'buscar',
     folderId,
     unfiled,
     filter: get('t') === 'tasks' ? 'tasks' : null,
@@ -34,7 +34,7 @@ export function viewUrl(v: View): string {
   if (v.filter) params.set('t', v.filter);
   if (v.q) params.set('q', v.q);
   if (v.item !== null && v.folderId !== null && !v.q) params.set('n', String(v.item));
-  if (!v.home && params.size === 0) params.set('v', 'todo');
+  if (!v.home && params.size === 0) params.set('v', 'buscar');
   const qs = params.toString();
   return qs ? `/?${qs}` : '/';
 }

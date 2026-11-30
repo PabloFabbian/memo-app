@@ -86,13 +86,12 @@ describe('classify', () => {
   it('social task', () => expect(k('Llamar a mamá')).toBe('objetivos.sociales'));
   it('material task', () => expect(k('Comprar una guitarra')).toBe('objetivos.materiales'));
   it('year task', () => expect(k('Terminar la carrera este año')).toBe('objetivos.anuales'));
-  it('long term via #obj', () => expect(k('Aprender inglés a largo plazo #obj')).toBe('objetivos.largo_plazo'));
+  it('long term goals go to Extras', () => expect(k('Aprender inglés a largo plazo #obj')).toBe('objetivos.extras'));
   it('goal tags pick the list and are stripped', () => {
     expect(k('correr 5k #diario')).toBe('objetivos.diarios');
     expect(k('ahorrar para el auto #material')).toBe('objetivos.materiales');
     expect(k('ver a los chicos #social')).toBe('objetivos.sociales');
     expect(k('hacer un viaje largo #año')).toBe('objetivos.anuales');
-    expect(k('vivir en el sur #largo')).toBe('objetivos.largo_plazo');
     expect(classify('correr 5k #diario', now).body).toBe('correr 5k');
   });
   it('plain note', () => expect(classify('Una idea suelta sobre el diseño', now).folderSource).toBe('none'));
@@ -305,13 +304,13 @@ describe('view urls', () => {
 
   it('keeps an open item only inside a folder and without a search', () => {
     expect(viewUrl({ ...EMPTY_VIEW, folderId: 7, item: 42 })).toBe('/?f=7&n=42');
-    expect(viewUrl({ ...EMPTY_VIEW, item: 42 })).toBe('/?v=todo');
+    expect(viewUrl({ ...EMPTY_VIEW, item: 42 })).toBe('/?v=buscar');
     expect(viewUrl({ ...EMPTY_VIEW, folderId: 7, item: 42, q: 'x' })).toBe('/?f=7&q=x');
     const get = (raw: Record<string, string>) => parseView((key) => raw[key]);
     expect(get({ f: '7', n: '42' }).item).toBe(42);
     expect(get({ f: '7', n: '-3' }).item).toBeNull();
     expect(get({ f: '7', n: 'abc' }).item).toBeNull();
-    expect(get({ n: '42', v: 'todo' }).item).toBeNull();
+    expect(get({ n: '42', v: 'buscar' }).item).toBeNull();
     expect(get({ f: '7', n: '42', q: 'x' }).item).toBeNull();
   });
 
@@ -326,7 +325,13 @@ describe('view urls', () => {
 
   it('uses the home page only without parameters', () => {
     expect(viewUrl(HOME_VIEW)).toBe('/');
-    expect(viewUrl(EMPTY_VIEW)).toBe('/?v=todo');
+    expect(viewUrl(EMPTY_VIEW)).toBe('/?v=buscar');
+  });
+
+  it('sends the old all-notes address to the home page', () => {
+    const get = (raw: Record<string, string>) => parseView((key) => raw[key]);
+    expect(get({ v: 'todo' })).toEqual(HOME_VIEW);
+    expect(get({ v: 'buscar' })).toEqual(EMPTY_VIEW);
   });
 });
 

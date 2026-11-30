@@ -1,3 +1,4 @@
+import { stripMarks } from './format';
 import { normalize } from './text';
 
 export interface Suggestion {
@@ -37,7 +38,8 @@ function aphorism(raw: string, n: string): number {
   return score;
 }
 
-export function suggest(body: string): Suggestion | null {
+export function suggest(raw: string): Suggestion | null {
+  const body = stripMarks(raw);
   const n = normalize(body);
   const scores = new Map<string, number>();
   for (const rule of RULES) {

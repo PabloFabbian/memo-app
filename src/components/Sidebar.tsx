@@ -4,7 +4,7 @@ import { useMemo, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { UNFILED_COLOR } from '@/lib/seed';
 import type { FolderDto, HomeDto, StatsDto } from '@/lib/types';
 import { FolderIcon } from './folderIcon';
-import { IconHome, IconInbox, IconLines, IconLock, IconLogout, IconPalette, IconPlus, IconUnlock, IconUpload } from './icons';
+import { IconHome, IconInbox, IconLock, IconLogout, IconPalette, IconPlus, IconSync, IconUnlock, IconUpload } from './icons';
 import { useTooltip } from './tooltip';
 
 export interface SidebarProps {
@@ -13,19 +13,18 @@ export interface SidebarProps {
   home: HomeDto | null;
   outboxCount: number;
   atHome: boolean;
-  atAll: boolean;
   unfiled: boolean;
   folderId: number | null;
   anyUnlocked: boolean;
   authEnabled: boolean;
   collapsed: boolean;
   onHome: () => void;
-  onAll: () => void;
   onUnfiled: () => void;
   onFolder: (f: FolderDto) => void;
   onNewFolder: () => void;
   onTheme: () => void;
   onImport: () => void;
+  onGoogle: () => void;
   onLockAll: () => void;
   onLogout: () => void;
 }
@@ -75,13 +74,6 @@ export function Sidebar(p: SidebarProps) {
               <IconHome width={22} height={22} />
             </span>
             {!collapsed && <span className="truncate">Inicio</span>}
-          </Nav>
-          <Nav label="Todo" collapsed={collapsed} className="ni" aria-current={p.atAll} onClick={p.onAll}>
-            <span className={slot}>
-              <IconLines width={22} height={22} />
-            </span>
-            {!collapsed && <span className="truncate">Todo</span>}
-            {!collapsed && p.stats && <span className="ct">{p.stats.total}</span>}
           </Nav>
           <Nav label="Bandeja" collapsed={collapsed} className="ni tinted" aria-current={p.unfiled} style={{ ['--a' as string]: UNFILED_COLOR }} onClick={p.onUnfiled}>
             <span className={`${slot} deep`}>
@@ -144,6 +136,12 @@ export function Sidebar(p: SidebarProps) {
             <IconUpload width={16} height={16} />
           </span>
           {!collapsed && <span className="truncate">Traer de WhatsApp</span>}
+        </Nav>
+        <Nav label="Google Calendar" collapsed={collapsed} className={foot} onClick={p.onGoogle}>
+          <span className={slot}>
+            <IconSync width={16} height={16} />
+          </span>
+          {!collapsed && <span className="truncate">Google Calendar</span>}
         </Nav>
         <Nav label="Tema" collapsed={collapsed} className={foot} onClick={p.onTheme}>
           <span className={slot}>

@@ -78,7 +78,7 @@ export function FolderDialog({ folders, editing, defaultParent, onClose, onCreat
       <form onSubmit={submit} className="flex flex-col gap-5">
         <label className={`flex flex-col gap-2 ${label}`}>
           Nombre
-          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className={`${fieldClass} min-h-12 font-normal`} placeholder="Ej: Proyectos" />
+          <input autoFocus data-plain value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className={`${fieldClass} min-h-12 font-normal`} placeholder="Ej: Proyectos" />
         </label>
 
         <div role="group" aria-label="Dentro de" className="flex flex-col gap-2">

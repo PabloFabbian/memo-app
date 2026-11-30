@@ -2,14 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as api from '@/lib/client/api';
+import { stripMarks } from '@/lib/format';
 import { suggest } from '@/lib/suggest';
 import { addDays, DAYS_SHORT, dayKey, eventWhen, fromLocal, MONTHS, sessionLabel, shortWhen, startOfDay, toLocal, untilLabel } from '@/lib/time';
-import type { FolderDto, NoteDto } from '@/lib/types';
+import type { FolderDto, GcalEventDto, NoteDto } from '@/lib/types';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
 import { ExerciseDetail } from './Exercise';
 import { flatTree } from './FolderDialog';
+import { GcalStrip } from './GcalStrip';
 import { AddLine, Empty, Shell, rowBorder, type FolderViewProps } from './FolderViews';
 import { IconCalendar, IconCheck, IconChat, IconChevron, IconClose, IconLock, IconPlus, IconQuote } from './icons';
+import { Inline, Rich } from './Rich';
 import { SwipeRow } from './SwipeRow';
 
 const firstLine = (text: string) => text.split('\n')[0];
@@ -102,7 +105,9 @@ export function FrasesView(p: FolderViewProps) {
                   style={on ? { borderColor: 'var(--a)' } : undefined}
                 >
                   <span aria-hidden="true" className="h-[3px] w-6 rounded-sm" style={{ background: 'var(--a)' }} />
-                  <p className="m-0 text-[22px] leading-tight font-medium tracking-[-0.02em] break-words md:text-[24px]">“{unquote(n.body)}”</p>
+                  <p className="m-0 text-[22px] leading-tight font-medium tracking-[-0.02em] break-words md:text-[24px]">
+                    “<Inline text={unquote(n.body)} />”
+                  </p>
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-[13px] text-muted">{shortWhen(new Date(n.createdAt), p.now)}</span>
                     <button type="button" className={on ? 'btn-dark' : 'btn-line'} disabled={!p.online} onClick={() => setMoving(on ? null : n)}>
@@ -141,7 +146,9 @@ export function FrasesView(p: FolderViewProps) {
                   <IconClose width={16} height={16} />
                 </button>
               </div>
-              <p className="tint m-0 rounded-[var(--rc)] px-4 py-3.5 text-[16px] leading-snug break-words">“{unquote(moving.body)}”</p>
+              <p className="tint m-0 rounded-[var(--rc)] px-4 py-3.5 text-[16px] leading-snug break-words">
+                “<Inline text={unquote(moving.body)} />”
+              </p>
               <span className="text-[13px] text-muted">Mover a →</span>
               <div className="flex flex-col gap-0.5">
                 {options.main.map((o) => (
@@ -276,7 +283,9 @@ export function PsicologaView(p: FolderViewProps) {
                 <div className="flex items-start gap-3 py-3">
                   <span className="kd mt-[9px]" style={{ background: 'var(--a)' }} />
                   <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="text-[16px] leading-snug break-words whitespace-pre-wrap">{n.body}</span>
+                    <div className="text-[16px] leading-snug break-words">
+                      <Rich text={n.body} />
+                    </div>
                     <span className="text-[13px] text-muted">{[`anotado ${shortWhen(new Date(n.createdAt), p.now)}`, n.source === 'telegram' ? 'Telegram' : null].filter(Boolean).join(' · ')}</span>
                   </div>
                 </div>
@@ -302,7 +311,7 @@ export function PsicologaView(p: FolderViewProps) {
                     type="button"
                     role="checkbox"
                     aria-checked={n.done}
-                    aria-label={firstLine(n.body)}
+                    aria-label={stripMarks(firstLine(n.body))}
                     disabled={!p.online}
                     onClick={() => p.onPatch(n, { done: !n.done })}
                     className={`grid h-6 w-6 flex-none place-items-center rounded-md border-[1.5px] ${n.done ? 'tint' : 'border-line-strong bg-bg'}`}
@@ -312,7 +321,9 @@ export function PsicologaView(p: FolderViewProps) {
                   </button>
                   <button type="button" onClick={() => p.onOpenItem(n.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className={`text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>{firstLine(n.body)}</span>
+                      <span className={`text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>
+                        <Inline text={firstLine(n.body)} />
+                      </span>
                       {(counts[n.id] ?? 0) > 0 && (
                         <span className="text-[13px] text-muted">
                           {counts[n.id]} {counts[n.id] === 1 ? 'nota' : 'notas'}
@@ -345,7 +356,9 @@ export function PsicologaView(p: FolderViewProps) {
             {mensajes.map((n) => (
               <SwipeRow key={n.clientId} className="rounded-[var(--rc)]" onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
                 <div className="tint flex flex-col gap-3 rounded-[var(--rc)] p-4">
-                  <p className="m-0 text-[15px] leading-snug break-words whitespace-pre-wrap">{n.body}</p>
+                  <div className="m-0 text-[15px] leading-snug break-words">
+                    <Rich text={n.body} />
+                  </div>
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-[13px] text-muted">borrador de {shortWhen(new Date(n.createdAt), p.now)}</span>
                     <button type="button" className="btn-line min-h-9 bg-bg" onClick={() => void copy(n)}>
@@ -411,6 +424,24 @@ function EventDialog({ onClose, onSave }: { onClose: () => void; onSave: (body: 
 
 type TimeFilter = 'all' | 'time' | 'free';
 
+type Entry = { kind: 'note'; note: NoteDto; at: Date } | { kind: 'google'; event: GcalEventDto; at: Date };
+
+const entryKey = (e: Entry) => (e.kind === 'note' ? e.note.clientId : `g:${e.event.id}`);
+const entryTimed = (e: Entry) => (e.kind === 'note' ? e.note.eventHasTime : !e.event.allDay);
+
+function GoogleTag({ link }: { link: string | null }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 pt-1">
+      <span className="rounded-[var(--rc)] bg-surface px-3 py-1.5 text-[13px] font-medium text-muted">Google Calendar</span>
+      {link && (
+        <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center px-2 text-[14px] text-muted underline underline-offset-2">
+          Abrir en Google ↗
+        </a>
+      )}
+    </div>
+  );
+}
+
 export function EventosView(p: FolderViewProps) {
   const today = toLocal(p.now);
   const [ym, setYm] = useState({ y: today.y, m: today.m });
@@ -418,14 +449,12 @@ export function EventosView(p: FolderViewProps) {
   const [filter, setFilter] = useState<TimeFilter>('all');
   const [dialog, setDialog] = useState(false);
 
-  const events = useMemo(
-    () =>
-      p.notes
-        .filter((n) => n.eventAt)
-        .map((note) => ({ note, at: new Date(note.eventAt!) }))
-        .sort((a, b) => a.at.getTime() - b.at.getTime()),
-    [p.notes],
-  );
+  const linked = useMemo(() => new Set(p.gcal?.status.push ? p.gcal.status.linked : []), [p.gcal]);
+  const events = useMemo<Entry[]>(() => {
+    const own = p.notes.filter((n) => n.eventAt).map((note): Entry => ({ kind: 'note', note, at: new Date(note.eventAt!) }));
+    const theirs = (p.gcal?.events ?? []).map((event): Entry => ({ kind: 'google', event, at: new Date(event.start) }));
+    return [...own, ...theirs].sort((a, b) => a.at.getTime() - b.at.getTime());
+  }, [p.notes, p.gcal]);
   const perDay = useMemo(() => {
     const map = new Map<string, number>();
     for (const e of events) map.set(dayKey(e.at), (map.get(dayKey(e.at)) ?? 0) + 1);
@@ -436,7 +465,7 @@ export function EventosView(p: FolderViewProps) {
   const upcoming = events.filter((e) => e.at.getTime() >= startToday);
   const todays = events.filter((e) => dayKey(e.at) === dayKey(p.now));
   const base = sel ? events.filter((e) => dayKey(e.at) === sel) : upcoming;
-  const listed = base.filter((e) => (filter === 'time' ? e.note.eventHasTime : filter === 'free' ? !e.note.eventHasTime : true));
+  const listed = base.filter((e) => (filter === 'time' ? entryTimed(e) : filter === 'free' ? !entryTimed(e) : true));
 
   const first = fromLocal(ym.y, ym.m, 1);
   const lead = (toLocal(first).dow + 6) % 7;
@@ -456,6 +485,12 @@ export function EventosView(p: FolderViewProps) {
   const placeOf = (n: NoteDto) => {
     if (n.folderId === null || n.folderId === p.folder.id) return null;
     return p.folders.find((f) => f.id === n.folderId) ?? null;
+  };
+
+  const whenOf = (e: Entry) => {
+    const text = eventWhen(e.at, entryTimed(e), p.now);
+    if (e.kind === 'google') return e.event.place ? `${text} · ${e.event.place}` : text;
+    return linked.has(e.note.id) ? `${text} · en Google` : text;
   };
 
   const filters: [TimeFilter, string][] = [
@@ -478,134 +513,168 @@ export function EventosView(p: FolderViewProps) {
         </button>
       }
     >
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <section className={panel} aria-label="Calendario">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[17px] leading-tight font-bold tracking-tight capitalize">
-              {MONTHS[ym.m - 1]} {ym.y}
-            </h2>
-            <div className="flex gap-2">
-              <button type="button" className="btn-line w-11 px-0 text-[20px]" aria-label="Mes anterior" onClick={() => step(-1)}>
-                ‹
-              </button>
-              <button type="button" className="btn-line w-11 px-0 text-[20px]" aria-label="Mes siguiente" onClick={() => step(1)}>
-                ›
-              </button>
-            </div>
-          </div>
-          <div aria-hidden="true" className="grid grid-cols-7 text-center text-[13px] text-muted">
-            {WEEK.map((d, i) => (
-              <span key={i}>{d}</span>
-            ))}
-          </div>
-          <div className="grid grid-cols-7">
-            {cells.map((c) => {
-              const parts = toLocal(c);
-              const key = dayKey(c);
-              const inMonth = parts.m === ym.m;
-              const count = perDay.get(key) ?? 0;
-              const isToday = key === dayKey(p.now);
-              const on = sel === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  disabled={count === 0}
-                  aria-label={`${parts.d} de ${MONTHS[parts.m - 1]}${count ? `, ${count} ${count === 1 ? 'evento' : 'eventos'}` : ''}`}
-                  aria-pressed={on}
-                  onClick={() => setSel(on ? null : key)}
-                  className="flex min-h-14 flex-col items-center gap-1 border-t border-line pt-1.5 disabled:cursor-default md:min-h-[68px] md:pt-2"
-                >
-                  <span
-                    className={`grid h-8 w-8 place-items-center rounded-full text-[15px] ${isToday ? 'tint ink font-bold' : inMonth ? 'font-medium' : 'text-faint'}`}
-                    style={on ? { boxShadow: '0 0 0 2px var(--fg)' } : undefined}
-                  >
-                    {parts.d}
-                  </span>
-                  {count > 0 && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--a)' }} />}
+      <div className="flex flex-col gap-5">
+        <GcalStrip gcal={p.gcal} busy={p.gcalBusy} now={p.now} onSync={p.onGcalSync} onOpen={p.onGcalOpen} />
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
+          <section className={panel} aria-label="Calendario">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-[17px] leading-tight font-bold tracking-tight capitalize">
+                {MONTHS[ym.m - 1]} {ym.y}
+              </h2>
+              <div className="flex gap-2">
+                <button type="button" className="btn-line w-11 px-0 text-[20px]" aria-label="Mes anterior" onClick={() => step(-1)}>
+                  ‹
                 </button>
-              );
-            })}
-          </div>
-        </section>
-
-        <div className="flex min-w-0 flex-col gap-5">
-          <section className={panel}>
-            <div className="flex flex-col gap-1">
-              <h2 className="text-[17px] leading-tight font-bold tracking-tight">Hoy</h2>
-              <span className="text-[13px] text-muted capitalize">{`${['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][today.dow]} ${today.d}`}</span>
-            </div>
-            {todays.length === 0 ? (
-              <span className="text-[15px] text-muted">Nada para hoy.</span>
-            ) : (
-              <div className="flex flex-col">
-                {todays.map(({ note, at }) => (
-                  <SwipeRow key={note.clientId} className={rowBorder} onEdit={() => p.onEdit(note)} onDelete={() => p.onDelete(note)}>
-                    <div className="flex flex-col gap-0.5 py-2.5">
-                      <span className="text-[16px] leading-snug font-semibold break-words">{firstLine(note.body)}</span>
-                      <span className="text-[13px] text-muted">{eventWhen(at, note.eventHasTime, p.now)}</span>
-                    </div>
-                  </SwipeRow>
-                ))}
+                <button type="button" className="btn-line w-11 px-0 text-[20px]" aria-label="Mes siguiente" onClick={() => step(1)}>
+                  ›
+                </button>
               </div>
-            )}
-          </section>
-
-          <section className={panel}>
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex flex-col gap-1">
-                <h2 className="text-[17px] leading-tight font-bold tracking-tight">{sel ? 'Ese día' : 'Próximos'}</h2>
-                <span className="text-[13px] text-muted">{listed.length}</span>
-              </div>
-              {sel && (
-                <button type="button" className="btn-line min-h-9" onClick={() => setSel(null)}>
-                  Ver próximos
-                </button>
-              )}
             </div>
-            <div className="flex flex-wrap gap-2">
-              {filters.map(([key, label]) => (
-                <button key={key} type="button" aria-pressed={filter === key} className={`btn-line ${filter === key ? 'tint font-bold' : ''}`} style={filter === key ? { borderColor: 'var(--a)' } : undefined} onClick={() => setFilter(key)}>
-                  {label}
-                </button>
+            <div aria-hidden="true" className="grid grid-cols-7 text-center text-[13px] text-muted">
+              {WEEK.map((d, i) => (
+                <span key={i}>{d}</span>
               ))}
             </div>
-            <div className="flex flex-col">
-              {listed.length === 0 && <Empty loading={p.loading} text={sel ? 'No hay eventos ese día.' : 'No hay eventos próximos.'} />}
-              {listed.map(({ note, at }) => {
-                const parts = toLocal(at);
-                const where = placeOf(note);
+            <div className="grid grid-cols-7">
+              {cells.map((c) => {
+                const parts = toLocal(c);
+                const key = dayKey(c);
+                const inMonth = parts.m === ym.m;
+                const count = perDay.get(key) ?? 0;
+                const isToday = key === dayKey(p.now);
+                const on = sel === key;
                 return (
-                  <SwipeRow key={note.clientId} className={rowBorder} onEdit={() => p.onEdit(note)} onDelete={() => p.onDelete(note)}>
-                    <div className="flex items-start gap-4 py-3.5">
-                      <div className="flex w-[52px] flex-none flex-col items-center overflow-hidden rounded-[var(--rc)] border border-line">
-                        <span className="tint ink w-full py-0.5 text-center text-[12px] font-bold tracking-[0.08em] uppercase">{DAYS_SHORT[parts.dow]}</span>
-                        <span className="pt-0.5 pb-1 text-[22px] leading-tight font-bold">{parts.d}</span>
-                      </div>
-                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                        <span className="text-[16px] leading-snug font-semibold break-words">{firstLine(note.body)}</span>
-                        <span className="text-[13px] text-muted">{eventWhen(at, note.eventHasTime, p.now)}</span>
-                        {where && (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-[var(--rc)] bg-surface px-3 py-1.5 text-[13px] font-medium text-muted">Detectado de una nota</span>
-                            <button type="button" className="min-h-9 px-2 text-[14px] text-muted underline underline-offset-2" onClick={() => p.onOpenFolder(where)}>
-                              Ver {where.name} →
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </SwipeRow>
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={count === 0}
+                    aria-label={`${parts.d} de ${MONTHS[parts.m - 1]}${count ? `, ${count} ${count === 1 ? 'evento' : 'eventos'}` : ''}`}
+                    aria-pressed={on}
+                    onClick={() => setSel(on ? null : key)}
+                    className="flex min-h-14 flex-col items-center gap-1 border-t border-line pt-1.5 disabled:cursor-default md:min-h-[68px] md:pt-2"
+                  >
+                    <span
+                      className={`grid h-8 w-8 place-items-center rounded-full text-[15px] ${isToday ? 'tint ink font-bold' : inMonth ? 'font-medium' : 'text-faint'}`}
+                      style={on ? { boxShadow: '0 0 0 2px var(--fg)' } : undefined}
+                    >
+                      {parts.d}
+                    </span>
+                    {count > 0 && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--a)' }} />}
+                  </button>
                 );
               })}
             </div>
-            {p.hasMore && (
-              <button type="button" className="btn-line self-start" disabled={p.loadingMore} onClick={p.onMore}>
-                {p.loadingMore ? 'Cargando…' : 'Ver anteriores'}
-              </button>
-            )}
           </section>
-          <span className="px-1 text-[13px] text-muted">Escribí “jueves 15:30 turno” en el bot y el evento se crea solo.</span>
+
+          <div className="flex min-w-0 flex-col gap-5">
+            <section className={panel}>
+              <div className="flex flex-col gap-1">
+                <h2 className="text-[17px] leading-tight font-bold tracking-tight">Hoy</h2>
+                <span className="text-[13px] text-muted capitalize">{`${['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][today.dow]} ${today.d}`}</span>
+              </div>
+              {todays.length === 0 ? (
+                <span className="text-[15px] text-muted">Nada para hoy.</span>
+              ) : (
+                <div className="flex flex-col">
+                  {todays.map((e) =>
+                    e.kind === 'note' ? (
+                      <SwipeRow key={entryKey(e)} className={rowBorder} onEdit={() => p.onEdit(e.note)} onDelete={() => p.onDelete(e.note)}>
+                        <div className="flex flex-col gap-0.5 py-2.5">
+                          <span className="text-[16px] leading-snug font-semibold break-words">
+                            <Inline text={firstLine(e.note.body)} />
+                          </span>
+                          <span className="text-[13px] text-muted">{whenOf(e)}</span>
+                        </div>
+                      </SwipeRow>
+                    ) : (
+                      <div key={entryKey(e)} className={rowBorder}>
+                        <div className="flex flex-col gap-0.5 py-2.5">
+                          <span className="text-[16px] leading-snug font-semibold break-words">{e.event.title}</span>
+                          <span className="text-[13px] text-muted">{whenOf(e)}</span>
+                          <GoogleTag link={e.event.link} />
+                        </div>
+                      </div>
+                    ),
+                  )}
+                </div>
+              )}
+            </section>
+
+            <section className={panel}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-col gap-1">
+                  <h2 className="text-[17px] leading-tight font-bold tracking-tight">{sel ? 'Ese día' : 'Próximos'}</h2>
+                  <span className="text-[13px] text-muted">{listed.length}</span>
+                </div>
+                {sel && (
+                  <button type="button" className="btn-line min-h-9" onClick={() => setSel(null)}>
+                    Ver próximos
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {filters.map(([key, label]) => (
+                  <button key={key} type="button" aria-pressed={filter === key} className={`btn-line ${filter === key ? 'tint font-bold' : ''}`} style={filter === key ? { borderColor: 'var(--a)' } : undefined} onClick={() => setFilter(key)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-col">
+                {listed.length === 0 && <Empty loading={p.loading} text={sel ? 'No hay eventos ese día.' : 'No hay eventos próximos.'} />}
+                {listed.map((e) => {
+                  const parts = toLocal(e.at);
+                  const tile = (
+                    <div className="flex w-[52px] flex-none flex-col items-center overflow-hidden rounded-[var(--rc)] border border-line">
+                      <span className="tint ink w-full py-0.5 text-center text-[12px] font-bold tracking-[0.08em] uppercase">{DAYS_SHORT[parts.dow]}</span>
+                      <span className="pt-0.5 pb-1 text-[22px] leading-tight font-bold">{parts.d}</span>
+                    </div>
+                  );
+                  if (e.kind === 'google') {
+                    return (
+                      <div key={entryKey(e)} className={rowBorder}>
+                        <div className="flex items-start gap-4 py-3.5">
+                          {tile}
+                          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                            <span className="text-[16px] leading-snug font-semibold break-words">{e.event.title}</span>
+                            <span className="text-[13px] text-muted">{whenOf(e)}</span>
+                            <GoogleTag link={e.event.link} />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+                  const where = placeOf(e.note);
+                  return (
+                    <SwipeRow key={entryKey(e)} className={rowBorder} onEdit={() => p.onEdit(e.note)} onDelete={() => p.onDelete(e.note)}>
+                      <div className="flex items-start gap-4 py-3.5">
+                        {tile}
+                        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                          <span className="text-[16px] leading-snug font-semibold break-words">
+                            <Inline text={firstLine(e.note.body)} />
+                          </span>
+                          <span className="text-[13px] text-muted">{whenOf(e)}</span>
+                          {where && (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-[var(--rc)] bg-surface px-3 py-1.5 text-[13px] font-medium text-muted">Detectado de una nota</span>
+                              <button type="button" className="min-h-9 px-2 text-[14px] text-muted underline underline-offset-2" onClick={() => p.onOpenFolder(where)}>
+                                Ver {where.name} →
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </SwipeRow>
+                  );
+                })}
+              </div>
+              {p.hasMore && (
+                <button type="button" className="btn-line self-start" disabled={p.loadingMore} onClick={p.onMore}>
+                  {p.loadingMore ? 'Cargando…' : 'Ver anteriores'}
+                </button>
+              )}
+            </section>
+            <span className="px-1 text-[13px] text-muted">Escribí “jueves 15:30 turno” en el bot y el evento se crea solo.</span>
+          </div>
         </div>
       </div>
       {dialog && (

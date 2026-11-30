@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { FolderDto, HomeList, NoteDto } from '@/lib/types';
 import { IconCheck, IconChevron } from './icons';
+import { Inline } from './Rich';
 
 export interface GoalSectionProps {
   desktop: boolean;
@@ -65,14 +66,18 @@ function Body({
             <li key={n.id}>
               <button type="button" role="checkbox" aria-checked={n.done} className="gi" onClick={() => onToggle(n)}>
                 <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
-                <span className={`line-clamp-2 min-w-0 flex-1 text-[15px] leading-snug ${n.done ? 'text-faint line-through' : ''}`}>{firstLine(n.body)}</span>
+                <span className={`line-clamp-2 min-w-0 flex-1 text-[15px] leading-snug ${n.done ? 'text-faint line-through' : ''}`}>
+                  <Inline text={firstLine(n.body)} />
+                </span>
               </button>
             </li>
           ))}
           {queued.map((body, i) => (
             <li key={`queued-${i}`} className="gi pointer-events-none opacity-60">
               <span className="cb" aria-hidden="true" />
-              <span className="line-clamp-2 min-w-0 flex-1 text-[15px] leading-snug">{firstLine(body)}</span>
+              <span className="line-clamp-2 min-w-0 flex-1 text-[15px] leading-snug">
+                <Inline text={firstLine(body)} />
+              </span>
               <span className="flex-none pt-0.5 text-[12px] text-faint">Sin enviar</span>
             </li>
           ))}

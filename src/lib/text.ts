@@ -36,11 +36,15 @@ export function matchRanges(text: string, query: string): [number, number][] {
 }
 
 const URL_RE = /https?:\/\/[^\s<>"]+/gi;
-const TRAILING = /[).,;:!?\]}'"]+$/;
+const TRAILING = /[).,;:!?\]}'"*_~`]+$/;
+
+export function cleanUrl(raw: string): string {
+  return raw.replace(TRAILING, '');
+}
 
 export function extractUrls(input: string): string[] {
   const found = input.match(URL_RE) ?? [];
-  return found.map((u) => u.replace(TRAILING, ''));
+  return found.map(cleanUrl);
 }
 
 export function stripUrls(input: string): string {

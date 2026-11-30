@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { UNFILED_COLOR } from '@/lib/seed';
-import { eventWhen, longDate, sessionLabel, untilLabel } from '@/lib/time';
+import { longDate } from '@/lib/time';
 import type { FolderDto, HomeDto, NoteDto, StatsDto } from '@/lib/types';
 import { Composer } from './Composer';
 import { FolderIcon } from './folderIcon';
 import { GoalSection } from './GoalSection';
-import { IconInbox, IconLock, IconLogout, IconPalette, IconPlus, IconUnlock, IconUpload } from './icons';
+import { IconInbox, IconLock, IconLogout, IconPalette, IconPlus, IconSync, IconUnlock, IconUpload } from './icons';
 
 const DRAFT = 'mn_draft';
 
@@ -37,10 +37,10 @@ export interface HomeProps {
   onUnfiled: () => void;
   onFolder: (f: FolderDto) => void;
   onKey: (key: string) => void;
-  onAll: () => void;
   onNewFolder: () => void;
   onTheme: () => void;
   onImport: () => void;
+  onGoogle: () => void;
   onLockAll: () => void;
   onLogout: () => void;
 }
@@ -54,7 +54,6 @@ function fgOn(hex: string): string {
   return 1.05 / (L + 0.05) >= (L + 0.05) / 0.0556 ? '#ffffff' : '#111111';
 }
 
-const firstLine = (note: NoteDto) => note.body.split('\n')[0].slice(0, 90);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function BigInput({ onSubmit }: { onSubmit: (body: string) => void }) {
@@ -94,20 +93,10 @@ function BigInput({ onSubmit }: { onSubmit: (body: string) => void }) {
 
 export function Home(p: HomeProps) {
   const roots = p.folders.filter((f) => f.parentId === null).sort((a, b) => a.position - b.position);
-  const byKey = (key: string) => p.folders.find((f) => f.key === key);
   const unfiled = p.stats?.unfiled ?? 0;
   const goals = p.home?.goals ?? { done: 0, total: 0 };
   const lists = p.home?.lists ?? [];
-  const nextEvent = p.home?.nextEvent ?? null;
-  const session = p.home?.session ?? null;
   const date = longDate(p.now);
-
-  const eventTitle = nextEvent ? firstLine(nextEvent) : 'Sin eventos';
-  const eventSub = nextEvent?.eventAt ? eventWhen(new Date(nextEvent.eventAt), nextEvent.eventHasTime, p.now) : 'Anotá algo con fecha y hora';
-  const goalsTitle = goals.total > 0 ? `${goals.done} de ${goals.total} hechos` : 'Sin objetivos hoy';
-  const goalsSub = goals.total === 0 ? 'Mandá #obj al bot' : goals.total === goals.done ? 'Todo listo por hoy' : `Faltan ${goals.total - goals.done}`;
-  const sessionTitle = session?.eventAt ? sessionLabel(new Date(session.eventAt), session.eventHasTime) : 'Sin sesión agendada';
-  const sessionSub = session?.eventAt ? untilLabel(new Date(session.eventAt), p.now) : 'Anotala con #psico y la fecha';
 
   const info = (f: FolderDto): string => {
     if (f.locked) return '';
@@ -121,18 +110,6 @@ export function Home(p: HomeProps) {
   };
   const lockIcon = (f: FolderDto, size: number) =>
     f.hasPassword ? f.locked ? <IconLock width={size} height={size} /> : <IconUnlock width={size} height={size} /> : null;
-
-  const strip = [
-    { key: 'eventos', label: 'Próximo evento', title: eventTitle, sub: eventSub },
-    { key: 'objetivos', label: 'Objetivos de hoy', title: goalsTitle, sub: goalsSub },
-    { key: 'psicologa', label: 'Próxima sesión', title: sessionTitle, sub: sessionSub },
-  ];
-
-  const mobileRows = [
-    { key: 'eventos', title: eventTitle, sub: eventSub },
-    { key: 'objetivos', title: 'Objetivos de hoy', sub: goals.total > 0 ? goalsTitle : 'Sin objetivos hoy' },
-    ...(session ? [{ key: 'psicologa', title: 'Próxima sesión', sub: `${sessionTitle} · ${sessionSub}` }] : []),
-  ];
 
   const secondary = 'flex min-h-11 w-full items-center gap-3 rounded-[var(--rc)] px-2 text-left text-[15px] hover:bg-surface';
   const goalSection = (
@@ -153,18 +130,7 @@ export function Home(p: HomeProps) {
       <>
         <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto p-5 ${p.fade ? 'vfade' : ''}`}>
           <span className="text-[13px] text-muted">{date}</span>
-          <div className="flex flex-col pt-3 pb-4">
-            {mobileRows.map((r) => (
-              <button key={r.key} type="button" className="sumrow" style={{ ['--a' as string]: byKey(r.key)?.color }} onClick={() => p.onKey(r.key)}>
-                <span className="kd dot" />
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate text-[16px] font-bold">{r.title}</span>
-                  <span className="truncate text-[13px] text-muted">{r.sub}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-          {goalSection}
+          <div className="pt-3">{goalSection}</div>
           <div className="grid grid-cols-2 gap-3">
             <button type="button" className="mc tint" style={{ ['--a' as string]: UNFILED_COLOR }} onClick={p.onUnfiled}>
               <span className="flex items-start justify-between">
@@ -196,13 +162,14 @@ export function Home(p: HomeProps) {
               <span className="hn">Nueva carpeta</span>
             </button>
           </div>
-          <button type="button" className={`${secondary} mt-5`} onClick={p.onAll}>
-            Ver todas las notas
-          </button>
-          <div className="mt-2 flex flex-col border-t border-line pt-3">
+          <div className="mt-5 flex flex-col border-t border-line pt-3">
             <button type="button" className={secondary} onClick={p.onImport}>
               <IconUpload width={18} height={18} />
               Traer de WhatsApp
+            </button>
+            <button type="button" className={secondary} onClick={p.onGoogle}>
+              <IconSync width={18} height={18} />
+              Google Calendar
             </button>
             <button type="button" className={secondary} onClick={p.onTheme}>
               <IconPalette width={18} height={18} />
@@ -242,20 +209,7 @@ export function Home(p: HomeProps) {
       <div className="pb-1.5">
         <BigInput onSubmit={p.onSubmit} />
       </div>
-      <div className="pt-2 pb-6 text-[13px] text-muted">Se clasifica sola. Si no está segura, queda en la Bandeja.</div>
-
-      <div className="mb-7 grid grid-cols-3 border-y border-line">
-        {strip.map((s) => (
-          <button key={s.key} type="button" className="sumcol" onClick={() => p.onKey(s.key)}>
-            <span className="flex items-center gap-2 text-[13px] text-muted">
-              <span className="kd dot" style={{ ['--a' as string]: byKey(s.key)?.color }} />
-              {s.label}
-            </span>
-            <span className="line-clamp-2 text-[20px] leading-[1.2] font-bold tracking-tight">{s.title}</span>
-            <span className="text-[13px] text-muted">{s.sub}</span>
-          </button>
-        ))}
-      </div>
+      <div className="pt-2 pb-7 text-[13px] text-muted">Se clasifica sola. Si no está segura, queda en la Bandeja.</div>
 
       {goalSection}
 
@@ -317,11 +271,6 @@ export function Home(p: HomeProps) {
             </span>
           </button>
         </div>
-      </div>
-      <div className="pt-4">
-        <button type="button" className="text-[14px] text-muted underline underline-offset-2" onClick={p.onAll}>
-          Ver todas las notas
-        </button>
       </div>
     </div>
   );

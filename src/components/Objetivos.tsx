@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { stripMarks } from '@/lib/format';
 import { shortDay } from '@/lib/time';
 import type { FolderDto, GoalListDto, NoteDto, ObjetivosDto } from '@/lib/types';
 import { IconBack, IconCheck, IconPlus, IconSearch, IconTarget } from './icons';
+import { Inline } from './Rich';
 import { SwipeRow } from './SwipeRow';
 
 export interface ObjetivosProps {
@@ -47,7 +49,7 @@ function Segments({ done, total, height }: { done: number; total: number; height
 function missing(list: GoalListDto): string {
   if (list.total === 0) return 'Sin objetivos';
   const next = list.items.find((n) => !n.done);
-  return next ? `Falta: ${firstLine(next.body)}` : 'Todo hecho';
+  return next ? `Falta: ${stripMarks(firstLine(next.body))}` : 'Todo hecho';
 }
 
 export function Objetivos(p: ObjetivosProps) {
@@ -161,9 +163,11 @@ export function Objetivos(p: ObjetivosProps) {
                 {active.items.map((n) => (
                   <li key={n.id} className="border-b border-line last:border-b-0">
                     <SwipeRow onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
-                      <button type="button" role="checkbox" aria-checked={n.done} aria-label={firstLine(n.body)} className="gi" disabled={!p.online} onClick={() => p.onToggle(n)}>
+                      <button type="button" role="checkbox" aria-checked={n.done} aria-label={stripMarks(firstLine(n.body))} className="gi" disabled={!p.online} onClick={() => p.onToggle(n)}>
                         <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
-                        <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>{firstLine(n.body)}</span>
+                        <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>
+                          <Inline text={firstLine(n.body)} />
+                        </span>
                       </button>
                     </SwipeRow>
                   </li>
@@ -171,7 +175,9 @@ export function Objetivos(p: ObjetivosProps) {
                 {queued.map((body, i) => (
                   <li key={`q${i}`} className="gi pointer-events-none opacity-60">
                     <span className="cb" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 text-[16px] leading-snug">{firstLine(body)}</span>
+                    <span className="min-w-0 flex-1 text-[16px] leading-snug">
+                      <Inline text={firstLine(body)} />
+                    </span>
                     <span className="flex-none pt-0.5 text-[12px] text-faint">Sin enviar</span>
                   </li>
                 ))}

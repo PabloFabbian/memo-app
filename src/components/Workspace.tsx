@@ -6,13 +6,15 @@ import * as api from '@/lib/client/api';
 import { ApiError, NetworkError } from '@/lib/client/api';
 import { clearPageCache, clearSnapshots, newClientId, readOutbox, readSnapshot, saveSnapshot, writeOutbox, type OutboxItem } from '@/lib/client/storage';
 import { editorKind } from '@/lib/editor';
+import { reportText } from '@/lib/gcal/messages';
 import { SEED_FOLDERS, UNFILED_COLOR } from '@/lib/seed';
 import { normalize } from '@/lib/text';
 import { dayKey, dayLabel, formatTime } from '@/lib/time';
-import type { ObjetivosDto, BandejaDto, BandejaItem, FolderDto, HomeDto, NoteDto, StateDto, StatsDto } from '@/lib/types';
+import type { ObjetivosDto, BandejaDto, BandejaItem, FolderDto, GcalDto, GcalSyncReportDto, GcalTestDto, HomeDto, NoteDto, StateDto, StatsDto } from '@/lib/types';
 import { EMPTY_VIEW, HOME_VIEW, itemOnly, parseView, sameBase, viewUrl, type View } from '@/lib/view';
 import { Bandeja } from './Bandeja';
 import { folderKind, LinksView, MedicoView, MusicaView } from './FolderViews';
+import { GoogleDialog } from './GoogleDialog';
 import { LockedScreen } from './LockedScreen';
 import { EventosView, folderPath, FrasesView, PsicologaView } from './SectionViews';
 import { Objetivos } from './Objetivos';
@@ -27,7 +29,7 @@ import { NoteRow, type RowActions, type RowColors, type RowNote } from './NoteRo
 import { Sidebar } from './Sidebar';
 import { ThemePicker } from './ThemePicker';
 import { useTooltip } from './tooltip';
-import { IconBack, IconCalendar, IconCloudOff, IconHome, IconInbox, IconLines, IconLock, IconMore, IconSearch, IconSidebar } from './icons';
+import { IconBack, IconCalendar, IconCloudOff, IconHome, IconInbox, IconLock, IconMore, IconSearch, IconSidebar } from './icons';
 
 type Status = 'loading' | 'ready' | 'offline' | 'locked' | 'error';
 
@@ -49,6 +51,8 @@ const goalsView = (v: View, folders: FolderDto[]): boolean => {
   return root !== undefined && subtreeIds(folders, root.id).includes(v.folderId);
 };
 const scopeOf = (v: View): number | 'none' | null => (v.unfiled ? 'none' : v.folderId);
+const allScope = (v: View): boolean => !v.home && !v.unfiled && v.folderId === null && v.filter === null;
+const searchOnly = (v: View): boolean => allScope(v) && v.q === '';
 const seedColor = (key: string) => SEED_FOLDERS.find((f) => f.key === key)?.color ?? UNFILED_COLOR;
 
 function useDesktop(initial: boolean): boolean {
@@ -127,6 +131,9 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
   const [themeOpen, setThemeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [googleOpen, setGoogleOpen] = useState(false);
+  const [gcal, setGcal] = useState<GcalDto | null>(null);
+  const [gcalBusy, setGcalBusy] = useState(false);
   const [folderDialog, setFolderDialog] = useState<{ editing: FolderDto | null; parent: number | null } | null>(null);
   const [moveTarget, setMoveTarget] = useState<NoteDto | null>(null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
@@ -216,7 +223,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       const id = ++reqId.current;
       const scoped = scopeOf(v) !== null;
       try {
-        const state = await api.fetchState({ ...v, limit: 40, notes: !v.home && !(v.unfiled && !v.q) && !goalsView(v, foldersRef.current), folders: true });
+        const state = await api.fetchState({ ...v, limit: 40, notes: !v.home && !(v.unfiled && !v.q) && !searchOnly(v) && !goalsView(v, foldersRef.current), folders: true });
         if (id !== reqId.current) return;
         applyState(state, scoped);
         const page = state.page;
@@ -349,7 +356,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   };
 
   useEffect(() => {
-    const t = setTimeout(() => setView((v) => (v.q === qInput.trim() ? v : { ...v, q: qInput.trim(), item: null, home: qInput.trim() ? false : v.home })), 280);
+    const t = setTimeout(() => setView((v) => (v.q === qInput.trim() ? v : { ...v, q: qInput.trim(), item: null, home: qInput.trim() ? false : allScope(v) ? true : v.home })), 280);
     return () => clearTimeout(t);
   }, [qInput]);
 
@@ -579,7 +586,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     setGoals((prev) => (prev ? { ...prev, lists: prev.lists.map((l) => ({ ...l, items: l.items.map(same) })) } : prev));
     setHome((prev) =>
       prev
-        ? { ...prev, nextEvent: prev.nextEvent?.id === note.id ? note : prev.nextEvent, session: prev.session?.id === note.id ? note : prev.session, lists: prev.lists.map((l) => ({ ...l, items: l.items.map(same) })) }
+        ? { ...prev, session: prev.session?.id === note.id ? note : prev.session, lists: prev.lists.map((l) => ({ ...l, items: l.items.map(same) })) }
         : prev,
     );
   }, []);
@@ -598,7 +605,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     });
     setGoals((prev) => (prev ? { ...prev, lists: prev.lists.map(shrink) } : prev));
     setHome((prev) =>
-      prev ? { ...prev, nextEvent: prev.nextEvent?.id === note.id ? null : prev.nextEvent, session: prev.session?.id === note.id ? null : prev.session, lists: prev.lists.map(shrink) } : prev,
+      prev ? { ...prev, session: prev.session?.id === note.id ? null : prev.session, lists: prev.lists.map(shrink) } : prev,
     );
   }, []);
 
@@ -873,12 +880,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     select({ unfiled: true, q: '' });
   };
 
-  const openAll = () => {
-    setQInput('');
-    setSearchOpen(false);
-    select({ q: '' });
-  };
-
   const openKey = (key: string) => {
     const f = folders.find((x) => x.key === key);
     if (f) openFolder(f);
@@ -984,6 +985,64 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const kindFolder = lockedGate ? null : scopeFolder;
   const kind = folderKind(kindFolder, folders);
 
+  const loadGcal = useCallback(async () => {
+    try {
+      setGcal(await api.fetchGcal());
+    } catch {}
+  }, []);
+
+  const runGcal = useCallback(
+    async (call: () => Promise<{ report: GcalSyncReportDto } & GcalDto>) => {
+      setGcalBusy(true);
+      try {
+        const result = await call();
+        setGcal({ status: result.status, events: result.events });
+        touch();
+        void loadFirst(viewRef.current);
+        void refresh();
+        return result.report;
+      } catch {
+        return null;
+      } finally {
+        setGcalBusy(false);
+      }
+    },
+    [touch, loadFirst, refresh],
+  );
+
+  const saveGcal = useCallback((patch: { push?: boolean; pull?: boolean }) => runGcal(() => api.saveGcal(patch)), [runGcal]);
+  const syncGcal = useCallback(() => runGcal(() => api.syncGcal()), [runGcal]);
+  const testGcal = useCallback(async (): Promise<GcalTestDto | null> => {
+    try {
+      const result = await api.testGcal();
+      void loadGcal();
+      return result;
+    } catch {
+      return null;
+    }
+  }, [loadGcal]);
+
+  const watchGcal = kind === 'eventos' || googleOpen;
+  useEffect(() => {
+    if (!watchGcal) return;
+    void loadGcal();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') void loadGcal();
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [watchGcal, loadGcal]);
+
+  const gcalRev = gcal?.status.rev ?? null;
+  const lastRev = useRef<number | null>(null);
+  useEffect(() => {
+    const previous = lastRev.current;
+    lastRev.current = gcalRev;
+    if (previous === null || gcalRev === null || previous === gcalRev) return;
+    touch();
+    void loadFirst(viewRef.current);
+    void refresh();
+  }, [gcalRev, touch, loadFirst, refresh]);
+
   const moveFromView = (note: NoteDto, folderId: number | null) =>
     mutate(async () => {
       const from = note.folderId;
@@ -1046,7 +1105,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     else groups.push({ key, label: dayLabel(d, now), items: [n] });
   }
 
-  const title = view.q ? 'Resultados' : view.unfiled ? 'Bandeja' : currentFolder ? currentFolder.name : 'Todo';
+  const title = view.q ? 'Resultados' : view.unfiled ? 'Bandeja' : currentFolder ? currentFolder.name : 'Buscar';
   const titleColor = view.unfiled ? UNFILED_COLOR : currentFolder?.color;
   const parentName = currentFolder?.parentId != null ? (byId.get(currentFolder.parentId)?.name ?? null) : null;
   const pillParent = currentFolder
@@ -1085,12 +1144,12 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     anyUnlocked,
     authEnabled,
     onHome: openHome,
-    onAll: openAll,
     onUnfiled: openUnfiled,
     onFolder: openFolder,
     onNewFolder: () => setFolderDialog({ editing: null, parent: null }),
     onTheme: () => setThemeOpen(true),
     onImport: () => setImportOpen(true),
+    onGoogle: () => setGoogleOpen(true),
     onLockAll: lockEverything,
     onLogout: logout,
   };
@@ -1126,7 +1185,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
             {...sidebarProps}
             collapsed={collapsed}
             atHome={view.home}
-            atAll={!view.home && !scoped && view.filter === null}
             unfiled={view.unfiled && !view.home}
             folderId={view.home ? null : view.folderId}
           />
@@ -1168,10 +1226,10 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                 onUnfiled={openUnfiled}
                 onFolder={openFolder}
                 onKey={openKey}
-                onAll={openAll}
                 onNewFolder={sidebarProps.onNewFolder}
                 onTheme={sidebarProps.onTheme}
                 onImport={sidebarProps.onImport}
+                onGoogle={sidebarProps.onGoogle}
                 onLockAll={lockEverything}
                 onLogout={logout}
               />
@@ -1235,6 +1293,10 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                 onEditFolder: (f: FolderDto) => setFolderDialog({ editing: f, parent: null }),
                 onHome: openHome,
                 onSearch: openSearch,
+                gcal,
+                gcalBusy,
+                onGcalSync: () => void syncGcal().then((report) => showToast(report ? reportText(report) : 'No se pudo sincronizar.')),
+                onGcalOpen: () => setGoogleOpen(true),
               };
               switch (kind) {
                 case 'links':
@@ -1307,7 +1369,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                     <SearchField value={qInput} onChange={setQInput} autoFocus placeholder="Buscar en todo" />
                   </div>
                 )}
-                {!view.q && status !== 'locked' && (
+                {!view.q && !searchOnly(view) && status !== 'locked' && (
                   <div className="scroll-thin flex gap-2 overflow-x-auto px-3 pb-3 md:px-12 md:pb-4">
                     <button
                       type="button"
@@ -1336,42 +1398,46 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
               <div key={`${viewKey(view)}${view.q ? ':q' : ''}`} ref={scrollRef} className={`scroll-thin min-h-0 flex-1 overflow-y-auto ${navigated ? 'vfade' : ''}`}>
                 <div className="flex w-full flex-col px-5 pb-4 md:px-12">
-                  <>
-                    {next && (
-                      <button ref={moreRef} type="button" onClick={loadMore} disabled={loadingMore} className="pill mx-auto mt-4">
-                        {loadingMore ? 'Cargando…' : 'Ver anteriores'}
-                      </button>
-                    )}
-                    {status === 'loading' && notes.length === 0 && <p className="mt-16 text-center text-[14px] text-faint">Cargando…</p>}
-                    {status === 'error' && (
-                      <div className="mt-16 text-center">
-                        <p className="text-[14px] text-muted">No se pudo cargar.</p>
-                        <button type="button" onClick={() => void loadFirst(view)} className="pill mt-2">
-                          Reintentar
+                  {searchOnly(view) ? (
+                    <p className="mt-16 text-center text-[14px] text-faint">Escribí arriba para buscar en todas tus notas.</p>
+                  ) : (
+                    <>
+                      {next && (
+                        <button ref={moreRef} type="button" onClick={loadMore} disabled={loadingMore} className="pill mx-auto mt-4">
+                          {loadingMore ? 'Cargando…' : 'Ver anteriores'}
                         </button>
-                      </div>
-                    )}
-                    {status === 'offline' && notes.length === 0 && <p className="mt-16 text-center text-[14px] text-muted">Sin conexión y sin datos guardados en este dispositivo.</p>}
-                    {empty && status === 'ready' && <p className="mt-16 text-center text-[14px] text-faint">{emptyText}</p>}
-                    {groups.map((g) => (
-                      <section key={g.key} aria-label={g.label}>
-                        <h2 className="dsep">
-                          <span>{g.label}</span>
-                        </h2>
-                        {g.items.map((n) => (
-                          <NoteRow
-                            key={n.clientId}
-                            note={n}
-                            label={n.folderId !== null && !view.unfiled && n.folderId !== view.folderId ? (byId.get(n.folderId) ?? null) : null}
-                            showUnfiled={n.folderId === null && !scoped}
-                            colors={colors}
-                            actions={actions}
-                            query={view.q}
-                          />
-                        ))}
-                      </section>
-                    ))}
-                  </>
+                      )}
+                      {status === 'loading' && notes.length === 0 && <p className="mt-16 text-center text-[14px] text-faint">Cargando…</p>}
+                      {status === 'error' && (
+                        <div className="mt-16 text-center">
+                          <p className="text-[14px] text-muted">No se pudo cargar.</p>
+                          <button type="button" onClick={() => void loadFirst(view)} className="pill mt-2">
+                            Reintentar
+                          </button>
+                        </div>
+                      )}
+                      {status === 'offline' && notes.length === 0 && <p className="mt-16 text-center text-[14px] text-muted">Sin conexión y sin datos guardados en este dispositivo.</p>}
+                      {empty && status === 'ready' && <p className="mt-16 text-center text-[14px] text-faint">{emptyText}</p>}
+                      {groups.map((g) => (
+                        <section key={g.key} aria-label={g.label}>
+                          <h2 className="dsep">
+                            <span>{g.label}</span>
+                          </h2>
+                          {g.items.map((n) => (
+                            <NoteRow
+                              key={n.clientId}
+                              note={n}
+                              label={n.folderId !== null && !view.unfiled && n.folderId !== view.folderId ? (byId.get(n.folderId) ?? null) : null}
+                              showUnfiled={n.folderId === null && !scoped}
+                              colors={colors}
+                              actions={actions}
+                              query={view.q}
+                            />
+                          ))}
+                        </section>
+                      ))}
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -1391,10 +1457,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
             <button type="button" className="tab" aria-current={Boolean(eventsFolder && view.folderId === eventsFolder.id)} onClick={() => openKey('eventos')}>
               <IconCalendar width={24} height={24} />
               Eventos
-            </button>
-            <button type="button" className="tab" aria-current={!view.home && !scoped && view.filter === null && !searchOpen && !view.q} onClick={openAll}>
-              <IconLines width={24} height={24} />
-              Todo
             </button>
             <button type="button" className="tab" aria-current={!view.home && !scoped && (searchOpen || view.q !== '')} onClick={openSearch}>
               <IconSearch width={24} height={24} />
@@ -1424,6 +1486,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       )}
 
       {themeOpen && <ThemePicker onClose={() => setThemeOpen(false)} />}
+      {googleOpen && <GoogleDialog gcal={gcal} busy={gcalBusy} now={now} onSave={saveGcal} onSync={syncGcal} onTest={testGcal} onClose={() => setGoogleOpen(false)} />}
       {importOpen && <ImportDialog folders={folders} onClose={() => setImportOpen(false)} onDone={() => {
             touch();
             void loadFirst(viewRef.current);

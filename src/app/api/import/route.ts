@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { kickSync } from '@/lib/gcal/kick';
 import { asString, fail, readJson, unlockedSet } from '@/lib/http';
 import { RepoError, deleteImports, importNotes, listImports, type ImportItem } from '@/lib/repo';
 import { waClientId } from '@/lib/waid';
@@ -34,7 +35,9 @@ export async function POST(req: NextRequest) {
       if (!at || Number.isNaN(at.getTime()) || !text.trim()) continue;
       items.push({ clientId: waClientId(at.toISOString(), text, occ, batch ?? ''), body: text, createdAt: at });
     }
-    return NextResponse.json(await importNotes(items, await unlockedSet(), batch));
+    const result = await importNotes(items, await unlockedSet(), batch);
+    kickSync();
+    return NextResponse.json(result);
   } catch (e) {
     return fail(e);
   }
@@ -44,9 +47,11 @@ export async function DELETE(req: NextRequest) {
   try {
     const b = await readJson(req);
     const batch = batchOf(b.batch);
-    if (batch) return NextResponse.json(await deleteImports({ batch }, await unlockedSet()));
-    if (b.legacy === true) return NextResponse.json(await deleteImports({ legacy: true }, await unlockedSet()));
-    throw new RepoError('invalid', 'target');
+    const target = batch ? { batch } : b.legacy === true ? { legacy: true as const } : null;
+    if (!target) throw new RepoError('invalid', 'target');
+    const result = await deleteImports(target, await unlockedSet());
+    kickSync();
+    return NextResponse.json(result);
   } catch (e) {
     return fail(e);
   }

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { kickSync } from '@/lib/gcal/kick';
 import { asInt, asString, fail, readJson, unlockedSet } from '@/lib/http';
 import { RepoError, deleteFolder, listFolders, updateFolder } from '@/lib/repo';
 
@@ -23,6 +24,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       parentId: 'parentId' in b ? (b.parentId === null ? null : asInt(b.parentId)) : undefined,
       unlocked,
     });
+    kickSync();
     return NextResponse.json({ folders: await listFolders(unlocked) });
   } catch (e) {
     return fail(e);
@@ -34,6 +36,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx) {
     const id = await folderId(ctx);
     const unlocked = await unlockedSet();
     await deleteFolder(id, unlocked);
+    kickSync();
     return NextResponse.json({ folders: await listFolders(unlocked) });
   } catch (e) {
     return fail(e);

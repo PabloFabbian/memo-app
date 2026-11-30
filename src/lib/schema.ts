@@ -144,4 +144,28 @@ export const MIGRATIONS: string[][] = [
       created_at timestamptz NOT NULL DEFAULT now()
     )`,
   ],
+  [
+    `CREATE TABLE IF NOT EXISTS gcal_links (
+      note_id integer PRIMARY KEY,
+      event_id text NOT NULL,
+      sig text NOT NULL,
+      start_key text NOT NULL,
+      synced_at timestamptz NOT NULL DEFAULT now()
+    )`,
+    `CREATE TABLE IF NOT EXISTS gcal_events (
+      id text PRIMARY KEY,
+      title text NOT NULL,
+      start_at timestamptz NOT NULL,
+      end_at timestamptz,
+      all_day boolean NOT NULL DEFAULT false,
+      place text,
+      link text,
+      updated_at timestamptz
+    )`,
+    `CREATE INDEX IF NOT EXISTS gcal_events_start_idx ON gcal_events (start_at)`,
+  ],
+  [
+    `UPDATE notes SET folder_id = (SELECT id FROM folders WHERE key = 'objetivos.extras') WHERE folder_id IN (SELECT id FROM folders WHERE key = 'objetivos.largo_plazo')`,
+    `DELETE FROM folders WHERE key = 'objetivos.largo_plazo'`,
+  ],
 ];

@@ -1,3 +1,4 @@
+import { stripMarks } from './format';
 import { normalize } from './text';
 import { addDays, fromLocal, startOfDay, toLocal } from './time';
 
@@ -43,7 +44,7 @@ function validDate(y: number, m: number, d: number): boolean {
 }
 
 export function parseEvent(text: string, now: Date): ParsedEvent | null {
-  const n = normalize(text);
+  const n = normalize(stripMarks(text));
   const today = toLocal(now);
   const time = readTime(n);
   const hasWord = EVENT_WORDS.test(n);

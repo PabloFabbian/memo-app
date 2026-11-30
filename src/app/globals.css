@@ -244,6 +244,65 @@ dialog {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+  .rl,
+  .rb,
+  .rq,
+  .rpre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .rb {
+    position: relative;
+    padding-left: 1.1em;
+  }
+  .rb.n {
+    padding-left: 1.5em;
+  }
+  .rb::before {
+    content: '';
+    position: absolute;
+    top: 0.66em;
+    left: 0.1em;
+    width: 0.3em;
+    height: 0.3em;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .rb.n::before {
+    content: attr(data-m);
+    top: 0;
+    left: 0;
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    background: none;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .rq {
+    margin: 0;
+    padding-left: 0.7em;
+    border-left: 3px solid var(--line-strong);
+    color: var(--muted);
+  }
+  .rpre {
+    margin: 0.2em 0;
+    padding: 0.45em 0.7em;
+    border-radius: var(--rc);
+    background: var(--surface);
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    line-height: 1.5;
+    letter-spacing: 0;
+  }
+  .rcode {
+    padding: 0.05em 0.3em;
+    border-radius: 4px;
+    background: var(--surface);
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    letter-spacing: 0;
+  }
   .ft {
     display: inline-flex;
     align-items: center;
@@ -591,28 +650,6 @@ dialog {
     letter-spacing: -0.035em;
     line-height: 1.1;
   }
-  .sumcol {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-    padding: 16px 0 16px 24px;
-    border-left: 1px solid var(--line);
-    text-align: left;
-  }
-  .sumcol:first-child {
-    padding-left: 0;
-    border-left: 0;
-  }
-  .sumrow {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--line);
-    text-align: left;
-  }
   .btn-dash {
     display: flex;
     align-items: center;
@@ -767,12 +804,12 @@ dialog {
   color: inherit;
 }
 
-:is(.pill, .tab, .mc, .hc, .sumrow, .sumcol, .cb, .gi, .btn-dark, .btn-dash, .roundbtn, .more, .ft, .lkc):active:not(:disabled) {
+:is(.pill, .tab, .mc, .hc, .cb, .gi, .btn-dark, .btn-dash, .roundbtn, .more, .ft, .lkc):active:not(:disabled) {
   opacity: 0.72;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :is(.pill, .tab, .mc, .hc, .sumrow, .sumcol, .cb, .gi, .btn-dark, .btn-dash, .roundbtn, .more, .ft, .lkc) {
+  :is(.pill, .tab, .mc, .hc, .cb, .gi, .btn-dark, .btn-dash, .roundbtn, .more, .ft, .lkc) {
     transition:
       transform 0.14s ease-out,
       opacity 0.14s ease-out,
@@ -782,7 +819,7 @@ dialog {
   :is(.pill, .tab, .cb, .btn-dark, .btn-dash, .roundbtn, .more, .ft):active:not(:disabled) {
     transform: scale(0.96);
   }
-  :is(.mc, .hc, .sumrow, .sumcol, .gi, .lkc):active:not(:disabled) {
+  :is(.mc, .hc, .gi, .lkc):active:not(:disabled) {
     transform: scale(0.985);
   }
   .vfade {

@@ -1,6 +1,8 @@
 import { createNote, folderName, listFolders, pendingTasks, RepoError, updateNote, upcomingEvents } from './repo';
 import { answerCallback, editKeyboard, editMessage, sendMessage, type InlineKeyboard } from './telegram';
 import { formatDuration, formatEvent } from './time';
+import { withMarks, type TgEntity } from './entities';
+import { stripMarks } from './format';
 import { clampText } from './text';
 
 export interface TgMessage {
@@ -9,7 +11,9 @@ export interface TgMessage {
   chat: { id: number };
   from?: { id: number };
   text?: string;
+  entities?: TgEntity[];
   caption?: string;
+  caption_entities?: TgEntity[];
   voice?: { file_id: string; duration?: number };
   audio?: { file_id: string; duration?: number };
 }
@@ -30,7 +34,8 @@ export interface TgUpdate {
 const HELP = [
   'Mandame cualquier texto o nota de voz y lo guardo.',
   'Tags opcionales: #psico #musica #medico #frase #link #obj #tarea',
-  'Objetivos: #diario #material #social #año #largo',
+  'Objetivos: #diario #material #social #año',
+  'Formato como en WhatsApp: *negrita* _cursiva_ ~tachado~ (se ve en la web).',
   '/hoy – eventos de las próximas 48 hs',
   '/pendientes – tareas sin completar',
 ].join('\n');
@@ -38,7 +43,7 @@ const HELP = [
 const none: ReadonlySet<number> = new Set();
 
 const oneLine = (text: string, max = 70) => {
-  const flat = text.replace(/\s+/g, ' ').trim();
+  const flat = stripMarks(text).replace(/\s+/g, ' ').trim();
   return flat.length > max ? flat.slice(0, max - 1) + '…' : flat;
 };
 
@@ -129,7 +134,9 @@ export async function handleUpdate(update: TgUpdate, now = new Date()): Promise<
   }
 
   const audio = msg.voice ?? msg.audio;
-  const body = audio ? clampText(msg.caption?.trim() || 'Nota de voz', 2000) : text || msg.caption?.trim() || '';
+  const marked = (raw: string | undefined, entities: TgEntity[] | undefined) => (raw ? withMarks(raw, entities).trim() : '');
+  const caption = marked(msg.caption, msg.caption_entities);
+  const body = audio ? clampText(caption || 'Nota de voz', 2000) : marked(msg.text, msg.entities) || caption;
   if (!body) return sendMessage(msg.chat.id, 'Por ahora guardo texto y notas de voz.');
 
   const result = await createNote({

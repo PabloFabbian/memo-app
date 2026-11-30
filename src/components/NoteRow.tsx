@@ -1,13 +1,14 @@
 'use client';
 
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { leadingChords } from '@/lib/chords';
 import { chordRows } from '@/lib/song';
 import { formatDuration, formatEvent, formatTime } from '@/lib/time';
-import { hostOf, matchRanges, pathPreview, stripUrls } from '@/lib/text';
+import { cleanUrl, hostOf, pathPreview, stripUrls } from '@/lib/text';
 import type { FolderDto, NoteDto } from '@/lib/types';
 import { IconCheck, IconMic, IconMore } from './icons';
 import { LinkPreviewCard } from './LinkPreviewCard';
+import { Inline, Marked, Rich } from './Rich';
 import { SwipeRow } from './SwipeRow';
 
 export interface RowNote extends NoteDto {
@@ -30,58 +31,7 @@ export interface RowColors {
   events: string;
 }
 
-const URL_SPLIT = /(https?:\/\/[^\s<>"]+)/gi;
 const URL_ONLY = /https?:\/\/[^\s<>"]+/gi;
-const TRAILING = /[).,;:!?\]}'"]+$/;
-
-function cleanUrl(raw: string): string {
-  return raw.replace(TRAILING, '');
-}
-
-function Marked({ text, query }: { text: string; query: string }) {
-  const ranges = query ? matchRanges(text, query) : [];
-  if (ranges.length === 0) return <>{text}</>;
-  const out: React.ReactNode[] = [];
-  let at = 0;
-  ranges.forEach(([from, to], i) => {
-    if (from > at) out.push(text.slice(at, from));
-    out.push(
-      <mark key={i} className="hl">
-        {text.slice(from, to)}
-      </mark>,
-    );
-    at = to;
-  });
-  if (at < text.length) out.push(text.slice(at));
-  return <>{out}</>;
-}
-
-export function RichText({ text, query }: { text: string; query: string }) {
-  const parts = text.split(URL_SPLIT);
-  return (
-    <>
-      {parts.map((part, i) => {
-        if (i % 2 === 0)
-          return (
-            <Fragment key={i}>
-              <Marked text={part} query={query} />
-            </Fragment>
-          );
-        const url = cleanUrl(part);
-        const trail = part.slice(url.length);
-        return (
-          <Fragment key={i}>
-            <a href={url} target="_blank" rel="noopener noreferrer" className="break-all underline decoration-line-strong underline-offset-2 hover:decoration-fg">
-              {hostOf(url)}
-              <span className="text-muted">{pathPreview(url, 48)}</span>
-            </a>
-            {trail}
-          </Fragment>
-        );
-      })}
-    </>
-  );
-}
 
 function LinkCard({ url, color }: { url: string; color: string }) {
   const host = hostOf(url);
@@ -118,9 +68,9 @@ function SongCard({ note, color, query }: { note: NoteDto; color: string; query:
         </div>
       )}
       {song.lyrics && (
-        <p className="tx m-0 line-clamp-3 text-[15px] text-muted">
-          <Marked text={song.lyrics} query={query} />
-        </p>
+        <div className="tx m-0 line-clamp-3 text-[15px] text-muted">
+          <Rich text={song.lyrics} query={query} />
+        </div>
       )}
     </div>
   );
@@ -168,10 +118,14 @@ export function NoteRow({
               {c}
             </span>
           ))}
-          {chords.rest && <span className="pl-1 text-[16px]">{chords.rest}</span>}
+          {chords.rest && (
+            <span className="pl-1 text-[16px]">
+              <Inline text={chords.rest} />
+            </span>
+          )}
         </span>
       ) : (
-        <RichText text={note.body} query={query} />
+        <Rich text={note.body} query={query} />
       )}
     </div>
   );

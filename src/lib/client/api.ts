@@ -1,5 +1,5 @@
 import type { SongFields } from '../song';
-import type { BandejaDto, CreateResult, EntriesDto, EntryDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto } from '../types';
+import type { BandejaDto, CreateResult, EntriesDto, EntryDto, GcalDto, GcalSyncDto, GcalTestDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto } from '../types';
 
 export class ApiError extends Error {
   constructor(
@@ -191,3 +191,11 @@ export const deleteImports = (target: { batch: string } | { legacy: true }) =>
   request<{ deleted: number; skipped: number }>('/api/import', { method: 'DELETE', body: JSON.stringify(target) });
 
 export const logout = () => request<{ ok: true }>('/api/auth', { method: 'DELETE' });
+
+export const fetchGcal = () => request<GcalDto>('/api/gcal');
+
+export const saveGcal = (patch: { push?: boolean; pull?: boolean }) => request<GcalSyncDto>('/api/gcal', { method: 'POST', body: JSON.stringify(patch) });
+
+export const syncGcal = () => request<GcalSyncDto>('/api/gcal/sync', { method: 'POST' });
+
+export const testGcal = () => request<GcalTestDto>('/api/gcal/test', { method: 'POST' });

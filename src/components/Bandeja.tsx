@@ -6,6 +6,7 @@ import { UNFILED_COLOR } from '@/lib/seed';
 import { dayLabel, formatEvent, formatTime, longDate } from '@/lib/time';
 import type { BandejaDto, BandejaItem, FolderDto, NoteDto, Source } from '@/lib/types';
 import { IconBack, IconInbox, IconLock, IconSearch } from './icons';
+import { Rich } from './Rich';
 import { SwipeRow } from './SwipeRow';
 
 const DRAFT = 'mn_draft';
@@ -201,7 +202,9 @@ export function Bandeja(p: BandejaProps) {
                 <SwipeRow key={note.clientId} className="rounded-[var(--r)]" onEdit={() => p.onEdit(note)} onDelete={() => p.onDelete(note)}>
                 <article className="nrise flex flex-col gap-3.5 rounded-[var(--r)] border border-line p-5 md:p-6">
                   <span className="text-[13px] text-muted">{when(note)}</span>
-                  <p className="m-0 text-[18px] leading-[1.3] font-medium tracking-[-0.02em] break-words whitespace-pre-wrap md:text-[21px]">{note.body}</p>
+                  <div className="m-0 text-[18px] leading-[1.3] font-medium tracking-[-0.02em] break-words md:text-[21px]">
+                    <Rich text={note.body} />
+                  </div>
                   <div className="flex flex-wrap items-center gap-3">
                     {usable && sf ? <FolderTag folder={sf} lead="Sugerido · " label={`${pathOf(byId, sf.id)} · ${suggestion!.confidence}%`} /> : <span className="inline-flex items-center rounded-[var(--rc)] bg-surface px-3 py-1.5 text-[13px] font-medium text-muted">Sin sugerencia</span>}
                     {usable && (
@@ -256,7 +259,9 @@ export function Bandeja(p: BandejaProps) {
                       <div className={`flex items-start gap-3 py-3.5 ${i === 0 ? 'pt-0' : ''} ${i === all.length - 1 ? 'pb-0' : ''}`}>
                         <span className="w-10 flex-none pt-0.5 text-[13px] text-muted">{formatTime(new Date(n.createdAt))}</span>
                         <div className="flex min-w-0 flex-1 flex-col gap-2">
-                          <span className="line-clamp-3 text-[15px] leading-[1.35] break-words">{n.body}</span>
+                          <div className="line-clamp-3 text-[15px] leading-[1.35] break-words">
+                            <Rich text={n.body} />
+                          </div>
                           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                             <FolderTag folder={f} label={f ? pathOf(byId, f.id) : ''} />
                             <button type="button" className="min-h-9 flex-none px-2.5 text-[14px] font-medium text-muted underline hover:text-fg disabled:opacity-40" disabled={!p.online} onClick={() => p.onUndo(n)}>

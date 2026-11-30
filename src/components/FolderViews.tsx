@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { stripMarks } from '@/lib/format';
 import { chordRows, songOfNote, type SongFields } from '@/lib/song';
 import { extractUrls, stripUrls } from '@/lib/text';
 import { eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
-import type { FolderDto, NoteDto } from '@/lib/types';
+import type { FolderDto, GcalDto, NoteDto } from '@/lib/types';
 import { IconBack, IconBriefcase, IconCheck, IconLink, IconMusic, IconPencil, IconPlus, IconSearch } from './icons';
 import { LinkPreviewCard } from './LinkPreviewCard';
+import { Inline, Rich } from './Rich';
 import { SwipeRow } from './SwipeRow';
 
 export type FolderKind = 'links' | 'musica' | 'medico' | 'frases' | 'psicologa' | 'eventos';
@@ -51,6 +53,10 @@ export interface FolderViewProps {
   onEditFolder: (folder: FolderDto) => void;
   onHome: () => void;
   onSearch: () => void;
+  gcal: GcalDto | null;
+  gcalBusy: boolean;
+  onGcalSync: () => void;
+  onGcalOpen: () => void;
 }
 
 const firstLine = (text: string) => text.split('\n')[0];
@@ -175,6 +181,7 @@ export function LinksView(p: FolderViewProps) {
           autoCapitalize="none"
           autoCorrect="off"
           aria-label="Nuevo link"
+          data-plain
           placeholder="Pegá un link…"
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -202,7 +209,11 @@ export function LinksView(p: FolderViewProps) {
           return (
             <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
               <div className="flex flex-col gap-3 py-4">
-                {own && n.link?.title && own !== n.link.title && <p className="m-0 text-[15px] leading-snug break-words">{own}</p>}
+                {own && n.link?.title && own !== n.link.title && (
+                  <p className="m-0 text-[15px] leading-snug break-words">
+                    <Inline text={own} />
+                  </p>
+                )}
                 <LinkPreviewCard url={url} title={title} description={n.link?.description ?? ''} image={n.link?.image ?? null} caption={`guardado ${shortWhen(new Date(n.createdAt), p.now)}`} color={p.folder.color} />
                 <div className="flex gap-2">
                   <button type="button" className="btn-line" disabled={!p.online} onClick={() => p.onPatch(n, { done: !n.done })}>
@@ -219,7 +230,10 @@ export function LinksView(p: FolderViewProps) {
   );
 }
 
-const isQuestion = (n: NoteDto) => /\?\s*$/.test(n.body.trim()) || n.body.trim().startsWith('¿');
+const isQuestion = (n: NoteDto) => {
+  const text = stripMarks(n.body).trim();
+  return /\?\s*$/.test(text) || text.startsWith('¿');
+};
 
 function Turno({ note, now, onOpenKey, onPatch, online }: { note: NoteDto | null; now: Date; onOpenKey: (key: string) => void; onPatch: FolderViewProps['onPatch']; online: boolean }) {
   const [editing, setEditing] = useState(false);
@@ -242,7 +256,9 @@ function Turno({ note, now, onOpenKey, onPatch, online }: { note: NoteDto | null
       <div className="flex min-w-0 flex-col gap-1.5">
         <span className="ink text-[13px]">Turno</span>
         <span className="text-[28px] leading-none font-bold tracking-[-0.04em] md:text-[34px]">{eventWhen(at, note.eventHasTime, now)}</span>
-        <span className="truncate text-[14px] text-muted">{firstLine(note.body)}</span>
+        <span className="truncate text-[14px] text-muted">
+          <Inline text={firstLine(note.body)} />
+        </span>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <span className="ink rounded-[var(--rc)] bg-bg px-3 py-1.5 text-[13px] font-medium">{untilLabel(at, now)}</span>
@@ -321,6 +337,7 @@ function AddDiscipline({ disabled, onSubmit }: { disabled: boolean; onSubmit: (n
         maxLength={60}
         autoComplete="off"
         aria-label="Nombre de la disciplina"
+        data-plain
         placeholder="Ej: Cardiología"
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
@@ -400,7 +417,9 @@ export function MedicoView(p: FolderViewProps) {
             {notes.map((n) => (
               <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
                 <div className="flex flex-col gap-0.5 py-3">
-                  <span className="text-[16px] leading-snug break-words whitespace-pre-wrap">{n.body}</span>
+                  <div className="text-[16px] leading-snug break-words">
+                    <Rich text={n.body} />
+                  </div>
                   <span className="text-[13px] text-muted">{[shortWhen(new Date(n.createdAt), p.now), n.source === 'telegram' ? 'Telegram' : null].filter(Boolean).join(' · ')}</span>
                 </div>
               </SwipeRow>
@@ -418,9 +437,11 @@ export function MedicoView(p: FolderViewProps) {
             {tasks.map((n) => (
               <li key={n.clientId} className={rowBorder}>
                 <SwipeRow onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
-                  <button type="button" role="checkbox" aria-checked={n.done} aria-label={firstLine(n.body)} className="gi" disabled={!p.online} onClick={() => p.onPatch(n, { done: !n.done })}>
+                  <button type="button" role="checkbox" aria-checked={n.done} aria-label={stripMarks(firstLine(n.body))} className="gi" disabled={!p.online} onClick={() => p.onPatch(n, { done: !n.done })}>
                     <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
-                    <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>{firstLine(n.body)}</span>
+                    <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>
+                      <Inline text={firstLine(n.body)} />
+                    </span>
                   </button>
                 </SwipeRow>
               </li>
@@ -440,12 +461,14 @@ export function MedicoView(p: FolderViewProps) {
             <div className="flex flex-col">
               {questions.map((n) => (
                 <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
-                  <span className="block py-3 text-[16px] leading-snug break-words">{n.body}</span>
+                  <div className="block py-3 text-[16px] leading-snug break-words">
+                    <Rich text={n.body} />
+                  </div>
                 </SwipeRow>
               ))}
             </div>
           )}
-          <AddLine label="Agregar pregunta" placeholder="¿Qué querés preguntar?" onSubmit={(b) => p.onAdd(p.folder.id, /\?\s*$/.test(b) ? b : `${b}?`)} />
+          <AddLine label="Agregar pregunta" placeholder="¿Qué querés preguntar?" onSubmit={(b) => p.onAdd(p.folder.id, /\?\s*$/.test(stripMarks(b)) ? b : `${b}?`)} />
         </section>
       </div>
       <MoreButton p={p} />
@@ -463,7 +486,7 @@ interface Song {
 
 function songOf(note: NoteDto, index: number): Song {
   const fields = songOfNote(note);
-  const lyric = firstLine(fields.lyrics).trim();
+  const lyric = stripMarks(firstLine(fields.lyrics)).trim();
   const chords = chordRows(fields.chords).flat();
   const title = fields.title || (lyric.length > 44 ? `${lyric.slice(0, 43)}…` : lyric) || chords.slice(0, 4).join(' ') || `Sin nombre ${index + 1}`;
   const parts = [chords.length > 0 ? chords.slice(0, 5).join(' ') : lyric ? 'solo letra' : '', note.hasAudio ? 'con audio' : ''].filter(Boolean);
@@ -550,7 +573,13 @@ export function MusicaView(p: FolderViewProps) {
 
             <section className={section}>
               <h2 className={heading}>Letra</h2>
-              {fields.lyrics ? <p className="m-0 text-[17px] leading-relaxed break-words whitespace-pre-wrap">{fields.lyrics}</p> : <p className="m-0 text-[14px] text-faint">Sin letra.</p>}
+              {fields.lyrics ? (
+                <div className="m-0 text-[17px] leading-relaxed break-words">
+                  <Rich text={fields.lyrics} />
+                </div>
+              ) : (
+                <p className="m-0 text-[14px] text-faint">Sin letra.</p>
+              )}
             </section>
 
             <section className={section}>

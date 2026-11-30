@@ -79,8 +79,17 @@ export interface HomeList {
   items: NoteDto[];
 }
 
+export interface GcalEventDto {
+  id: string;
+  title: string;
+  start: string;
+  end: string | null;
+  allDay: boolean;
+  place: string | null;
+  link: string | null;
+}
+
 export interface HomeDto {
-  nextEvent: NoteDto | null;
   session: NoteDto | null;
   goals: { done: number; total: number };
   lists: HomeList[];
@@ -138,4 +147,51 @@ export interface ObjetivosDto {
   lists: GoalListDto[];
   week: GoalDayDto[];
   streak: number;
+}
+
+export type GcalIssue = 'missing' | 'bad_key' | 'missing_calendar';
+export type GcalErrorCode = 'network' | 'auth' | 'api_disabled' | 'not_found' | 'read_only' | 'rate_limit' | 'google_down' | 'unknown';
+export type GcalAccess = 'owner' | 'writer' | 'reader' | 'freeBusyReader';
+
+export interface GcalStatusDto {
+  configured: boolean;
+  issue: GcalIssue | null;
+  email: string | null;
+  calendarName: string | null;
+  access: GcalAccess | null;
+  push: boolean;
+  pull: boolean;
+  syncedAt: string | null;
+  error: GcalErrorCode | null;
+  toSend: number;
+  pending: number;
+  linked: number[];
+  rev: number;
+}
+
+export interface GcalDto {
+  status: GcalStatusDto;
+  events: GcalEventDto[];
+}
+
+export interface GcalSyncReportDto {
+  ran: boolean;
+  pulled: boolean;
+  created: number;
+  updated: number;
+  removed: number;
+  applied: number;
+  skipped: number;
+  error: GcalErrorCode | null;
+}
+
+export interface GcalSyncDto extends GcalDto {
+  report: GcalSyncReportDto;
+}
+
+export interface GcalTestDto {
+  ok: boolean;
+  error: GcalErrorCode | null;
+  calendarName: string | null;
+  access: GcalAccess | null;
 }

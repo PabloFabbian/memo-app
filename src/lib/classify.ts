@@ -1,5 +1,6 @@
 import { leadingChords } from './chords';
 import { parseEvent } from './events';
+import { stripMarks } from './format';
 import { extractUrls, normalize, stripUrls } from './text';
 
 export interface Classified {
@@ -25,8 +26,6 @@ const TAGS: Record<string, string | null> = {
   sociales: 'objetivos.sociales',
   ano: 'objetivos.anuales',
   anual: 'objetivos.anuales',
-  largo: 'objetivos.largo_plazo',
-  largoplazo: 'objetivos.largo_plazo',
   frase: 'frases',
   frases: 'frases',
   musica: 'musica',
@@ -64,7 +63,8 @@ const TASK_VERBS = new Set([
 const TASK_PHRASES = /^(no olvidarme|no olvidar|acordarme|tengo que|hay que|debo|necesito|quiero hacer|me falta)\b/;
 const CHECKBOX = /^\s*(?:[-*]\s*)?(?:\[\s?\]|\[x\]|☐|☑)\s*/i;
 
-export function detectTask(body: string): boolean {
+export function detectTask(raw: string): boolean {
+  const body = stripMarks(raw);
   if (CHECKBOX.test(body)) return true;
   const lines = body.trim().split('\n');
   if (lines.length > 2 || body.length > 160) return false;
@@ -84,7 +84,6 @@ const MATERIAL =
   /\b(comprarme|ahorrar|ahorro|auto|moto|bici|bicicleta|casa propia|depto|departamento|notebook|compu|computadora|celular|iphone|televisor|tele|monitor|guitarra|teclado)\b/;
 
 function horizon(n: string): string {
-  if (/\b(largo plazo|a futuro|algun dia|dentro de \d+ anos|en \d+ anos)\b/.test(n)) return 'objetivos.largo_plazo';
   if (/\b(todos los dias|a diario|diario|diaria|cada dia|hoy)\b/.test(n)) return 'objetivos.diarios';
   if (/\b(esta semana|semanal|cada semana)\b/.test(n)) return 'objetivos.semanales';
   if (/\b(este mes|mensual|cada mes)\b/.test(n)) return 'objetivos.mensuales';
@@ -118,12 +117,13 @@ function specialtyOf(n: string): string | null {
 export function classify(input: string, now: Date): Classified {
   const tagged = applyTags(input);
   let body = tagged.body;
-  const n = normalize(body);
+  const n = normalize(stripMarks(body));
 
   let isTask = tagged.task || detectTask(body);
   if (CHECKBOX.test(body)) body = stripCheckbox(body);
 
-  const event = parseEvent(body, now);
+  const plain = stripMarks(body);
+  const event = parseEvent(plain, now);
   const base = { body, isTask, eventAt: event?.at ?? null, eventHasTime: event?.hasTime ?? false };
 
   if (tagged.forced) {
@@ -140,12 +140,12 @@ export function classify(input: string, now: Date): Classified {
 
   if (PSYCH.test(n)) return { ...base, folderKey: psychSub(n), folderSource: 'auto' };
 
-  if (leadingChords(body) || MUSIC.test(n)) return { ...base, folderKey: 'musica', folderSource: 'auto' };
+  if (leadingChords(plain) || MUSIC.test(n)) return { ...base, folderKey: 'musica', folderSource: 'auto' };
 
   const urls = extractUrls(body);
   if (urls.length > 0 && stripUrls(body).length <= 120) return { ...base, folderKey: 'links', folderSource: 'auto' };
 
-  if (/^[“"«].+[”"»]\s*(?:[-–—]\s*\S.*)?$/s.test(body.trim()) && body.length < 400) return { ...base, folderKey: 'frases', folderSource: 'auto' };
+  if (/^[“"«].+[”"»]\s*(?:[-–—]\s*\S.*)?$/s.test(plain.trim()) && body.length < 400) return { ...base, folderKey: 'frases', folderSource: 'auto' };
   if (/\bfrases? sueltas?\b/.test(n)) return { ...base, folderKey: 'frases', folderSource: 'auto' };
 
   if (event) return { ...base, folderKey: 'eventos', folderSource: 'auto' };
@@ -167,7 +167,7 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&
 export function customDisciplineId(c: Classified, folders: DisciplineFolder[]): number | null {
   const root = folders.find((f) => f.key === 'medico');
   if (!root) return null;
-  const n = normalize(c.body);
+  const n = normalize(stripMarks(c.body));
   const medical = c.folderKey === 'medico';
   const appointment = c.folderSource !== 'tag' && (c.folderKey === null || c.folderKey === 'eventos') && (c.eventAt !== null || /\bturno\b/.test(n));
   if (!medical && !appointment) return null;

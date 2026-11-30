@@ -1,6 +1,7 @@
 import { headers } from 'next/headers';
 import { Workspace } from '@/components/Workspace';
 import { APP_NAME } from '@/lib/config';
+import { kickSync } from '@/lib/gcal/kick';
 import { unlockedSet } from '@/lib/http';
 import { loadState } from '@/lib/state';
 import type { StateDto } from '@/lib/types';
@@ -15,6 +16,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   const h = await headers();
   const mobile = h.get('sec-ch-ua-mobile') === '?1' || /Mobi|iPhone|iPod/i.test(h.get('user-agent') ?? '');
+
+  kickSync({ due: true });
 
   let initial: StateDto | null = null;
   if (initialView.home) {

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import './globals.css';
+import { FormatKeys } from '@/components/FormatKeys';
 import { PwaRegister } from '@/components/PwaRegister';
 import { APP_NAME } from '@/lib/config';
 import { DEFAULT_THEME, THEMES, THEME_COOKIE, THEME_STORAGE, isTheme, themeById } from '@/lib/themes';
@@ -33,6 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         {children}
         <PwaRegister />
+        <FormatKeys />
       </body>
     </html>
   );

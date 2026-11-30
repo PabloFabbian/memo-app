@@ -100,4 +100,52 @@ describe('bot', () => {
     await bot.handleUpdate({ update_id: 10, callback_query: { ...cb, from: { id: 7 }, data: `m:${note.id}:0` } });
     expect((await repo.listNotes({ q: 'algo suelto sin pistas', unlocked: new Set() })).notes[0].folderId).toBe(musica.id);
   });
+
+  it('guarda el formato nativo de Telegram como símbolos', async () => {
+    sent.length = 0;
+    await bot.handleUpdate({
+      update_id: 11,
+      message: {
+        ...base,
+        message_id: 11,
+        text: 'Comprar yerba y azúcar',
+        entities: [
+          { type: 'bold', offset: 0, length: 7 },
+          { type: 'italic', offset: 8, length: 5 },
+          { type: 'strikethrough', offset: 16, length: 6 },
+        ],
+      },
+    });
+    const note = (await repo.listNotes({ q: 'comprar yerba', unlocked: new Set() })).notes[0];
+    expect(note.body).toBe('*Comprar* _yerba_ y ~azúcar~');
+    expect(note.isTask).toBe(true);
+  });
+
+  it('el formato de una descripción de foto también se guarda', async () => {
+    await bot.handleUpdate({
+      update_id: 12,
+      message: { ...base, message_id: 12, caption: 'Receta de la abuela', caption_entities: [{ type: 'bold', offset: 0, length: 6 }], photo: [{ file_id: 'p', width: 1, height: 1 }] } as never,
+    });
+    const note = (await repo.listNotes({ q: 'receta abuela', unlocked: new Set() })).notes[0];
+    expect(note.body).toBe('*Receta* de la abuela');
+  });
+
+  it('las listas del bot muestran el texto sin símbolos', async () => {
+    sent.length = 0;
+    await bot.handleUpdate({ update_id: 13, message: { ...base, message_id: 13, text: '*Turno* con _Julieta_ mañana 15:30' } });
+    sent.length = 0;
+    await bot.handleUpdate({ update_id: 14, message: { ...base, message_id: 14, text: '/hoy' } });
+    await bot.handleUpdate({ update_id: 15, message: { ...base, message_id: 15, text: '/pendientes' } });
+    const all = sent.join('\n');
+    expect(all).toContain('Turno con Julieta');
+    expect(all).not.toContain('*Turno*');
+    expect(all).toContain('Comprar yerba y azúcar');
+    expect(all).not.toContain('*Comprar*');
+  });
+
+  it('la ayuda explica el formato', async () => {
+    sent.length = 0;
+    await bot.handleUpdate({ update_id: 16, message: { ...base, message_id: 16, text: '/ayuda' } });
+    expect(sent[0]).toContain('*negrita*');
+  });
 });

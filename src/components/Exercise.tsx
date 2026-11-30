@@ -10,7 +10,7 @@ import type { EntryDto, FolderDto, NoteDto } from '@/lib/types';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
 import { IconBack, IconCheck, IconClose, IconImage, IconPencil, IconSearch } from './icons';
 import { LinkPreviewCard } from './LinkPreviewCard';
-import { RichText } from './NoteRow';
+import { Inline, Rich } from './Rich';
 import { SwipeRow } from './SwipeRow';
 
 type Load = 'loading' | 'ready' | 'offline' | 'error';
@@ -311,9 +311,9 @@ function EntryCard({ entry, now, color, onEdit, onDelete, onZoom }: { entry: Ent
           {edited && <span className="text-faint">editada</span>}
         </div>
         {entry.body && (
-          <p className="m-0 text-[16px] leading-relaxed break-words whitespace-pre-wrap">
-            <RichText text={entry.body} query="" />
-          </p>
+          <div className="m-0 text-[16px] leading-relaxed break-words">
+            <Rich text={entry.body} />
+          </div>
         )}
         {entry.image && (
           <button type="button" className="entry-photo" aria-label="Ver la foto en grande" onClick={() => onZoom(entry.image as string)}>
@@ -490,8 +490,14 @@ export function ExerciseDetail(p: ExerciseProps) {
               Ejercicios de {p.folder.name}
             </button>
             <span className="ink text-[13px]">Ejercicio · {p.folder.name}</span>
-            <h2 className="m-0 text-[28px] leading-tight font-bold tracking-[-0.03em] break-words md:text-[36px]">{title}</h2>
-            {description && <p className="m-0 text-[15px] leading-snug break-words whitespace-pre-wrap text-muted">{description}</p>}
+            <h2 className="m-0 text-[28px] leading-tight font-bold tracking-[-0.03em] break-words md:text-[36px]">
+              <Inline text={title} />
+            </h2>
+            {description && (
+              <div className="m-0 text-[15px] leading-snug break-words text-muted">
+                <Rich text={description} />
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"

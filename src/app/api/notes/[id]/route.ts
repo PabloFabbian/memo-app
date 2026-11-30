@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { kickSync } from '@/lib/gcal/kick';
 import { asInt, asLink, asSong, asString, fail, readJson, unlockedSet } from '@/lib/http';
 import { RepoError, deleteNote, updateNote } from '@/lib/repo';
 
@@ -26,6 +27,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       link: asLink(b.link),
       unlocked: await unlockedSet(),
     });
+    kickSync();
     return NextResponse.json({ note });
   } catch (e) {
     return fail(e);
@@ -35,6 +37,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
 export async function DELETE(_req: NextRequest, ctx: Ctx) {
   try {
     await deleteNote(await noteId(ctx), await unlockedSet());
+    kickSync();
     return NextResponse.json({ ok: true });
   } catch (e) {
     return fail(e);

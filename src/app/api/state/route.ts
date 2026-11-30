@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { kickSync } from '@/lib/gcal/kick';
 import { asInt, fail, unlockedSet } from '@/lib/http';
 import { loadState } from '@/lib/state';
 
@@ -18,6 +19,7 @@ export async function GET(req: NextRequest) {
       notes: p.get('notes') !== '0',
       folders: p.get('folders') !== '0',
     });
+    kickSync({ due: true });
     return NextResponse.json(state);
   } catch (e) {
     return fail(e);

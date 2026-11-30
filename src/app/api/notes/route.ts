@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { kickSync } from '@/lib/gcal/kick';
 import { asInt, asSong, asString, fail, readJson, unlockedSet } from '@/lib/http';
 import { createNote, listNotes } from '@/lib/repo';
 import type { NoteFilter } from '@/lib/types';
@@ -37,6 +38,7 @@ export async function POST(req: NextRequest) {
       song: asSong(b.song),
       unlocked: await unlockedSet(),
     });
+    kickSync();
     return NextResponse.json(result, { status: result.duplicate ? 200 : 201 });
   } catch (e) {
     return fail(e);

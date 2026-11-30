@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { handleUpdate, type TgUpdate } from '@/lib/bot';
+import { kickSync } from '@/lib/gcal/kick';
 import { safeEqual } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -12,6 +13,7 @@ export async function POST(req: NextRequest) {
   if (!safeEqual(given, secret)) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   try {
     await handleUpdate((await req.json()) as TgUpdate);
+    kickSync();
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error(error);

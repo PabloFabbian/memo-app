@@ -2,11 +2,14 @@
 
 Una web de notas, tareas y recordatorios para reemplazar el grupo de WhatsApp en el que estás solo.
 
-- **Inicio**: un campo grande para escribir, el resumen del día (próximo evento, objetivos de hoy, próxima sesión de la carpeta Psicóloga) y una grilla con tus carpetas. En el celular, la misma pantalla con pestañas Inicio, Bandeja, Eventos, Todo y Buscar. El Inicio llega ya con datos, sin saltos.
-- **Objetivos en Inicio**: cinco listas (Diarios, Materiales, Sociales, De año y Largo plazo) con casilleros, barra de progreso y un campo para agregar sin salir de la pantalla. Semanales, Mensuales y Extras siguen como carpetas, en «Otros plazos».
-- **Todo** es el feed completo ordenado por día, como un chat. Links, Música y Médico Clínico tienen vistas propias: Links con tarjetas de vista previa y "Por ver / Vistos" (usa el tilde de cada nota), Música con canciones de cuatro campos (Nombre, Letra, Acordes y Audio), y Médico con una pestaña por disciplina (se pueden agregar más), el próximo turno (reprogramable), Notas, Para llevar y Preguntas (las preguntas son las notas que terminan en "?"). En Psicóloga, cada ejercicio se abre como una página propia con notas internas, fotos y links. El bot responde "Guardado · Carpeta › Subcarpeta" (más "Evento creado · …" si detecta fecha) con un botón **Cambiar** / **Elegir carpeta** que abre la lista de carpetas y mueve la nota. Sin conexión aparece un aviso arriba y la nota se envía sola al volver la red. Al traer chats de WhatsApp ves una vista previa de cómo quedarían y cuántas se ordenan solas. Cada carpeta es un filtro (**Objetivos** tiene vista propia: pestañas por plazo con progreso, "Últimos 7 días", racha y "Otros plazos"; el historial y la racha se calculan con la fecha de la última modificación de cada objetivo diario), y la **Bandeja** junta lo que no se clasificó: cada nota llega con una carpeta sugerida y su porcentaje (heurístico, por palabras clave, no es un modelo), con "Aceptar", "Mover a…" y "Aceptar las N sugeridas". A la derecha, el **Registro de hoy** lista lo que el clasificador ordenó solo, con "Deshacer" para devolverlo a la Bandeja.
+- **Inicio**: un campo grande para escribir, tus Objetivos y una grilla con tus carpetas. En el celular, la misma pantalla con pestañas Inicio, Bandeja, Eventos y Buscar. El Inicio llega ya con datos, sin saltos.
+- **Objetivos en Inicio**: cuatro listas (Diarios, Materiales, Sociales y De año) con casilleros, barra de progreso y un campo para agregar sin salir de la pantalla. Semanales, Mensuales y Extras siguen como carpetas, en «Otros plazos».
+- Cada carpeta es un feed ordenado por día, como un chat. Links, Música y Médico Clínico tienen vistas propias: Links con tarjetas de vista previa y "Por ver / Vistos" (usa el tilde de cada nota), Música con canciones de cuatro campos (Nombre, Letra, Acordes y Audio), y Médico con una pestaña por disciplina (se pueden agregar más), el próximo turno (reprogramable), Notas, Para llevar y Preguntas (las preguntas son las notas que terminan en "?"). En Psicóloga, cada ejercicio se abre como una página propia con notas internas, fotos y links. El bot responde "Guardado · Carpeta › Subcarpeta" (más "Evento creado · …" si detecta fecha) con un botón **Cambiar** / **Elegir carpeta** que abre la lista de carpetas y mueve la nota. Sin conexión aparece un aviso arriba y la nota se envía sola al volver la red. Al traer chats de WhatsApp ves una vista previa de cómo quedarían y cuántas se ordenan solas. **Objetivos** tiene vista propia (pestañas por plazo con progreso, "Últimos 7 días", racha y "Otros plazos"; el historial y la racha se calculan con la fecha de la última modificación de cada objetivo diario), y la **Bandeja** junta lo que no se clasificó: cada nota llega con una carpeta sugerida y su porcentaje (heurístico, por palabras clave, no es un modelo), con "Aceptar", "Mover a…" y "Aceptar las N sugeridas". A la derecha, el **Registro de hoy** lista lo que el clasificador ordenó solo, con "Deshacer" para devolverlo a la Bandeja.
 - **Se clasifica sola** en carpetas (médico por disciplina, psicóloga, música, links, frases, objetivos, eventos). Si se equivoca, la movés con un toque.
 - **Detecta fechas y horas** ("turno mañana 15:30", "cumple de Mati 3/12 21hs") y las marcan con una etiqueta de evento; las notas de evento se juntan en la carpeta **Eventos**.
+- **Formato como en WhatsApp** en cualquier texto de la app: `*negrita*`, `_cursiva_`, `~tachado~`, `` `código` ``, viñetas, listas numeradas y citas. También con el teclado: seleccionás la palabra y apretás Ctrl + B (negrita) o Ctrl + I (cursiva), igual que en WhatsApp Web, más los atajos de tachado, código, listas y cita. Lo que le mandes formateado al bot de Telegram también se ve así.
+- **Eventos con Google Calendar** (opcional): las notas con fecha también aparecen en tu calendario de Google, y si movés o borrás el evento allá, la nota lo toma. Además ves en Eventos y en Inicio lo que ya tenías en Google, solo para mirar. La guía paso a paso está en la sección 9.
+- **Buscar en lugar de «Todo»**: ya no hay una lista con todas las notas mezcladas. Para encontrar algo usás **Buscar** (el campo de arriba en la compu, la pestaña Buscar en el celular) o abrís la carpeta o la Bandeja.
 - **Barra del mes** justo debajo de la barra superior (en el celular, arriba de todo): se llena de izquierda a derecha a medida que pasan los días del mes y está dividida en 4 partes iguales para medir de un vistazo. Al pasar el cursor dice, por ejemplo, «Noviembre · día 29 de 30 · queda 1 día».
 - **Editar y borrar desde la app**: arrastrá cualquier nota hacia la izquierda y se revelan dos íconos, ✕ *Borrar* y ✎ *Editar* (al pasar el cursor dicen qué hacen). Borrar es inmediato y avisa con «Deshacer».
 - **Barra lateral compacta**: el botón de arriba a la izquierda la reduce a puros íconos (el nombre aparece al pasar el cursor) y se recuerda en cada dispositivo.
@@ -118,8 +121,9 @@ Probalo: mandale "Comprar yerba" al bot. Responde `✓ …` y la nota aparece en
 
 - Texto: lo guarda y te dice en qué carpeta quedó.
 - Nota de voz: la guarda con el audio, que se reproduce en la web.
+- Formato: si escribís `*negrita*`, `_cursiva_` o `~tachado~`, o usás el formato propio de Telegram (negrita, cursiva, tachado, código, cita), la nota se guarda con ese formato y se ve en la web.
 - `/hoy`: eventos de las próximas 48 hs.
-- `/pendientes`: tareas sin completar.
+- `/pendientes`: tareas sin completar. En las dos listas el texto sale sin los símbolos de formato.
 - Las carpetas con contraseña nunca se muestran por el bot.
 
 ## 7. Instalarla como app
@@ -146,13 +150,90 @@ Importar dos veces el mismo chat (mismo nombre de archivo) no duplica nada. Con 
 
 Qué pasa con el grupo en sí: WhatsApp no permite que otra app lea o escriba ahí, así que **el reemplazo es manual**: a partir de ahora anotás en el bot o en la web, y el grupo queda como archivo.
 
-## 9. Uso diario
+## 9. Eventos con Google Calendar (opcional)
 
-**Tags opcionales** al escribir (se sacan del texto y fuerzan la carpeta): `#psico`, `#musica`, `#medico`, `#frase`, `#link`, `#obj`, `#tarea`, y para objetivos `#diario`, `#material`, `#social`, `#año`, `#largo`.
+Sin esto la app funciona igual: los eventos quedan en Eventos y no salen de ahí. Con esto, lo que anotás con fecha aparece también en tu Google Calendar, y los cambios de horario o los borrados que hagas en Google vuelven a la nota. La conexión usa una **cuenta de servicio**: una cuenta de Google pensada para programas, sin contraseña ni pantalla de permisos. Se arma una sola vez y lleva unos 15 minutos.
+
+Necesitás una cuenta de Google con el calendario que querés usar (el principal sirve) y entrar a https://console.cloud.google.com con esa cuenta.
+
+1. **Proyecto.** En https://console.cloud.google.com tocá el selector de proyectos (arriba a la izquierda) → **Proyecto nuevo** → nombre `mis-notas` → **Crear**. Comprobá que quede seleccionado.
+2. **Activar la API.** Menú ☰ → **APIs y servicios** → **Biblioteca** → buscá **Google Calendar API** → **Habilitar**.
+3. **Cuenta de servicio.** Menú ☰ → **IAM y administración** → **Cuentas de servicio** → **Crear cuenta de servicio** → nombre `mis-notas` → **Crear y continuar** → saltá los permisos con **Continuar** → **Listo**. En la lista aparece su correo, algo como `mis-notas@tu-proyecto.iam.gserviceaccount.com`: lo vas a usar en el paso 5.
+4. **Clave.** Tocá esa cuenta → pestaña **Claves** → **Agregar clave** → **Crear clave nueva** → **JSON** → **Crear**. Se descarga un archivo `.json`. Google no deja bajarlo de nuevo: si lo perdés, creás otra clave.
+5. **Compartir el calendario.** Abrí https://calendar.google.com en la compu → a la izquierda, junto a tu calendario, **⋮** → **Configuración y uso compartido** → **Compartir con personas o grupos específicos** → **Agregar personas y grupos** → pegá el correo de la cuenta de servicio → permiso **Hacer cambios y ver los detalles de los eventos** (no hace falta administrar el uso compartido) → **Enviar**. En la misma pantalla, más abajo, en **Integrar el calendario**, copiá el **ID de calendario**: en el calendario principal es tu correo (`tunombre@gmail.com`).
+6. **Cargar las claves en Vercel.** En tu proyecto → **Settings → Environment Variables**:
+   - `GOOGLE_SERVICE_ACCOUNT_JSON`: abrí el `.json` con el Bloc de notas, copiá **todo** (de `{` a `}`) y pegalo como valor.
+   - `GOOGLE_CALENDAR_ID`: el ID del paso 5.
+
+   Después **redesplegá** (Deployments → ⋯ → Redeploy).
+7. **Activar en la app.** En Eventos (o en **Google Calendar**, abajo en la barra lateral) tocá **Conectar** o **Activar** y después **Probar conexión**: tiene que decir «Conectado a «tu calendario» · puede editar». Prendé lo que quieras:
+   - **Enviar mis eventos a Google**: antes de activarlo te dice cuántos eventos se van a crear.
+   - **Ver mis eventos de Google acá**: muestra tus eventos de Google en Eventos y en Inicio, solo para mirar.
+
+**No pegues nunca el contenido del `.json` en un chat, un mail ni en GitHub**: da acceso a ese calendario. Si se filtra, en Google Cloud → Cuentas de servicio → Claves, borrá la clave y creá otra.
+
+**Si Google no te deja crear la clave** («la creación de claves de cuentas de servicio está inhabilitada», política `iam.disableServiceAccountKeyCreation`): las organizaciones de Google Cloud creadas desde mayo de 2024 la bloquean por defecto, algo típico de cuentas de trabajo o de escuela. Con una cuenta personal (@gmail.com) no pasa. En una cuenta de trabajo, pedile al administrador que lo permita para ese proyecto, o usá una cuenta personal.
+
+### Cómo funciona
+
+- **De la app a Google:** toda nota con fecha, esté en la carpeta que esté, se crea como evento desde hoy en adelante. El título es la primera línea sin la fecha («Turno traumatólogo mañana 15:30» queda «Turno traumatólogo») y la descripción lleva el texto completo, hasta 8000 caracteres. Sin hora es un evento de todo el día; con hora, dura una hora. Si cambiás la fecha, el evento se mueve; si borrás la nota o le sacás la fecha, el evento se borra.
+- **De Google a la app:** si movés ese evento en Google, la nota toma el nuevo día u hora. Si lo borrás en Google, la nota se queda sin fecha (el texto no se pierde: si estaba en Eventos pasa a la Bandeja). Si cambiaste lo mismo en los dos lados, gana el cambio más reciente.
+- **Eventos que ya tenías en Google:** aparecen en Eventos con la marca «Google Calendar» y el enlace **Abrir en Google ↗**. Son de solo lectura: se editan en Google. Se ve desde 45 días atrás hasta 180 días adelante.
+- **Cuándo sincroniza:** al abrir la app, al guardar, editar, mover o borrar una nota, cada minuto mientras la tenés abierta y con el botón **Sincronizar**. Si Google falla, reintenta solo a los 2 minutos.
+- **Carpetas con contraseña:** sus notas nunca se envían a Google.
+
+### Si algo falla
+
+La franja de Eventos dice qué pasó, y **Ajustes → Probar conexión** muestra el detalle.
+
+| Mensaje | Qué hacer |
+|---|---|
+| Todavía no cargaste las claves de Google en Vercel. | Faltan las variables del paso 6 o falta redesplegar. |
+| No puedo leer GOOGLE_SERVICE_ACCOUNT_JSON. | Se pegó cortado: pegá el archivo completo, de `{` a `}`. |
+| Falta GOOGLE_CALENDAR_ID. | Cargá la variable con el ID del paso 5. |
+| Google rechazó la clave. | La clave se borró o es de otra cuenta: creá una nueva (paso 4) y reemplazá la variable. |
+| Falta activar Google Calendar API en tu proyecto de Google Cloud. | Paso 2, en el mismo proyecto de la cuenta de servicio. Puede tardar unos minutos en reconocerlo. |
+| No encuentro ese calendario. | El calendario no está compartido con la cuenta de servicio o el ID está mal (paso 5). |
+| La cuenta de servicio solo puede ver el calendario. | Cambiá el permiso a «Hacer cambios y ver los detalles de los eventos». |
+| No pude conectar con Google, Google pidió esperar, Google Calendar no responde. | Es pasajero: se reintenta solo. |
+
+## 10. Uso diario
+
+**Tags opcionales** al escribir (se sacan del texto y fuerzan la carpeta): `#psico`, `#musica`, `#medico`, `#frase`, `#link`, `#obj`, `#tarea`, y para objetivos `#diario`, `#material`, `#social`, `#año`.
+
+**Formato de texto:** funciona en toda la app: notas nuevas, editar, ejercicios y sus notas, preguntas, objetivos, frases, mensajes y eventos. Escribís los símbolos y el texto se ve con formato al guardar.
+
+| Escribís | Se ve |
+|---|---|
+| `*negrita*` | **negrita** |
+| `_cursiva_` | *cursiva* |
+| `~tachado~` | ~~tachado~~ |
+| `` `código` `` | texto monoespaciado |
+| ```` ```varias líneas``` ```` | bloque monoespaciado (se abre con ``` en un renglón y se cierra con ``` en otro) |
+| `- cosa`, `* cosa` o `• cosa` | viñeta |
+| `1. cosa` | lista numerada |
+| `> cosa` | cita |
+
+Las reglas son las de WhatsApp: el símbolo de apertura va pegado a la primera letra y el de cierre pegado a la última (`*así*` sí, `* así *` no); no se formatea dentro de una palabra (`mi_archivo_final`, `2*3*4`); el formato no cruza renglones; y los links y el código se dejan como están por dentro. Se pueden combinar: `*_negrita y cursiva_*`.
+
+**Atajos de teclado** (en Mac, Cmd en lugar de Ctrl): seleccioná el texto, o dejá el cursor sobre una palabra, y apretá **Ctrl + B** para negrita o **Ctrl + I** para cursiva. Si ya tiene el formato, el atajo lo quita. Sin selección ni palabra, deja el par de símbolos con el cursor en el medio. Con varios renglones seleccionados, el formato se aplica a cada renglón. Los demás atajos son los de WhatsApp Web:
+
+| Atajo | Hace |
+|---|---|
+| Ctrl + B | negrita |
+| Ctrl + I | cursiva |
+| Ctrl + Shift + X | tachado |
+| Ctrl + E | código en línea |
+| Ctrl + Shift + M | bloque monoespaciado |
+| Ctrl + Shift + 8 | viñetas |
+| Ctrl + Shift + 7 | lista numerada |
+| Ctrl + Shift + 9 | cita |
+
+Los atajos también se pueden deshacer con Ctrl + Z. Los campos de nombres (carpetas, disciplinas, canciones), los de links (dirección, título y descripción), los acordes y el cuadro donde se pegan chats de WhatsApp no usan formato: ahí los atajos no hacen nada. En el celular no hay atajos: escribí los símbolos a mano.
 
 **Tareas:** frases que empiezan con un verbo ("comprar…", "llamar…", "hay que…") o con `[ ]` quedan como tarea con casillero. Al marcar una tarea como hecha aparece «Deshacer» unos segundos. También podés convertir cualquier nota desde el menú ⋯. El botón **Pendientes · N** arriba de la lista filtra las tareas sin completar de la carpeta en la que estés.
 
-**Objetivos:** todo lo que guardes dentro de la carpeta Objetivos (o de sus subcarpetas) es una tarea con casillero. En Inicio, cada lista muestra hasta 6 ítems, los pendientes primero, con «Ver las N» para abrir la carpeta completa y un campo para agregar. **Diarios** cuenta los pendientes y lo que completaste hoy; en «Objetivos de hoy» entran solo los de Diarios. Para que una frase caiga en la lista correcta, usá el tag (`#social`, `#material`…) o movela con el menú ⋯. Sin tag, las tareas se reparten por palabras clave: «hoy» o «todos los días» → Diarios; «este año» → De año; «largo plazo» o «a futuro» → Largo plazo; amigos, familia o cumpleaños → Sociales; «comprarme», «ahorrar» o «auto» → Materiales; el resto va a Extras. Esas reglas están en `src/lib/classify.ts`.
+**Objetivos:** todo lo que guardes dentro de la carpeta Objetivos (o de sus subcarpetas) es una tarea con casillero. En Inicio, cada lista muestra hasta 6 ítems, los pendientes primero, con «Ver las N» para abrir la carpeta completa y un campo para agregar. **Diarios** cuenta los pendientes y lo que completaste hoy; el contador de Objetivos (barra lateral y tarjeta de Inicio) cuenta solo los de Diarios. Para que una frase caiga en la lista correcta, usá el tag (`#social`, `#material`…) o movela con el menú ⋯. Sin tag, las tareas se reparten por palabras clave: «hoy» o «todos los días» → Diarios; «este año» → De año; amigos, familia o cumpleaños → Sociales; «comprarme», «ahorrar» o «auto» → Materiales; el resto va a Extras. Esas reglas están en `src/lib/classify.ts`.
 
 **Editar y borrar:** arrastrá la nota hacia la izquierda (con el dedo, con el mouse apretado o con dos dedos en el trackpad) y se revelan ✕ *Borrar* y ✎ *Editar*; las dos acciones también están en el menú ⋯. Con teclado, tabulá hasta los íconos y la nota se abre. Solo una queda abierta a la vez: tocar afuera o apretar Esc la cierra. **Borrar** es inmediato y muestra «Deshacer», que devuelve la nota con su audio e imagen; pasados unos 10 minutos lo borrado se descarta del todo. **Editar** abre un diálogo según el tipo de nota: texto común, canción (cuatro campos) o link (tarjeta).
 
@@ -164,13 +245,13 @@ Qué pasa con el grupo en sí: WhatsApp no permite que otra app lea o escriba ah
 
 **Carpetas:** el **+** de la barra lateral abre «Nueva carpeta»: nombre, dónde va (raíz, otra carpeta o una subcarpeta), color propio o heredado y, si querés, contraseña (se escribe dos veces). El ⋯ del encabezado de una carpeta permite renombrar, cambiar color, moverla o eliminarla (las notas no se borran: quedan sin carpeta).
 
-**Con contraseña:** al crear la carpeta podés ponerle una (mínimo 4 caracteres). Mientras esté bloqueada, sus notas no aparecen en Todo, búsqueda, conteos ni bot, y al entrar ves una pantalla de «Carpeta protegida» con el campo de contraseña. Se desbloquea 8 horas en ese navegador, o hasta tocar *Bloquear carpetas*. La contraseña no se puede cambiar después.
+**Con contraseña:** al crear la carpeta podés ponerle una (mínimo 4 caracteres). Mientras esté bloqueada, sus notas no aparecen en la búsqueda, los conteos ni el bot, ni se envían a Google Calendar, y al entrar ves una pantalla de «Carpeta protegida» con el campo de contraseña. Se desbloquea 8 horas en ese navegador, o hasta tocar *Bloquear carpetas*. La contraseña no se puede cambiar después.
 
-**Eventos:** calendario del mes con un punto en los días con eventos, panel «Hoy» y lista de próximos (filtros Todos / Con hora / Sin hora; tocá un día para ver solo ese). Reúne toda nota con fecha, esté en la carpeta que esté: las que vienen de otra carpeta dicen «Detectado de una nota» y enlazan a su origen. El botón **Evento** crea uno con título, fecha y hora opcional.
+**Eventos:** calendario del mes con un punto en los días con eventos, panel «Hoy» y lista de próximos (filtros Todos / Con hora / Sin hora; tocá un día para ver solo ese). Reúne toda nota con fecha, esté en la carpeta que esté: las que vienen de otra carpeta dicen «Detectado de una nota» y enlazan a su origen. El botón **Evento** crea uno con título, fecha y hora opcional. Con Google Calendar conectado, arriba aparece una franja con el estado y los botones **Sincronizar** y **Ajustes** (sección 9); los eventos que vienen de Google llevan la marca «Google Calendar» y no se editan acá.
 
 **Psicóloga:** próxima sesión (la nota con fecha de la carpeta; los borradores de *Mensajes* no cuentan), y tres listas: temas a charlar, ejercicios con casillero y mensajes para ella con botón *Copiar*.
 
-**Ejercicios con notas internas:** en *Ejercicios pendientes*, tocá un ejercicio (por ejemplo «¿Qué quiero conseguir con la terapia?») y se abre como una página propia: arriba el título y su descripción, con *Marcar como hecho* y *Editar ejercicio*; abajo un espacio para escribir todas las notas internas que quieras. Cada nota puede llevar **una foto** (con el botón *Foto*, o pegándola desde el portapapeles) y un **link** con vista previa; si querés más fotos, sumás otra nota. Se editan y se borran arrastrando hacia la izquierda, igual que el resto, con «Deshacer». Lo que escribís queda como borrador en el dispositivo hasta que tocás *Guardar nota* (o Ctrl/Cmd + Enter). Las notas internas **no aparecen en ninguna otra parte**: ni en Todo, ni en la Bandeja, ni en la búsqueda, ni en los conteos; solo se ven dentro de su ejercicio, y heredan la contraseña de la carpeta si la tiene. Si borrás el ejercicio, sus notas se conservan mientras dure el «Deshacer» y después se eliminan con él. La foto se achica a 1280 px de lado mayor antes de subirse (máximo 2 MB) y se guarda en la base de Neon. Las notas internas necesitan conexión: no se guardan para verlas sin internet. En el celular, el botón «Volver a los ejercicios» (o el Atrás del teléfono) regresa a la lista.
+**Ejercicios con notas internas:** en *Ejercicios pendientes*, tocá un ejercicio (por ejemplo «¿Qué quiero conseguir con la terapia?») y se abre como una página propia: arriba el título y su descripción, con *Marcar como hecho* y *Editar ejercicio*; abajo un espacio para escribir todas las notas internas que quieras. Cada nota puede llevar **una foto** (con el botón *Foto*, o pegándola desde el portapapeles) y un **link** con vista previa; si querés más fotos, sumás otra nota. Se editan y se borran arrastrando hacia la izquierda, igual que el resto, con «Deshacer». Lo que escribís queda como borrador en el dispositivo hasta que tocás *Guardar nota* (o Ctrl/Cmd + Enter). Las notas internas **no aparecen en ninguna otra parte**: ni en la Bandeja, ni en la búsqueda, ni en los conteos; solo se ven dentro de su ejercicio, y heredan la contraseña de la carpeta si la tiene. Si borrás el ejercicio, sus notas se conservan mientras dure el «Deshacer» y después se eliminan con él. La foto se achica a 1280 px de lado mayor antes de subirse (máximo 2 MB) y se guarda en la base de Neon. Las notas internas necesitan conexión: no se guardan para verlas sin internet. En el celular, el botón «Volver a los ejercicios» (o el Atrás del teléfono) regresa a la lista.
 
 **Médico Clínico:** cada disciplina es una pestaña con sus notas, turnos y preguntas. **Agregar disciplina** (arriba a la derecha) crea una nueva con el nombre que pongas, con el color de la carpeta, y **Editar disciplina** permite renombrarla, cambiarle el color, moverla o eliminarla (las notas no se borran: quedan sin carpeta). Desde Telegram o la web, una nota que empieza con `#medico cardiología …` o un turno como «turno cardiología el 3/12 a las 10hs» cae sola en la disciplina cuyo nombre aparezca en el texto (sin importar mayúsculas ni tildes; si hay varias coincidencias gana el nombre más largo). Las disciplinas que vienen de fábrica siguen con sus propias reglas.
 
@@ -180,7 +261,7 @@ Qué pasa con el grupo en sí: WhatsApp no permite que otra app lea o escriba ah
 
 **Sin conexión:** podés escribir notas nuevas. Quedan marcadas "Sin enviar" y se mandan solas al volver internet. Editar, mover o borrar notas, guardar canciones con audio o imágenes de links y escribir notas internas en un ejercicio sí requiere conexión. Sin internet ves lo último que cargaste en ese dispositivo.
 
-## 10. Seguridad: leelo
+## 11. Seguridad: leelo
 
 - **Sin `APP_PASSWORD`, cualquiera que conozca la URL puede ver tus notas** (excepto las carpetas con contraseña). La URL no está enlazada ni indexada, pero no es un secreto fuerte. Para cerrarla del todo cargá `APP_PASSWORD` en Vercel y redesplegá: la web pide la contraseña una vez por dispositivo (180 días).
 - El Inicio se guarda en el dispositivo para abrir rápido o sin conexión. Al tocar *Bloquear carpetas* o *Salir* esa copia se borra.
@@ -188,20 +269,25 @@ Qué pasa con el grupo en sí: WhatsApp no permite que otra app lea o escriba ah
 - Los intentos fallidos de contraseña solo se frenan con una espera de menos de un segundo. Usá contraseñas largas.
 - El bot solo acepta tu ID de Telegram y exige el secreto del webhook.
 - No subas nunca `.env.local` a GitHub (ya está ignorado).
+- La clave de Google (`GOOGLE_SERVICE_ACCOUNT_JSON`) vive solo en las variables de Vercel. Da acceso al calendario que compartiste con esa cuenta y a nada más de tu cuenta de Google; si se filtra, borrala en Google Cloud. El texto completo de cada nota con fecha viaja a Google como descripción del evento, y lo ve quien tenga acceso a ese calendario. Las notas de carpetas con contraseña nunca se envían.
 
-## 11. Límites que conviene conocer
+## 12. Límites que conviene conocer
 
 - La clasificación es por reglas, no por IA: acierta con lo habitual y falla con lo ambiguo. Corregís moviendo la nota y el cambio queda.
 - Las fechas se interpretan en hora de Argentina (UTC-3). Una fecha sin año que ya pasó se ignora.
 - Las notas de voz son audio de Telegram (formato Ogg/Opus): se reproducen en Chrome, Edge y Firefox. Si tu navegador no lo soporta, escuchalas en Telegram.
 - El bot guarda texto y notas de voz; fotos y archivos todavía no.
+- Formato: se ve al guardar la nota, no mientras escribís (los campos son de texto simple). Las listas no se anidan, no hay sangría, `**x**` se ve con un solo `*` y un símbolo dentro de un título que ya está en negrita no se nota. Al copiar una nota, o mandarla a Google Calendar como descripción, los símbolos viajan tal cual (pegada en WhatsApp se ve con formato); el título del evento sale sin ellos. Las funciones que leen el texto (carpeta, tarea, fecha y hora, acordes) ignoran los símbolos. De Telegram se traen negrita, cursiva, tachado, código y cita; el subrayado, el spoiler y los links con nombre no tienen equivalente y se guardan como texto simple.
+- Los atajos de teclado y el recorte de las notas largas en las tarjetas se probaron en Chrome (escritorio y celular simulado); en Safari y en el iPhone no se pudieron probar.
 - Los audios de las canciones y las imágenes de los links se guardan en la propia base de Neon (el plan gratis tiene 0,5 GB). Cada audio puede pesar hasta 4 MB, que es lo que deja pasar Vercel en una subida; las imágenes se achican a 640 px antes de guardarse.
 - Las fotos de las notas internas de los ejercicios también viven en Neon: una por nota, de hasta 2 MB después de achicarlas a 1280 px. Con muchas fotos conviene revisar el espacio usado en el panel de Neon.
 - Las notas internas de los ejercicios requieren conexión, no se guardan para verlas sin internet y no entran en la búsqueda general (es a propósito: solo se ven dentro de su ejercicio).
 - Las notas de Médico Clínico y los turnos se asignan a una disciplina agregada por vos solo si el texto contiene su nombre completo, tal como lo escribiste al crearla.
 - Las vistas previas dependen de lo que publique cada sitio: muchas redes sociales y páginas con login no entregan datos. La lectura la hace el servidor, con un límite de 6 segundos, y no entra a direcciones privadas. Los links dentro de las notas internas usan el mismo método.
 - Lo borrado se puede recuperar con «Deshacer» durante unos minutos; después se elimina para siempre.
-- Todo está probado con tests y una base local; la conexión real con Neon, Vercel y Telegram se valida recién con tu primer despliegue (por eso el paso de `/api/health`).
+- Google Calendar: se sincroniza un solo calendario. La ventana va de 45 días atrás a 180 días adelante. De un evento tuyo, Google solo le devuelve a la nota el día, la hora y el borrado: si cambiás el título en Google, la app no lo toma (el título sale de la nota). Si después editás el texto de la nota, la fecha se vuelve a leer de ese texto. Los eventos de varios días se ven solo en el día en que empiezan. Los eventos se crean sin invitados ni avisos. Con la app cerrada, lo que cambiás en Google se trae recién al abrirla; las notas que mandás por Telegram sí se envían a Google en el momento.
+- Google Calendar se probó con un servidor de Google simulado, no con Google real: la primera conexión real se valida con **Probar conexión**.
+- Todo está probado con tests y una base local; la conexión real con Neon, Vercel, Telegram y Google se valida recién con tu primer despliegue (por eso el paso de `/api/health`).
 
 ## Variables de entorno
 
@@ -214,6 +300,8 @@ Qué pasa con el grupo en sí: WhatsApp no permite que otra app lea o escriba ah
 | `TELEGRAM_ALLOWED_USER_ID` | para el bot | Único usuario autorizado |
 | `APP_PASSWORD` | no | Contraseña global de la web |
 | `NEXT_PUBLIC_APP_NAME` | no | Nombre visible (por defecto "Mis notas") |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | para Google Calendar | Contenido completo del archivo JSON de la cuenta de servicio |
+| `GOOGLE_CALENDAR_ID` | para Google Calendar | Calendario a sincronizar (tu correo de Google, para el principal) |
 
 Para forzar la base local aunque tengas `DATABASE_URL` en `.env.local`: `MN_DB=pglite npm run dev` (en Windows PowerShell: `$env:MN_DB="pglite"; npm run dev`).
 
@@ -234,9 +322,11 @@ Para forzar la base local aunque tengas `DATABASE_URL` en `.env.local`: `MN_DB=p
 src/app            páginas y rutas de la API
 src/components     interfaz (feed, barra lateral, diálogos, temas)
 src/lib            clasificador, fechas, acordes, importador de WhatsApp, base de datos, bot, vistas y carga de estado (`state.ts`, `view.ts`)
+src/lib/gcal       Google Calendar: cliente de la API, conversión nota ↔ evento y sincronización
+src/lib/format.ts  lectura del formato (negrita, cursiva, listas…); `formatEdit.ts` arma los atajos; `entities.ts` convierte el formato de Telegram
 src/proxy.ts       contraseña global opcional
 public/sw.js       service worker (modo sin conexión)
 tests              tests con Vitest
 ```
 
-Los temas viven en `src/app/globals.css` (variables CSS) y `src/lib/themes.ts`. Las carpetas iniciales, en `src/lib/seed.ts`; las reglas de clasificación, en `src/lib/classify.ts`; las notas internas de los ejercicios, en `src/lib/entries.ts` y `src/components/Exercise.tsx`.
+Los temas viven en `src/app/globals.css` (variables CSS) y `src/lib/themes.ts`. Las carpetas iniciales, en `src/lib/seed.ts`; las reglas de clasificación, en `src/lib/classify.ts`; las notas internas de los ejercicios, en `src/lib/entries.ts` y `src/components/Exercise.tsx`; el dibujo del texto con formato, en `src/components/Rich.tsx`, y los atajos de teclado, en `src/components/FormatKeys.tsx` (para que un campo no los use, agregale `data-plain`).
