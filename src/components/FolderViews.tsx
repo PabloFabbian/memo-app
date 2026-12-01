@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import { inkOn } from '@/lib/color';
 import { stripMarks } from '@/lib/format';
 import { AUDIO_ACCEPT } from '@/lib/audioFile';
+import { audioCount, audioLabel, audioUrl } from '@/lib/audios';
 import { chordRows, songOfNote, songTitle, type SongFields } from '@/lib/song';
-import { eventWhen, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
+import { eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
 import type { FolderDto, GcalDto, NoteDto } from '@/lib/types';
 import { BarrasPanel } from './Barras';
 import { IconBack, IconBriefcase, IconCheck, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconUpload } from './icons';
@@ -444,7 +445,7 @@ function songOf(note: NoteDto, index: number): Song {
   const lyric = stripMarks(firstLine(fields.lyrics)).trim();
   const chords = chordRows(fields.chords).flat();
   const title = songTitle(fields, index);
-  const parts = [chords.length > 0 ? chords.slice(0, 5).join(' ') : lyric ? 'solo letra' : '', note.hasAudio ? 'con audio' : ''].filter(Boolean);
+  const parts = [chords.length > 0 ? chords.slice(0, 5).join(' ') : lyric ? 'solo letra' : '', note.audios.length > 1 ? audioCount(note.audios.length) : note.hasAudio ? 'con audio' : ''].filter(Boolean);
   return { note, fields, title, caption: parts.join(' · ') || 'canción' };
 }
 
@@ -471,8 +472,24 @@ const CHORD_COLUMNS = 'grid-cols-[minmax(0,1fr)_6rem] @md/song:grid-cols-[minmax
 
 function SongDetail({ song, onEdit }: { song: Song; onEdit: () => void }) {
   const { note, fields } = song;
-  const player = useSongPlayer(`/api/audio/${note.id}?v=${encodeURIComponent(note.updatedAt)}`, note.audioSeconds);
+  const { audios } = note;
+  const [picked, setPicked] = useState<number | null>(null);
+  const active = audios.find((a) => a.id === picked) ?? audios[0] ?? null;
+  const player = useSongPlayer(active ? audioUrl(note.id, active.id, note.updatedAt) : '', active?.seconds ?? null);
+  const autoplay = useRef(false);
   const [root, room] = useRoom();
+
+  useEffect(() => {
+    if (!autoplay.current) return;
+    autoplay.current = false;
+    player.toggle();
+  }, [active?.id]);
+
+  const choose = (id: number) => {
+    if (id === active?.id) return player.toggle();
+    autoplay.current = true;
+    setPicked(id);
+  };
   const rows = chordRows(fields.chords);
   const hasChords = rows.length > 0;
   const text = `${fields.title}\n${fields.chords}\n${fields.lyrics}`;
@@ -498,15 +515,28 @@ function SongDetail({ song, onEdit }: { song: Song; onEdit: () => void }) {
             )}
           </div>
           <div className="flex flex-none items-center gap-2">
-            {note.hasAudio && <PlayButton player={player} seconds={note.audioSeconds} />}
+            {active && <PlayButton player={player} seconds={active.seconds} label={audios.length > 1 ? audioLabel(active, audios.indexOf(active)) : undefined} />}
             <button type="button" className="btn-line gap-2" onClick={onEdit}>
               <IconPencil width={16} height={16} />
               Editar
             </button>
           </div>
         </div>
-        {note.hasAudio && (
+        {active && (
           <>
+            {audios.length > 1 && (
+              <div role="group" aria-label="Audios de la canción" className="flex flex-wrap gap-2">
+                {audios.map((a, i) => {
+                  const on = a.id === active.id;
+                  return (
+                    <button key={a.id} type="button" aria-pressed={on} onClick={() => choose(a.id)} className={`btn-line min-h-10 max-w-full gap-2 ${on ? 'tint font-bold' : ''}`} style={on ? { borderColor: 'var(--a)' } : undefined}>
+                      <span className="truncate">{audioLabel(a, i)}</span>
+                      {a.seconds !== null && <span className="text-[12px] font-normal opacity-70 tabular-nums">{formatDuration(a.seconds)}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <audio {...player.audioProps} />
             {(player.started || player.failed) && <PlayBar player={player} />}
           </>

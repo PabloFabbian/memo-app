@@ -67,32 +67,32 @@ describe('songs, audio, trash and link previews (pglite)', () => {
     const id = r.note!.id;
     expect(r.note?.hasAudio).toBe(false);
     const data = Buffer.from(Array.from({ length: 1000 }, (_, i) => i % 251));
-    const saved = await repo.saveAudio(id, 'audio/webm;codecs=opus', data, 75, none);
+    const saved = await repo.saveAudio(id, 'audio/webm;codecs=opus', data, 75, '', none);
     expect(saved.hasAudio).toBe(true);
     expect(saved.audioSeconds).toBe(75);
-    const source = await repo.getAudio(id, none);
-    expect(source).toEqual({ kind: 'local', mime: 'audio/webm', size: 1000 });
-    expect((await repo.readBlobRange(id, 'audio', 0, 999))?.equals(data)).toBe(true);
-    expect((await repo.readBlobRange(id, 'audio', 10, 19))?.equals(data.subarray(10, 20))).toBe(true);
-    expect((await repo.readBlobRange(id, 'audio', 990, 999))?.equals(data.subarray(990, 1000))).toBe(true);
-    const removed = await repo.removeAudio(id, none);
+    const source = await repo.getAudio(id, null, none);
+    expect(source).toEqual({ kind: 'local', audioId: 1, mime: 'audio/webm', size: 1000 });
+    expect((await repo.readBlobRange(id, 'audio:1', 0, 999))?.equals(data)).toBe(true);
+    expect((await repo.readBlobRange(id, 'audio:1', 10, 19))?.equals(data.subarray(10, 20))).toBe(true);
+    expect((await repo.readBlobRange(id, 'audio:1', 990, 999))?.equals(data.subarray(990, 1000))).toBe(true);
+    const removed = await repo.removeAudio(id, 1, none);
     expect(removed.hasAudio).toBe(false);
-    expect(await repo.getAudio(id, none)).toBeNull();
+    expect(await repo.getAudio(id, null, none)).toBeNull();
   });
 
   it('refuses audio that is too big, empty or not audio', async () => {
     const r = await repo.createNote({ clientId: 'a2', body: 'nota', source: 'web', unlocked: none });
-    await expect(repo.saveAudio(r.note!.id, 'audio/mpeg', bytes(4 * 1024 * 1024 + 1), null, none)).rejects.toMatchObject({ code: 'too_large' });
-    await expect(repo.saveAudio(r.note!.id, 'audio/mpeg', Buffer.alloc(0), null, none)).rejects.toMatchObject({ code: 'invalid' });
-    await expect(repo.saveAudio(r.note!.id, 'text/html', bytes(10), null, none)).rejects.toMatchObject({ code: 'invalid' });
-    const edge = await repo.saveAudio(r.note!.id, 'audio/mpeg', bytes(4 * 1024 * 1024), null, none);
+    await expect(repo.saveAudio(r.note!.id, 'audio/mpeg', bytes(4 * 1024 * 1024 + 1), null, '', none)).rejects.toMatchObject({ code: 'too_large' });
+    await expect(repo.saveAudio(r.note!.id, 'audio/mpeg', Buffer.alloc(0), null, '', none)).rejects.toMatchObject({ code: 'invalid' });
+    await expect(repo.saveAudio(r.note!.id, 'text/html', bytes(10), null, '', none)).rejects.toMatchObject({ code: 'invalid' });
+    const edge = await repo.saveAudio(r.note!.id, 'audio/mpeg', bytes(4 * 1024 * 1024), null, '', none);
     expect(edge.hasAudio).toBe(true);
   });
 
   it('deletes into a short-lived trash and restores with the same id, fields and audio', async () => {
     const r = await repo.createNote({ clientId: 'd1', body: '', source: 'web', folderId: musica, song: { title: 'Borrable', lyrics: 'letra', chords: 'Em' }, unlocked: none });
     const id = r.note!.id;
-    await repo.saveAudio(id, 'audio/ogg', bytes(500), 12, none);
+    await repo.saveAudio(id, 'audio/ogg', bytes(500), 12, '', none);
     await repo.deleteNote(id, none);
     expect((await repo.listNotes({ q: 'borrable', unlocked: none })).notes).toHaveLength(0);
     const back = await repo.restoreNote(id, none);
@@ -100,7 +100,7 @@ describe('songs, audio, trash and link previews (pglite)', () => {
     expect(back.song?.title).toBe('Borrable');
     expect(back.folderId).toBe(musica);
     expect(back.hasAudio).toBe(true);
-    expect((await repo.readBlobRange(id, 'audio', 0, 499))?.length).toBe(500);
+    expect((await repo.readBlobRange(id, 'audio:1', 0, 499))?.length).toBe(500);
     await expect(repo.restoreNote(id, none)).rejects.toMatchObject({ code: 'not_found' });
   });
 
@@ -109,7 +109,7 @@ describe('songs, audio, trash and link previews (pglite)', () => {
     const own = await repo.createFolder({ name: 'Temporal', unlocked: none });
     const r = await repo.createNote({ clientId: 'd2', body: 'a borrar', source: 'web', folderId: own.id, unlocked: none });
     const id = r.note!.id;
-    await repo.saveAudio(id, 'audio/ogg', bytes(100), null, none);
+    await repo.saveAudio(id, 'audio/ogg', bytes(100), null, '', none);
     await repo.deleteNote(id, none);
     await repo.deleteFolder(own.id, none);
     const restored = await repo.restoreNote(id, none);
@@ -196,9 +196,9 @@ describe('songs, audio, trash and link previews (pglite)', () => {
     const open = new Set([secret.id]);
     const r = await repo.createNote({ clientId: 'k1', body: 'https://ejemplo.com/priv', source: 'web', folderId: secret.id, unlocked: open });
     await repo.saveImage(r.note!.id, 'image/png', bytes(50), open);
-    await repo.saveAudio(r.note!.id, 'audio/mpeg', bytes(50), null, open);
+    await repo.saveAudio(r.note!.id, 'audio/mpeg', bytes(50), null, '', open);
     await expect(repo.getImage(r.note!.id, none)).rejects.toMatchObject({ code: 'locked' });
-    await expect(repo.getAudio(r.note!.id, none)).rejects.toMatchObject({ code: 'locked' });
+    await expect(repo.getAudio(r.note!.id, null, none)).rejects.toMatchObject({ code: 'locked' });
     await expect(repo.saveImage(r.note!.id, 'image/png', bytes(50), none)).rejects.toMatchObject({ code: 'locked' });
     await expect(repo.deleteNote(r.note!.id, none)).rejects.toMatchObject({ code: 'locked' });
   });

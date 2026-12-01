@@ -1,3 +1,4 @@
+import type { NoteAudio } from './audios';
 import type { LinkPreview } from './linkmeta';
 import type { MetricPoint } from './redes';
 import type { SongFields } from './song';
@@ -31,6 +32,7 @@ export interface NoteDto {
   eventHasTime: boolean;
   hasAudio: boolean;
   audioSeconds: number | null;
+  audios: NoteAudio[];
   song: SongFields | null;
   link: LinkPreview | null;
   reflection: string;

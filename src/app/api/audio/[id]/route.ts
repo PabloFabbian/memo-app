@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { audioBlobKind } from '@/lib/audios';
 import { asInt, fail, unlockedSet } from '@/lib/http';
 import { parseRange } from '@/lib/range';
 import { RepoError, getAudio, readBlobRange } from '@/lib/repo';
@@ -12,7 +13,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   try {
     const id = asInt((await ctx.params).id);
     if (id === null) throw new RepoError('invalid', 'id');
-    const source = await getAudio(id, await unlockedSet());
+    const source = await getAudio(id, asInt(req.nextUrl.searchParams.get('a')), await unlockedSet());
     if (!source) throw new RepoError('not_found', 'audio');
 
     if (source.kind === 'local') {
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       const base = { 'content-type': source.mime, 'cache-control': CACHE, 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff' };
       if (range === 'unsatisfiable') return new NextResponse(null, { status: 416, headers: { ...base, 'content-range': `bytes */${source.size}` } });
       const [start, end] = range ?? [0, source.size - 1];
-      const chunk = await readBlobRange(id, 'audio', start, end);
+      const chunk = await readBlobRange(id, audioBlobKind(source.audioId), start, end);
       if (!chunk) throw new RepoError('not_found', 'audio');
       const headers = new Headers({ ...base, 'content-length': String(chunk.length) });
       if (range) headers.set('content-range', `bytes ${start}-${end}/${source.size}`);

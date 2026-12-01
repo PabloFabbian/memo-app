@@ -91,10 +91,15 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 const uploadId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`).replace(/[^A-Za-z0-9_-]/g, '');
 
-async function putAudioDirect(id: number, blob: Blob, seconds: number | null): Promise<NoteDto> {
+async function putAudioDirect(id: number, blob: Blob, seconds: number | null, name: string): Promise<NoteDto> {
+  const params = new URLSearchParams();
+  if (seconds !== null) params.set('seconds', String(Math.round(seconds)));
+  if (name) params.set('name', name);
+  const text = params.toString();
+  const suffix = text ? `?${text}` : '';
   let res: Response;
   try {
-    res = await fetch(`/api/notes/${id}/audio${seconds !== null ? `?seconds=${Math.round(seconds)}` : ''}`, {
+    res = await fetch(`/api/notes/${id}/audio${suffix}`, {
       method: 'PUT',
       headers: { 'content-type': blob.type || 'audio/webm' },
       body: blob,
@@ -136,10 +141,10 @@ async function putAudioPart(id: number, upload: string, index: number, chunk: Bl
   throw last;
 }
 
-export async function putAudio(id: number, blob: Blob, seconds: number | null, onProgress?: (fraction: number) => void): Promise<NoteDto> {
+export async function putAudio(id: number, blob: Blob, seconds: number | null, name: string, onProgress?: (fraction: number) => void): Promise<NoteDto> {
   const mime = blob.type || 'audio/webm';
   if (blob.size <= AUDIO_DIRECT_MAX_BYTES) {
-    const note = await putAudioDirect(id, blob, seconds);
+    const note = await putAudioDirect(id, blob, seconds, name);
     onProgress?.(1);
     return note;
   }
@@ -152,7 +157,7 @@ export async function putAudio(id: number, blob: Blob, seconds: number | null, o
   }
   const done = await request<{ note: NoteDto }>(`/api/notes/${id}/audio/parts`, {
     method: 'POST',
-    body: JSON.stringify({ upload, parts, size: blob.size, mime, seconds: seconds !== null ? Math.round(seconds) : null }),
+    body: JSON.stringify({ upload, parts, size: blob.size, mime, seconds: seconds !== null ? Math.round(seconds) : null, name }),
   });
   onProgress?.(1);
   return done.note;
@@ -218,7 +223,10 @@ export async function putEntryImage(id: number, blob: Blob): Promise<EntryDto> {
   return data.entry;
 }
 
-export const deleteAudio = (id: number) => request<{ note: NoteDto }>(`/api/notes/${id}/audio`, { method: 'DELETE' }).then((r) => r.note);
+export const renameAudio = (id: number, audioId: number, name: string) =>
+  request<{ note: NoteDto }>(`/api/notes/${id}/audio`, { method: 'PATCH', body: JSON.stringify({ audio: audioId, name }) }).then((r) => r.note);
+
+export const deleteAudio = (id: number, audioId: number) => request<{ note: NoteDto }>(`/api/notes/${id}/audio?a=${audioId}`, { method: 'DELETE' }).then((r) => r.note);
 
 export const createFolder = (body: { name: string; parentId: number | null; color: string | null; password: string | null }) =>
   request<{ folders: FolderDto[] }>('/api/folders', { method: 'POST', body: JSON.stringify(body) }).then((r) => r.folders);

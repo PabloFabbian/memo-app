@@ -1,3 +1,4 @@
+import { AUDIO_MAX_COUNT } from '../audios';
 import { AUDIO_MAX_LABEL } from '../song';
 import { ApiError, NetworkError } from './api';
 
@@ -23,6 +24,7 @@ export function audioFailure(e: unknown, fallback: string): string {
   if (e instanceof NetworkError) return 'Sin conexión. Probá de nuevo cuando vuelva.';
   if (e instanceof ApiError) {
     if (e.status === 413 || e.code === 'too_large') return `El audio supera ${AUDIO_MAX_LABEL}.`;
+    if (e.status === 409) return `Una canción puede tener hasta ${AUDIO_MAX_COUNT} audios.`;
     if (e.code === 'locked') return 'La carpeta está bloqueada.';
     if (e.code === 'not_found') return 'La canción ya no existe.';
   }

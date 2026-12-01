@@ -17,6 +17,8 @@ export interface SongPlayerState {
 
 const finite = (value: number) => Number.isFinite(value) && value > 0;
 
+let sounding: HTMLAudioElement | null = null;
+
 export function useSongPlayer(src: string, seconds: number | null): SongPlayerState {
   const ref = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -63,7 +65,12 @@ export function useSongPlayer(src: string, seconds: number | null): SongPlayerSt
     ref,
     src,
     preload: 'none' as const,
-    onPlay: () => setPlaying(true),
+    onPlay: () => {
+      const audio = ref.current;
+      if (sounding && sounding !== audio) sounding.pause();
+      sounding = audio;
+      setPlaying(true);
+    },
     onPause: () => setPlaying(false),
     onEnded: () => {
       setPlaying(false);
@@ -87,8 +94,9 @@ export function useSongPlayer(src: string, seconds: number | null): SongPlayerSt
   return { audioProps, playing, started, failed, current, total, toggle, seek };
 }
 
-export function PlayButton({ player, seconds }: { player: SongPlayerState; seconds: number | null }) {
-  const label = player.playing ? 'Pausar audio' : 'Reproducir audio';
+export function PlayButton({ player, seconds, label: name }: { player: SongPlayerState; seconds: number | null; label?: string }) {
+  const base = player.playing ? 'Pausar audio' : 'Reproducir audio';
+  const label = name ? `${base}: ${name}` : base;
   return (
     <button
       type="button"
@@ -102,7 +110,7 @@ export function PlayButton({ player, seconds }: { player: SongPlayerState; secon
   );
 }
 
-export function PlayBar({ player }: { player: SongPlayerState }) {
+export function PlayBar({ player, label }: { player: SongPlayerState; label?: string }) {
   const total = player.total;
   const at = total === null ? player.current : Math.min(player.current, total);
   return (
@@ -116,7 +124,7 @@ export function PlayBar({ player }: { player: SongPlayerState }) {
           step={0.1}
           value={at}
           disabled={total === null}
-          aria-label="Posición del audio"
+          aria-label={label ? `Posición del audio: ${label}` : 'Posición del audio'}
           aria-valuetext={total === null ? formatDuration(Math.floor(at)) : `${formatDuration(Math.floor(at))} de ${formatDuration(Math.round(total))}`}
           onChange={(e) => player.seek(Number(e.target.value))}
           style={{ ['--p' as string]: `${total ? Math.min(100, (at / total) * 100) : 0}%` }}

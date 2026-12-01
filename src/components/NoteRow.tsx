@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { audioLabel, audioUrl } from '@/lib/audios';
 import { leadingChords } from '@/lib/chords';
 import { chordRows } from '@/lib/song';
 import { formatDuration, formatEvent, formatTime } from '@/lib/time';
@@ -189,17 +190,20 @@ export function NoteRow({
               )}
             </div>
           </div>
-          {note.hasAudio && (
-            <div className="mt-2 flex items-center gap-2 pl-0">
-              <audio controls preload="none" src={`/api/audio/${note.id}?v=${encodeURIComponent(note.updatedAt)}`} className="h-9 w-full max-w-xs" />
-              {note.audioSeconds !== null && (
-                <span className="inline-flex items-center gap-1 text-[12px] text-faint">
-                  <IconMic width={13} height={13} />
-                  {formatDuration(note.audioSeconds)}
-                </span>
-              )}
+          {note.audios.map((audio, i) => (
+            <div key={audio.id} className="mt-2 flex flex-col gap-1">
+              {note.audios.length > 1 && <span className="text-[12px] text-faint">{audioLabel(audio, i)}</span>}
+              <div className="flex items-center gap-2 pl-0">
+                <audio controls preload="none" src={audioUrl(note.id, audio.id, note.updatedAt)} className="h-9 w-full max-w-xs" />
+                {audio.seconds !== null && (
+                  <span className="inline-flex items-center gap-1 text-[12px] text-faint">
+                    <IconMic width={13} height={13} />
+                    {formatDuration(audio.seconds)}
+                  </span>
+                )}
+              </div>
             </div>
-          )}
+          ))}
         </div>
 
         <div className="fr">

@@ -1,4 +1,5 @@
 import { folderMode, isAside, lockedIds, scopeIds, subtreeIds, type FolderAccessRow } from './access';
+import { AUDIO_MAX_COUNT, audioBlobKind, cleanAudioName, parseAudios, publicAudio } from './audios';
 import { classify, customClientId, customCollectionId, customDisciplineId, type Classified } from './classify';
 import { parseEvent } from './events';
 import { REFLECTION_MAX } from './phrase';
@@ -72,6 +73,7 @@ function inGoals(folders: FolderRow[], id: number | null): boolean {
 const iso = (v: unknown): string => (v instanceof Date ? v : new Date(String(v))).toISOString();
 
 function toNote(r: Row): NoteDto {
+  const audios = parseAudios(r.audios).map(publicAudio);
   return {
     id: Number(r.id),
     clientId: String(r.client_id),
@@ -83,8 +85,9 @@ function toNote(r: Row): NoteDto {
     done: Boolean(r.done),
     eventAt: r.event_at ? iso(r.event_at) : null,
     eventHasTime: Boolean(r.event_has_time),
-    hasAudio: (r.audio_file_id !== null && r.audio_file_id !== undefined) || Boolean(r.audio_local),
-    audioSeconds: r.audio_seconds === null || r.audio_seconds === undefined ? null : Number(r.audio_seconds),
+    hasAudio: audios.length > 0,
+    audioSeconds: audios[0]?.seconds ?? null,
+    audios,
     song: parseSong(r.song),
     link: toPreview(parseStoredLink(r.link), Number(r.id), Date.parse(iso(r.updated_at))),
     reflection: typeof r.reflection === 'string' ? r.reflection : '',
@@ -95,10 +98,10 @@ function toNote(r: Row): NoteDto {
 }
 
 const NOTE_COLUMNS =
-  'id, client_id, body, folder_id, folder_source, source, is_task, done, event_at, event_has_time, audio_file_id, audio_seconds, audio_local, song, link, reflection, reviewed, created_at, updated_at';
+  'id, client_id, body, folder_id, folder_source, source, is_task, done, event_at, event_has_time, audios, song, link, reflection, reviewed, created_at, updated_at';
 
 const TRASH_COLUMNS =
-  'id, client_id, body, body_norm, folder_id, folder_source, source, is_task, done, event_at, event_has_time, audio_file_id, audio_seconds, audio_local, song, link, reflection, reviewed, created_at, updated_at, import_batch';
+  'id, client_id, body, body_norm, folder_id, folder_source, source, is_task, done, event_at, event_has_time, audios, song, link, reflection, reviewed, created_at, updated_at, import_batch';
 const TRASH_TTL_MS = 10 * 60 * 1000;
 const PURGE_EVERY_MS = 60 * 1000;
 let lastPurge = 0;
@@ -374,8 +377,8 @@ export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Prom
   const mode = folderMode(folders, folderId);
   const task = aside || mode === 'plain' ? false : mode === 'task' || c.isTask || inGoals(folders, folderId);
   const rows = await query(
-    `INSERT INTO notes (client_id, body, body_norm, folder_id, folder_source, source, is_task, event_at, event_has_time, audio_file_id, audio_seconds, created_at, updated_at, import_batch, song)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12,$13,$14::jsonb)
+    `INSERT INTO notes (client_id, body, body_norm, folder_id, folder_source, source, is_task, event_at, event_has_time, audios, created_at, updated_at, import_batch, song)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$11,$12,$13::jsonb)
      ON CONFLICT (client_id) DO NOTHING RETURNING ${NOTE_COLUMNS}`,
     [
       p.clientId,
@@ -387,8 +390,7 @@ export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Prom
       task,
       aside ? null : c.eventAt,
       aside ? false : c.eventHasTime,
-      p.audioFileId ?? null,
-      p.audioSeconds ?? null,
+      p.audioFileId ? JSON.stringify([{ id: 1, name: '', seconds: p.audioSeconds ?? null, size: 0, mime: 'audio/ogg', fileId: p.audioFileId }]) : '[]',
       when,
       p.importBatch ?? null,
       song ? JSON.stringify(song) : null,
@@ -575,7 +577,7 @@ export async function restoreNote(id: number, unlocked: ReadonlySet<number>): Pr
   return toNote(rows[0]);
 }
 
-type BlobKind = 'audio' | 'image';
+type BlobKind = 'image' | `audio:${number}`;
 
 async function putBlob(id: number, kind: BlobKind, mime: string, data: Buffer): Promise<void> {
   await query(
@@ -597,39 +599,69 @@ export async function readBlobRange(id: number, kind: BlobKind, start: number, e
   return rows[0] ? Buffer.from(String(rows[0].chunk), 'base64') : null;
 }
 
-export type AudioSource = { kind: 'telegram'; fileId: string } | { kind: 'local'; mime: string; size: number };
+export type AudioSource = { kind: 'telegram'; fileId: string } | { kind: 'local'; audioId: number; mime: string; size: number };
 
-export async function getAudio(id: number, unlocked: ReadonlySet<number>): Promise<AudioSource | null> {
+export async function getAudio(id: number, audioId: number | null, unlocked: ReadonlySet<number>): Promise<AudioSource | null> {
   const folders = await loadFolders();
-  const rows = await query(
-    `SELECT n.folder_id, n.audio_file_id, n.audio_local, b.mime, b.size FROM notes n
-     LEFT JOIN note_blobs b ON b.note_id = n.id AND b.kind = 'audio' WHERE n.id = $1`,
-    [id],
-  );
+  const rows = await query('SELECT folder_id, audios FROM notes WHERE id = $1', [id]);
   if (!rows[0]) return null;
   const folderId = rows[0].folder_id === null ? null : Number(rows[0].folder_id);
   if (folderId !== null && lockedIds(folders, unlocked).has(folderId)) throw new RepoError('locked', 'folder is locked');
-  if (rows[0].audio_local && rows[0].mime) return { kind: 'local', mime: String(rows[0].mime), size: Number(rows[0].size) };
-  const fileId = (rows[0].audio_file_id as string | null) ?? null;
-  return fileId ? { kind: 'telegram', fileId } : null;
+  const audios = parseAudios(rows[0].audios);
+  const audio = audioId === null ? audios[0] : audios.find((a) => a.id === audioId);
+  if (!audio) return null;
+  if (audio.fileId) return { kind: 'telegram', fileId: audio.fileId };
+  const blob = await query('SELECT mime, size FROM note_blobs WHERE note_id = $1 AND kind = $2', [id, audioBlobKind(audio.id)]);
+  return blob[0] ? { kind: 'local', audioId: audio.id, mime: String(blob[0].mime), size: Number(blob[0].size) } : null;
 }
 
 const AUDIO_TYPE = /^(audio\/[a-z0-9.+-]+|video\/(webm|mp4)|application\/ogg)$/;
 
-export async function saveAudio(id: number, mime: string, data: Buffer, seconds: number | null, unlocked: ReadonlySet<number>): Promise<NoteDto> {
+const clampSeconds = (seconds: number | null): number | null => (seconds !== null && Number.isFinite(seconds) ? Math.min(Math.max(Math.round(seconds), 0), 86400) : null);
+
+async function reserveAudio(id: number, audio: { name: string; seconds: number | null; size: number; mime: string }): Promise<{ note: NoteDto; audioId: number }> {
+  const rows = await query(
+    `UPDATE notes SET audios = audios || jsonb_build_array(jsonb_build_object(
+       'id', (SELECT COALESCE(max((e->>'id')::int), 0) + 1 FROM jsonb_array_elements(audios) AS e),
+       'name', $2::text, 'seconds', $3::int, 'size', $4::int, 'mime', $5::text, 'fileId', NULL::text)),
+       updated_at = now()
+     WHERE id = $1 AND jsonb_array_length(audios) < ${AUDIO_MAX_COUNT}
+     RETURNING ${NOTE_COLUMNS}`,
+    [id, audio.name, audio.seconds, audio.size, audio.mime],
+  );
+  if (!rows[0]) throw new RepoError('conflict', 'too many audios');
+  const note = toNote(rows[0]);
+  return { note, audioId: note.audios[note.audios.length - 1].id };
+}
+
+async function dropEntry(id: number, audioId: number): Promise<NoteDto | null> {
+  const rows = await query(
+    `UPDATE notes SET audios = (
+       SELECT COALESCE(jsonb_agg(e.value ORDER BY e.ordinality), '[]'::jsonb)
+       FROM jsonb_array_elements(audios) WITH ORDINALITY AS e(value, ordinality)
+       WHERE (e.value->>'id')::int <> $2),
+       updated_at = now()
+     WHERE id = $1 AND audios @> jsonb_build_array(jsonb_build_object('id', $2::int))
+     RETURNING ${NOTE_COLUMNS}`,
+    [id, audioId],
+  );
+  return rows[0] ? toNote(rows[0]) : null;
+}
+
+export async function saveAudio(id: number, mime: string, data: Buffer, seconds: number | null, name: string, unlocked: ReadonlySet<number>): Promise<NoteDto> {
   const type = mime.split(';')[0].trim().toLowerCase();
   if (!AUDIO_TYPE.test(type)) throw new RepoError('invalid', 'audio type');
   if (data.length === 0) throw new RepoError('invalid', 'empty audio');
   if (data.length > AUDIO_DIRECT_MAX_BYTES) throw new RepoError('too_large', 'audio too large');
   await assertNoteAccess(id, unlocked, await loadFolders());
-  await putBlob(id, 'audio', type, data);
-  return markAudio(id, seconds);
-}
-
-async function markAudio(id: number, seconds: number | null): Promise<NoteDto> {
-  const length = seconds !== null && Number.isFinite(seconds) ? Math.min(Math.max(Math.round(seconds), 0), 86400) : null;
-  const rows = await query(`UPDATE notes SET audio_local = true, audio_file_id = NULL, audio_seconds = $2, updated_at = now() WHERE id = $1 RETURNING ${NOTE_COLUMNS}`, [id, length]);
-  return toNote(rows[0]);
+  const { note, audioId } = await reserveAudio(id, { name: cleanAudioName(name), seconds: clampSeconds(seconds), size: data.length, mime: type });
+  try {
+    await putBlob(id, audioBlobKind(audioId), type, data);
+  } catch (error) {
+    await dropEntry(id, audioId);
+    throw error;
+  }
+  return note;
 }
 
 const STALE_PARTS = '6 hours';
@@ -654,6 +686,7 @@ export interface FinishAudio {
   size: number;
   mime: string;
   seconds: number | null;
+  name: string;
 }
 
 export async function finishAudio(id: number, f: FinishAudio, unlocked: ReadonlySet<number>): Promise<NoteDto> {
@@ -671,23 +704,45 @@ export async function finishAudio(id: number, f: FinishAudio, unlocked: Readonly
   );
   const have = found[0];
   if (!have || Number(have.n) !== f.parts || Number(have.first) !== 0 || Number(have.last) !== f.parts - 1 || Number(have.size) !== f.size) throw new RepoError('invalid', 'incomplete upload');
-  const stored = await query(
-    `INSERT INTO note_blobs (note_id, kind, mime, size, data)
-     SELECT $2::int, 'audio', $3::text, $4::int, string_agg(data, ''::bytea ORDER BY part) FROM audio_parts WHERE upload_id = $1 AND note_id = $2::int
-     ON CONFLICT (note_id, kind) DO UPDATE SET mime = EXCLUDED.mime, size = EXCLUDED.size, data = EXCLUDED.data, created_at = now()
-     RETURNING size`,
-    [f.upload, id, type, f.size],
-  );
-  if (!stored[0]) throw new RepoError('invalid', 'incomplete upload');
+  const { note, audioId } = await reserveAudio(id, { name: cleanAudioName(f.name), seconds: clampSeconds(f.seconds), size: f.size, mime: type });
+  try {
+    const stored = await query(
+      `INSERT INTO note_blobs (note_id, kind, mime, size, data)
+       SELECT $2::int, $5::text, $3::text, $4::int, string_agg(data, ''::bytea ORDER BY part) FROM audio_parts WHERE upload_id = $1 AND note_id = $2::int
+       ON CONFLICT (note_id, kind) DO UPDATE SET mime = EXCLUDED.mime, size = EXCLUDED.size, data = EXCLUDED.data, created_at = now()
+       RETURNING size`,
+      [f.upload, id, type, f.size, audioBlobKind(audioId)],
+    );
+    if (!stored[0]) throw new RepoError('invalid', 'incomplete upload');
+  } catch (error) {
+    await dropEntry(id, audioId);
+    throw error;
+  }
   await query('DELETE FROM audio_parts WHERE upload_id = $1', [f.upload]);
-  return markAudio(id, f.seconds);
+  return note;
 }
 
-export async function removeAudio(id: number, unlocked: ReadonlySet<number>): Promise<NoteDto> {
+export async function renameAudio(id: number, audioId: number, name: string, unlocked: ReadonlySet<number>): Promise<NoteDto> {
   await assertNoteAccess(id, unlocked, await loadFolders());
-  await dropBlob(id, 'audio');
-  const rows = await query(`UPDATE notes SET audio_local = false, audio_file_id = NULL, audio_seconds = NULL, updated_at = now() WHERE id = $1 RETURNING ${NOTE_COLUMNS}`, [id]);
+  const rows = await query(
+    `UPDATE notes SET audios = (
+       SELECT COALESCE(jsonb_agg(CASE WHEN (e.value->>'id')::int = $2 THEN jsonb_set(e.value, '{name}', to_jsonb($3::text)) ELSE e.value END ORDER BY e.ordinality), '[]'::jsonb)
+       FROM jsonb_array_elements(audios) WITH ORDINALITY AS e(value, ordinality)),
+       updated_at = now()
+     WHERE id = $1 AND audios @> jsonb_build_array(jsonb_build_object('id', $2::int))
+     RETURNING ${NOTE_COLUMNS}`,
+    [id, audioId, cleanAudioName(name)],
+  );
+  if (!rows[0]) throw new RepoError('not_found', 'audio');
   return toNote(rows[0]);
+}
+
+export async function removeAudio(id: number, audioId: number, unlocked: ReadonlySet<number>): Promise<NoteDto> {
+  await assertNoteAccess(id, unlocked, await loadFolders());
+  const note = await dropEntry(id, audioId);
+  if (!note) throw new RepoError('not_found', 'audio');
+  await dropBlob(id, audioBlobKind(audioId));
+  return note;
 }
 
 export async function saveImage(id: number, mime: string, data: Buffer, unlocked: ReadonlySet<number>): Promise<NoteDto> {

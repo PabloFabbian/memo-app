@@ -1156,6 +1156,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       eventHasTime: false,
       hasAudio: false,
       audioSeconds: null,
+      audios: [],
       song: null,
       link: null,
       reflection: '',

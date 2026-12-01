@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AUDIO_ACCEPT, audioTypeOf, titleFromFileName } from '@/lib/audioFile';
+import { AUDIO_NAME_MAX, audioCount, cleanAudioName } from '@/lib/audios';
 import * as api from '@/lib/client/api';
 import { ApiError } from '@/lib/client/api';
 import { audioFailure, durationOf, megabytes } from '@/lib/client/audio';
@@ -23,6 +24,7 @@ interface Item {
   file: File;
   type: string | null;
   title: string;
+  audioName: string;
   target: 'new' | number;
   seconds: number | null;
   probed: boolean;
@@ -36,7 +38,7 @@ interface Item {
 function makeItem(file: File, key: number): Item {
   const type = audioTypeOf(file);
   const invalid = !type ? 'No parece un archivo de audio.' : file.size === 0 ? 'El archivo está vacío.' : file.size > AUDIO_MAX_BYTES ? `Pesa ${megabytes(file.size)} y el máximo es ${AUDIO_MAX_LABEL}.` : null;
-  return { key, file, type, title: titleFromFileName(file.name), target: 'new', seconds: null, probed: invalid !== null, state: 'ready', progress: 0, error: null, note: null, invalid };
+  return { key, file, type, title: titleFromFileName(file.name), audioName: titleFromFileName(file.name).slice(0, AUDIO_NAME_MAX).trim(), target: 'new', seconds: null, probed: invalid !== null, state: 'ready', progress: 0, error: null, note: null, invalid };
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -129,7 +131,7 @@ export function AudioImportDialog({ appName, files, folderId, online, onClose, o
           patch(key, { note: result.note });
         }
         const blob = item.file.slice(0, item.file.size, item.type ?? 'audio/mpeg');
-        const note = await api.putAudio(id, blob, item.seconds, (fraction) => patch(key, { progress: fraction }));
+        const note = await api.putAudio(id, blob, item.seconds, item.target === 'new' ? '' : cleanAudioName(item.audioName), (fraction) => patch(key, { progress: fraction }));
         patch(key, { state: 'done', progress: 1, note });
       } catch (e) {
         patch(key, { state: 'error', error: audioFailure(e, 'No se pudo subir.') });
@@ -151,7 +153,7 @@ export function AudioImportDialog({ appName, files, folderId, online, onClose, o
   const pending = valid.filter((item) => item.state !== 'done');
   const failed = valid.some((item) => item.state === 'error');
   const position = valid.filter((item) => item.state === 'done' || item.state === 'sending').length;
-  const options = songs.map((note, i) => ({ id: note.id, label: songTitle(songOfNote(note), i), hasAudio: note.hasAudio }));
+  const options = songs.map((note, i) => ({ id: note.id, label: songTitle(songOfNote(note), i), count: note.audios.length }));
 
   const submitLabel = busy ? `Subiendo ${position} de ${valid.length}…` : failed ? `Reintentar ${plural(pending.length, 'audio', 'audios')}` : `Subir ${plural(pending.length, 'audio', 'audios')}`;
 
@@ -173,7 +175,7 @@ export function AudioImportDialog({ appName, files, folderId, online, onClose, o
 
         {items.length === 0 ? (
           <div className="flex flex-col gap-3">
-            <p className="m-0 text-[14px] leading-snug text-muted">Elegí uno o varios audios (hasta {AUDIO_MAX_LABEL} cada uno). Cada uno se guarda como una canción nueva, o como el audio de una que ya tengas.</p>
+            <p className="m-0 text-[14px] leading-snug text-muted">Elegí uno o varios audios (hasta {AUDIO_MAX_LABEL} cada uno). Cada uno se guarda como una canción nueva, o se suma como otro audio de una que ya tengas.</p>
             <button type="button" className={`${primaryButton} gap-2 self-start`} onClick={() => picker.current?.click()}>
               <IconUpload width={16} height={16} />
               Elegir archivos
@@ -212,7 +214,7 @@ export function AudioImportDialog({ appName, files, folderId, online, onClose, o
                           {options.map((o) => (
                             <option key={o.id} value={o.id}>
                               {o.label}
-                              {o.hasAudio ? ' (tiene audio)' : ''}
+                              {o.count > 0 ? ` (${audioCount(o.count)})` : ''}
                             </option>
                           ))}
                         </select>
@@ -223,7 +225,10 @@ export function AudioImportDialog({ appName, files, folderId, online, onClose, o
                           <input data-plain value={item.title} disabled={locked} maxLength={SONG_MAX.title} autoComplete="off" onChange={(e) => patch(item.key, { title: e.target.value })} className={fieldClass} placeholder="Nombre de la canción" />
                         </label>
                       ) : (
-                        target?.hasAudio && item.state !== 'done' && <p className="m-0 text-[12px] text-muted">Reemplaza el audio actual de «{target.label}».</p>
+                        <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
+                          Nombre del audio
+                          <input data-plain value={item.audioName} disabled={locked} maxLength={AUDIO_NAME_MAX} autoComplete="off" onChange={(e) => patch(item.key, { audioName: e.target.value })} className={fieldClass} placeholder={target ? `Otro audio de «${target.label}»` : 'Nombre del audio'} />
+                        </label>
                       )}
                       {item.state === 'sending' && (
                         <div className="flex flex-col gap-1.5">

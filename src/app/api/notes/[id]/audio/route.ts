@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { asInt, fail, unlockedSet } from '@/lib/http';
-import { RepoError, removeAudio, saveAudio } from '@/lib/repo';
+import { asInt, asString, fail, readJson, unlockedSet } from '@/lib/http';
+import { RepoError, removeAudio, renameAudio, saveAudio } from '@/lib/repo';
 import { AUDIO_DIRECT_MAX_BYTES } from '@/lib/song';
 
 export const dynamic = 'force-dynamic';
@@ -18,16 +18,34 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
     const id = await noteId(ctx);
     if (Number(req.headers.get('content-length') ?? 0) > AUDIO_DIRECT_MAX_BYTES) throw new RepoError('too_large', 'audio too large');
     const data = Buffer.from(await req.arrayBuffer());
-    const note = await saveAudio(id, req.headers.get('content-type') ?? '', data, asInt(req.nextUrl.searchParams.get('seconds')), await unlockedSet());
+    const params = req.nextUrl.searchParams;
+    const note = await saveAudio(id, req.headers.get('content-type') ?? '', data, asInt(params.get('seconds')), params.get('name') ?? '', await unlockedSet());
     return NextResponse.json({ note });
   } catch (e) {
     return fail(e);
   }
 }
 
-export async function DELETE(_req: NextRequest, ctx: Ctx) {
+export async function PATCH(req: NextRequest, ctx: Ctx) {
   try {
-    const note = await removeAudio(await noteId(ctx), await unlockedSet());
+    const id = await noteId(ctx);
+    const body = await readJson(req);
+    const audioId = asInt(body.audio);
+    const name = asString(body.name);
+    if (audioId === null || name === null) throw new RepoError('invalid', 'audio');
+    const note = await renameAudio(id, audioId, name, await unlockedSet());
+    return NextResponse.json({ note });
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function DELETE(req: NextRequest, ctx: Ctx) {
+  try {
+    const id = await noteId(ctx);
+    const audioId = asInt(req.nextUrl.searchParams.get('a'));
+    if (audioId === null) throw new RepoError('invalid', 'audio');
+    const note = await removeAudio(id, audioId, await unlockedSet());
     return NextResponse.json({ note });
   } catch (e) {
     return fail(e);

@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AUDIO_ACCEPT, audioTypeOf } from '@/lib/audioFile';
+import { AUDIO_ACCEPT, audioTypeOf, titleFromFileName } from '@/lib/audioFile';
+import { AUDIO_MAX_COUNT, AUDIO_NAME_MAX, audioLabel, audioUrl, cleanAudioName } from '@/lib/audios';
 import * as api from '@/lib/client/api';
 import { ApiError, NetworkError } from '@/lib/client/api';
-import { durationOf, megabytes } from '@/lib/client/audio';
+import { audioFailure, durationOf, megabytes } from '@/lib/client/audio';
 import { newClientId } from '@/lib/client/storage';
 import { prepareImage } from '@/lib/client/image';
 import type { EditorKind } from '@/lib/editor';
@@ -14,8 +15,9 @@ import { extractUrls } from '@/lib/text';
 import { formatDuration } from '@/lib/time';
 import type { NoteDto } from '@/lib/types';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
-import { IconMic, IconStop, IconUpload } from './icons';
+import { IconMic, IconStop, IconTrash, IconUpload } from './icons';
 import { LinkPreviewCard } from './LinkPreviewCard';
+import { PlayBar, PlayButton, useSongPlayer } from './SongPlayer';
 
 export interface EditorTarget {
   note: NoteDto | null;
@@ -111,22 +113,135 @@ function PlainEditor({ note, online, onClose, onSaved }: { note: NoteDto } & Pic
   );
 }
 
-type AudioChoice = { kind: 'keep' } | { kind: 'remove' } | { kind: 'new'; blob: Blob; seconds: number | null; url: string };
+interface SavedAudio {
+  key: string;
+  kind: 'saved';
+  id: number;
+  name: string;
+  original: string;
+  seconds: number | null;
+  size: number | null;
+  removed: boolean;
+}
 
-function AudioField({ note, value, onChange, disabled }: { note: NoteDto | null; value: AudioChoice; onChange: (next: AudioChoice) => void; disabled: boolean }) {
+interface FreshAudio {
+  key: string;
+  kind: 'new';
+  name: string;
+  blob: Blob;
+  seconds: number | null;
+  url: string;
+}
+
+type AudioItem = SavedAudio | FreshAudio;
+
+const savedItems = (note: NoteDto | null): AudioItem[] =>
+  (note?.audios ?? []).map((a) => ({ key: `s${a.id}`, kind: 'saved', id: a.id, name: a.name, original: a.name, seconds: a.seconds, size: a.size, removed: false }));
+
+const isKept = (item: AudioItem) => item.kind === 'new' || !item.removed;
+
+const renamed = (item: AudioItem) => item.kind === 'saved' && !item.removed && cleanAudioName(item.name) !== item.original;
+
+function AudioRow({
+  item,
+  position,
+  src,
+  disabled,
+  onRename,
+  onRemove,
+  onRestore,
+}: {
+  item: AudioItem;
+  position: number;
+  src: string;
+  disabled: boolean;
+  onRename: (name: string) => void;
+  onRemove: () => void;
+  onRestore: () => void;
+}) {
+  const player = useSongPlayer(src, item.seconds);
+  const label = audioLabel({ name: cleanAudioName(item.name) }, position);
+
+  if (item.kind === 'saved' && item.removed) {
+    return (
+      <li className="flex items-center justify-between gap-3 rounded-[var(--r)] border border-dashed border-line-strong px-3.5 py-3 text-[13px] text-muted">
+        <span className="min-w-0 truncate">«{label}» se quita al guardar.</span>
+        <button type="button" disabled={disabled} onClick={onRestore} className="flex-none underline underline-offset-2">
+          Deshacer
+        </button>
+      </li>
+    );
+  }
+
+  const size = item.kind === 'new' ? item.blob.size : item.size;
+  const meta = [item.kind === 'new' ? 'Nuevo' : null, item.seconds !== null ? formatDuration(item.seconds) : null, size !== null ? megabytes(size) : null, item.kind === 'new' ? 'se sube al guardar' : null]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <li className="flex flex-col gap-2 rounded-[var(--r)] border border-line p-3">
+      <div className="flex items-center gap-2.5">
+        <PlayButton player={player} seconds={item.seconds} label={label} />
+        <input
+          data-plain
+          value={item.name}
+          maxLength={AUDIO_NAME_MAX}
+          disabled={disabled}
+          autoComplete="off"
+          aria-label={`Nombre del audio ${position + 1}`}
+          placeholder={`Audio ${position + 1}`}
+          onChange={(e) => onRename(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            e.currentTarget.blur();
+          }}
+          className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2.5 py-2 text-[15px] font-medium text-fg placeholder:text-faint hover:border-line-strong focus:border-fg focus:outline-none"
+        />
+        <button
+          type="button"
+          aria-label={`Quitar ${label}`}
+          title="Quitar audio"
+          disabled={disabled}
+          onClick={onRemove}
+          className="grid h-10 w-10 flex-none place-items-center rounded-full text-muted hover:bg-surface hover:text-fg disabled:opacity-40"
+        >
+          <IconTrash width={18} height={18} />
+        </button>
+      </div>
+      <audio {...player.audioProps} aria-label={label} />
+      <PlayBar player={player} label={label} />
+      {meta && <span className="text-[12px] text-faint">{meta}</span>}
+    </li>
+  );
+}
+
+function AudioField({
+  note,
+  items,
+  disabled,
+  onAdd,
+  onRename,
+  onRemove,
+  onRestore,
+}: {
+  note: NoteDto | null;
+  items: AudioItem[];
+  disabled: boolean;
+  onAdd: (added: FreshAudio[]) => void;
+  onRename: (key: string, name: string) => void;
+  onRemove: (key: string) => void;
+  onRestore: (key: string) => void;
+}) {
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const session = useRef<{ recorder: MediaRecorder; stream: MediaStream } | null>(null);
   const alive = useRef(true);
-  const latest = useRef(value);
-  latest.current = value;
-
-  const swap = (next: AudioChoice) => {
-    if (value.kind === 'new') URL.revokeObjectURL(value.url);
-    onChange(next);
-  };
+  const counter = useRef(0);
+  const kept = items.filter(isKept).length;
+  const room = AUDIO_MAX_COUNT - kept;
 
   useEffect(() => {
     alive.current = true;
@@ -135,21 +250,43 @@ function AudioField({ note, value, onChange, disabled }: { note: NoteDto | null;
       const live = session.current;
       if (live && live.recorder.state === 'recording') live.recorder.stop();
       live?.stream.getTracks().forEach((t) => t.stop());
-      if (latest.current.kind === 'new') URL.revokeObjectURL(latest.current.url);
     };
   }, []);
 
-  const pick = async (file: File | undefined) => {
-    if (!file) return;
+  const fresh = (blob: Blob, seconds: number | null, name: string, url: string): FreshAudio => ({ key: `n${(counter.current += 1)}`, kind: 'new', name, blob, seconds, url });
+
+  const pick = async (files: FileList | null) => {
+    const list = Array.from(files ?? []);
+    if (list.length === 0) return;
     setError(null);
-    const type = audioTypeOf(file);
-    if (!type) return setError('Elegí un archivo de audio (mp3, m4a, wav, ogg…).');
-    if (file.size > AUDIO_MAX_BYTES) return setError(`El archivo pesa ${megabytes(file.size)} y el máximo es ${AUDIO_MAX_LABEL}.`);
-    const blob = file.slice(0, file.size, type);
-    const url = URL.createObjectURL(blob);
-    const seconds = await durationOf(url);
-    if (!alive.current) return URL.revokeObjectURL(url);
-    swap({ kind: 'new', blob, seconds, url });
+    const problems: string[] = [];
+    const added: FreshAudio[] = [];
+    for (const file of list) {
+      if (added.length >= room) {
+        problems.push(`Una canción puede tener hasta ${AUDIO_MAX_COUNT} audios.`);
+        break;
+      }
+      const type = audioTypeOf(file);
+      if (!type) {
+        problems.push(`«${file.name}» no parece un archivo de audio (mp3, m4a, wav, ogg…).`);
+        continue;
+      }
+      if (file.size === 0) {
+        problems.push(`«${file.name}» está vacío.`);
+        continue;
+      }
+      if (file.size > AUDIO_MAX_BYTES) {
+        problems.push(`«${file.name}» pesa ${megabytes(file.size)} y el máximo es ${AUDIO_MAX_LABEL}.`);
+        continue;
+      }
+      const blob = file.slice(0, file.size, type);
+      const url = URL.createObjectURL(blob);
+      const seconds = await durationOf(url);
+      added.push(fresh(blob, seconds, titleFromFileName(file.name).slice(0, AUDIO_NAME_MAX).trim(), url));
+    }
+    if (!alive.current) return added.forEach((item) => URL.revokeObjectURL(item.url));
+    if (added.length > 0) onAdd(added);
+    if (problems.length > 0) setError(problems.join(' '));
   };
 
   const start = async () => {
@@ -162,6 +299,7 @@ function AudioField({ note, value, onChange, disabled }: { note: NoteDto | null;
       return setError('No se pudo usar el micrófono. Revisá el permiso del navegador.');
     }
     if (!alive.current) return stream.getTracks().forEach((t) => t.stop());
+    const name = `Grabación ${kept + 1}`;
     const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm'].find((m) => MediaRecorder.isTypeSupported(m));
     const recorder = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 48000 });
     const chunks: Blob[] = [];
@@ -187,7 +325,7 @@ function AudioField({ note, value, onChange, disabled }: { note: NoteDto | null;
       const blob = new Blob(chunks, { type: (recorder.mimeType || mime || 'audio/webm').split(';')[0] });
       if (blob.size === 0) return setError('No se grabó nada. Probá de nuevo.');
       if (blob.size > AUDIO_MAX_BYTES) return setError(`La grabación supera ${AUDIO_MAX_LABEL}. Probá una más corta.`);
-      swap({ kind: 'new', blob, seconds: Math.max(1, Math.round((Date.now() - started) / 1000)), url: URL.createObjectURL(blob) });
+      onAdd([fresh(blob, Math.max(1, Math.round((Date.now() - started) / 1000)), name, URL.createObjectURL(blob))]);
     };
     session.current = { recorder, stream };
     recorder.start(1000);
@@ -200,25 +338,7 @@ function AudioField({ note, value, onChange, disabled }: { note: NoteDto | null;
     if (live && live.recorder.state === 'recording') live.recorder.stop();
   };
 
-  const existing = note?.hasAudio ?? false;
-  const heard = value.kind === 'keep' && existing;
-  const tools = (
-    <div className="flex flex-wrap gap-2">
-      <button type="button" className={`${quietButton} gap-2`} disabled={disabled} onClick={() => void start()}>
-        <IconMic width={16} height={16} />
-        {heard || value.kind === 'new' ? 'Grabar de nuevo' : 'Grabar'}
-      </button>
-      <button type="button" className={`${quietButton} gap-2`} disabled={disabled} onClick={() => picker.current?.click()}>
-        <IconUpload width={16} height={16} />
-        {heard || value.kind === 'new' ? 'Reemplazar archivo' : 'Subir archivo'}
-      </button>
-      {(heard || value.kind === 'new') && (
-        <button type="button" className={quietButton} disabled={disabled} onClick={() => swap(existing ? { kind: 'remove' } : { kind: 'keep' })}>
-          Quitar audio
-        </button>
-      )}
-    </div>
-  );
+  let position = -1;
 
   return (
     <div className="flex flex-col gap-3">
@@ -226,13 +346,33 @@ function AudioField({ note, value, onChange, disabled }: { note: NoteDto | null;
         ref={picker}
         type="file"
         hidden
+        multiple
         accept={AUDIO_ACCEPT}
         aria-label="Archivo de audio"
         onChange={(e) => {
-          void pick(e.target.files?.[0]);
+          void pick(e.target.files);
           e.target.value = '';
         }}
       />
+      {items.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          {items.map((item) => {
+            if (isKept(item)) position += 1;
+            return (
+              <AudioRow
+                key={item.key}
+                item={item}
+                position={Math.max(position, 0)}
+                src={item.kind === 'new' || !note ? (item.kind === 'new' ? item.url : '') : audioUrl(note.id, item.id, note.updatedAt)}
+                disabled={disabled}
+                onRename={(name) => onRename(item.key, name)}
+                onRemove={() => onRemove(item.key)}
+                onRestore={() => onRestore(item.key)}
+              />
+            );
+          })}
+        </ul>
+      )}
       {recording ? (
         <div className="flex items-center gap-3 rounded-lg border border-line-strong px-3 py-2.5">
           <span aria-hidden="true" className="recdot" />
@@ -244,36 +384,29 @@ function AudioField({ note, value, onChange, disabled }: { note: NoteDto | null;
             Detener
           </button>
         </div>
-      ) : value.kind === 'new' ? (
-        <>
-          <audio controls src={value.url} aria-label="Audio nuevo" className="h-10 w-full" />
-          <span className="text-[13px] text-muted">
-            Nuevo{value.seconds !== null ? ` · ${formatDuration(value.seconds)}` : ''} · {megabytes(value.blob.size)} · se sube al guardar
-          </span>
-          {tools}
-        </>
-      ) : heard && note ? (
-        <>
-          <audio controls preload="none" src={`/api/audio/${note.id}?v=${encodeURIComponent(note.updatedAt)}`} aria-label="Audio guardado" className="h-10 w-full" />
-          {tools}
-        </>
       ) : (
         <>
-          <p className="m-0 text-[13px] text-muted">{value.kind === 'remove' ? 'El audio se quita al guardar.' : 'Todavía no hay audio.'}</p>
-          {tools}
+          {kept === 0 && <p className="m-0 text-[13px] text-muted">Todavía no hay audios.</p>}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={`${quietButton} gap-2`} disabled={disabled || room <= 0} onClick={() => void start()}>
+              <IconMic width={16} height={16} />
+              Grabar
+            </button>
+            <button type="button" className={`${quietButton} gap-2`} disabled={disabled || room <= 0} onClick={() => picker.current?.click()}>
+              <IconUpload width={16} height={16} />
+              Subir archivos
+            </button>
+          </div>
         </>
-      )}
-      {value.kind === 'remove' && !recording && existing && (
-        <button type="button" className="self-start text-[13px] text-muted underline underline-offset-2" onClick={() => swap({ kind: 'keep' })}>
-          Deshacer quitar
-        </button>
       )}
       {error && (
         <p role="alert" className="m-0 text-[13px] font-medium" style={{ color: 'var(--danger)' }}>
           {error}
         </p>
       )}
-      <span className="text-[12px] text-faint">Hasta {AUDIO_MAX_LABEL} por canción. Los audios quedan guardados en tu base de datos.</span>
+      <span className="text-[12px] text-faint">
+        {room <= 0 ? `Llegaste al máximo de ${AUDIO_MAX_COUNT} audios por canción. ` : ''}Hasta {AUDIO_MAX_LABEL} por audio y {AUDIO_MAX_COUNT} audios por canción. Quedan guardados en tu base de datos.
+      </span>
       <span className="hidden text-[12px] text-faint pointer-coarse:block">En el celular, al elegir un archivo buscá «Audio» o «Archivos». «Grabadora» solo sirve para grabar de nuevo.</span>
     </div>
   );
@@ -285,14 +418,35 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
   const [title, setTitle] = useState(initial.title);
   const [lyrics, setLyrics] = useState(initial.lyrics);
   const [chords, setChords] = useState(initial.chords);
-  const [audio, setAudio] = useState<AudioChoice>({ kind: 'keep' });
+  const [audios, setAudios] = useState<AudioItem[]>(() => savedItems(note));
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(0);
+  const [stage, setStage] = useState<{ at: number; of: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const latest = useRef(audios);
+  latest.current = audios;
+
+  useEffect(
+    () => () => {
+      for (const item of latest.current) if (item.kind === 'new') URL.revokeObjectURL(item.url);
+    },
+    [],
+  );
 
   const draft = cleanSong({ title, lyrics, chords });
-  const changed = !note || draft.title !== initial.title || draft.lyrics !== initial.lyrics || draft.chords !== initial.chords || audio.kind !== 'keep';
+  const audioChanged = audios.some((item) => item.kind === 'new' || item.removed || renamed(item));
+  const fieldsChanged = !note || draft.title !== initial.title || draft.lyrics !== initial.lyrics || draft.chords !== initial.chords;
+  const changed = fieldsChanged || audioChanged;
   const ready = online && !busy && !isEmptySong(draft) && changed;
+
+  const addAudios = (added: FreshAudio[]) => setAudios((list) => [...list, ...added]);
+  const renameAudio = (key: string, name: string) => setAudios((list) => list.map((item) => (item.key === key ? { ...item, name } : item)));
+  const restoreAudio = (key: string) => setAudios((list) => list.map((item) => (item.key === key && item.kind === 'saved' ? { ...item, removed: false } : item)));
+  const removeAudio = (key: string) => {
+    const target = audios.find((item) => item.key === key);
+    if (target?.kind === 'new') URL.revokeObjectURL(target.url);
+    setAudios((list) => (target?.kind === 'new' ? list.filter((item) => item.key !== key) : list.map((item) => (item.key === key && item.kind === 'saved' ? { ...item, removed: true } : item))));
+  };
 
   const save = async () => {
     if (!ready) return;
@@ -301,7 +455,7 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
     let saved: NoteDto;
     try {
       if (note) {
-        saved = await api.patchSong(note.id, draft);
+        saved = fieldsChanged ? await api.patchSong(note.id, draft) : note;
       } else {
         const result = await api.postSong({ clientId: newClientId(), folderId: target.folderId, createdAt: new Date().toISOString(), song: draft });
         if (!result.note) throw new ApiError(423, 'locked');
@@ -313,11 +467,17 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
       return;
     }
     const created = !note;
+    const uploads = audios.filter((item): item is FreshAudio => item.kind === 'new');
     try {
-      if (audio.kind === 'new') saved = await api.putAudio(saved.id, audio.blob, audio.seconds, setSent);
-      else if (audio.kind === 'remove' && saved.hasAudio) saved = await api.deleteAudio(saved.id);
+      for (const item of audios) if (item.kind === 'saved' && item.removed) saved = await api.deleteAudio(saved.id, item.id);
+      for (const item of audios) if (item.kind === 'saved' && renamed(item)) saved = await api.renameAudio(saved.id, item.id, cleanAudioName(item.name));
+      for (const [index, item] of uploads.entries()) {
+        setStage({ at: index + 1, of: uploads.length });
+        setSent(0);
+        saved = await api.putAudio(saved.id, item.blob, item.seconds, cleanAudioName(item.name), setSent);
+      }
     } catch (e) {
-      onSaved(saved, { created, warning: `Se guardó la canción, pero el audio no: ${failure(e, 'falló la subida.').replace(/\.$/, '')}.` });
+      onSaved(saved, { created, warning: `Se guardó la canción, pero no todos los audios: ${audioFailure(e, 'falló la subida.').replace(/\.$/, '')}.` });
       return;
     }
     onSaved(saved, { created });
@@ -362,8 +522,8 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
           <span className="text-[12px] font-normal text-faint">Separalos con espacios. Una línea por parte si querés.</span>
         </label>
         <div className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-medium text-muted">Audio</span>
-          <AudioField note={note} value={audio} onChange={setAudio} disabled={busy} />
+          <span className="text-[13px] font-medium text-muted">Audios</span>
+          <AudioField note={note} items={audios} disabled={busy} onAdd={addAudios} onRename={renameAudio} onRemove={removeAudio} onRestore={restoreAudio} />
         </div>
         {!online && <p className="m-0 text-[13px] text-muted">Necesitás conexión para guardar canciones.</p>}
         {error && (
@@ -373,7 +533,7 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
         )}
         <div className="flex gap-2">
           <button type="submit" disabled={!ready} className={`${primaryButton} flex-1`}>
-            {busy ? (audio.kind === 'new' ? `Subiendo…${sent > 0 && sent < 1 ? ` ${Math.round(sent * 100)} %` : ''}` : 'Guardando…') : note ? 'Guardar' : 'Crear canción'}
+            {busy ? (stage ? `Subiendo${stage.of > 1 ? ` ${stage.at} de ${stage.of}` : ''}…${sent > 0 && sent < 1 ? ` ${Math.round(sent * 100)} %` : ''}` : 'Guardando…') : note ? 'Guardar' : 'Crear canción'}
           </button>
           <button type="button" onClick={onClose} className={quietButton}>
             Cancelar

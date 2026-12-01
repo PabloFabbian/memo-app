@@ -232,4 +232,19 @@ export const MIGRATIONS: string[][] = [
       updated_at timestamptz NOT NULL DEFAULT now()
     )`,
   ],
+  [
+    `ALTER TABLE notes ADD COLUMN IF NOT EXISTS audios jsonb NOT NULL DEFAULT '[]'::jsonb`,
+    `ALTER TABLE notes_trash ADD COLUMN IF NOT EXISTS audios jsonb NOT NULL DEFAULT '[]'::jsonb`,
+    `UPDATE notes n SET audios = jsonb_build_array(jsonb_build_object('id', 1, 'name', '', 'seconds', n.audio_seconds, 'size', b.size, 'mime', b.mime, 'fileId', NULL::text))
+     FROM note_blobs b
+     WHERE b.note_id = n.id AND b.kind IN ('audio', 'audio:1') AND n.audio_local AND n.audios = '[]'::jsonb`,
+    `UPDATE notes SET audios = jsonb_build_array(jsonb_build_object('id', 1, 'name', '', 'seconds', audio_seconds, 'size', 0, 'mime', 'audio/ogg', 'fileId', audio_file_id))
+     WHERE audio_file_id IS NOT NULL AND audios = '[]'::jsonb`,
+    `UPDATE notes_trash t SET audios = jsonb_build_array(jsonb_build_object('id', 1, 'name', '', 'seconds', t.audio_seconds, 'size', b.size, 'mime', b.mime, 'fileId', NULL::text))
+     FROM note_blobs b
+     WHERE b.note_id = t.id AND b.kind IN ('audio', 'audio:1') AND t.audio_local AND t.audios = '[]'::jsonb`,
+    `UPDATE notes_trash SET audios = jsonb_build_array(jsonb_build_object('id', 1, 'name', '', 'seconds', audio_seconds, 'size', 0, 'mime', 'audio/ogg', 'fileId', audio_file_id))
+     WHERE audio_file_id IS NOT NULL AND audios = '[]'::jsonb`,
+    `UPDATE note_blobs SET kind = 'audio:1' WHERE kind = 'audio'`,
+  ],
 ];

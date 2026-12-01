@@ -32,7 +32,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const body = await readJson(req);
     const note = await finishAudio(
       id,
-      { upload: asString(body.upload) ?? '', parts: asInt(body.parts) ?? 0, size: asInt(body.size) ?? 0, mime: asString(body.mime) ?? '', seconds: asInt(body.seconds) },
+      { upload: asString(body.upload) ?? '', parts: asInt(body.parts) ?? 0, size: asInt(body.size) ?? 0, mime: asString(body.mime) ?? '', seconds: asInt(body.seconds), name: asString(body.name) ?? '' },
       await unlockedSet(),
     );
     return NextResponse.json({ note });

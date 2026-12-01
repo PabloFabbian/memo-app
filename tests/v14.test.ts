@@ -110,24 +110,30 @@ describe('chunked audio upload (pglite)', () => {
     await repo.saveAudioPart(id, up, 2, c, none);
     await repo.saveAudioPart(id, up, 0, a, none);
     await repo.saveAudioPart(id, up, 1, b, none);
-    const note = await repo.finishAudio(id, { upload: up, parts: 3, size: 2500, mime: 'audio/mpeg', seconds: 61 }, none);
+    const note = await repo.finishAudio(id, { upload: up, parts: 3, size: 2500, mime: 'audio/mpeg', seconds: 61, name: '' }, none);
     expect(note.hasAudio).toBe(true);
     expect(note.audioSeconds).toBe(61);
-    expect(await repo.getAudio(id, none)).toEqual({ kind: 'local', mime: 'audio/mpeg', size: 2500 });
-    expect((await repo.readBlobRange(id, 'audio', 0, 2499))?.equals(Buffer.concat([a, b, c]))).toBe(true);
-    expect((await repo.readBlobRange(id, 'audio', 990, 1009))?.equals(Buffer.concat([a.subarray(990), b.subarray(0, 10)]))).toBe(true);
+    expect(await repo.getAudio(id, null, none)).toEqual({ kind: 'local', audioId: 1, mime: 'audio/mpeg', size: 2500 });
+    expect((await repo.readBlobRange(id, 'audio:1', 0, 2499))?.equals(Buffer.concat([a, b, c]))).toBe(true);
+    expect((await repo.readBlobRange(id, 'audio:1', 990, 1009))?.equals(Buffer.concat([a.subarray(990), b.subarray(0, 10)]))).toBe(true);
     expect(await staged(up)).toBe(0);
   });
 
-  it('replaces audio that was already there', async () => {
+  it('adds the assembled audio next to the one that was already there', async () => {
     const id = await song('Con audio viejo');
-    await repo.saveAudio(id, 'audio/ogg', filled(300, 9), 5, none);
+    await repo.saveAudio(id, 'audio/ogg', filled(300, 9), 5, '', none);
     const up = upload();
     await repo.saveAudioPart(id, up, 0, filled(700, 4), none);
-    const note = await repo.finishAudio(id, { upload: up, parts: 1, size: 700, mime: 'audio/mp4', seconds: null }, none);
-    expect(note.audioSeconds).toBeNull();
-    expect(await repo.getAudio(id, none)).toEqual({ kind: 'local', mime: 'audio/mp4', size: 700 });
-    expect((await repo.readBlobRange(id, 'audio', 0, 699))?.equals(filled(700, 4))).toBe(true);
+    const note = await repo.finishAudio(id, { upload: up, parts: 1, size: 700, mime: 'audio/mp4', seconds: null, name: 'Toma 2' }, none);
+    expect(note.audios.map((a) => [a.id, a.name, a.seconds, a.size])).toEqual([
+      [1, '', 5, 300],
+      [2, 'Toma 2', null, 700],
+    ]);
+    expect(note.audioSeconds).toBe(5);
+    expect(await repo.getAudio(id, 2, none)).toEqual({ kind: 'local', audioId: 2, mime: 'audio/mp4', size: 700 });
+    expect((await repo.readBlobRange(id, 'audio:2', 0, 699))?.equals(filled(700, 4))).toBe(true);
+    expect(await repo.getAudio(id, 1, none)).toEqual({ kind: 'local', audioId: 1, mime: 'audio/ogg', size: 300 });
+    expect((await repo.readBlobRange(id, 'audio:1', 0, 299))?.equals(filled(300, 9))).toBe(true);
   });
 
   it('lets a part be sent again and keeps the latest copy', async () => {
@@ -135,24 +141,25 @@ describe('chunked audio upload (pglite)', () => {
     const up = upload();
     await repo.saveAudioPart(id, up, 0, filled(100, 1), none);
     await repo.saveAudioPart(id, up, 0, filled(100, 8), none);
-    await repo.finishAudio(id, { upload: up, parts: 1, size: 100, mime: 'audio/wav', seconds: 2 }, none);
-    expect((await repo.readBlobRange(id, 'audio', 0, 99))?.equals(filled(100, 8))).toBe(true);
+    await repo.finishAudio(id, { upload: up, parts: 1, size: 100, mime: 'audio/wav', seconds: 2, name: '' }, none);
+    expect((await repo.readBlobRange(id, 'audio:1', 0, 99))?.equals(filled(100, 8))).toBe(true);
   });
 
-  it('refuses to finish an incomplete or inconsistent upload and keeps the old audio', async () => {
+  it('refuses to finish an incomplete or inconsistent upload and leaves the audios as they were', async () => {
     const id = await song('Incompleta');
-    await repo.saveAudio(id, 'audio/ogg', filled(50, 5), 3, none);
+    await repo.saveAudio(id, 'audio/ogg', filled(50, 5), 3, '', none);
     const up = upload();
     await repo.saveAudioPart(id, up, 0, filled(100, 1), none);
     await repo.saveAudioPart(id, up, 2, filled(100, 3), none);
-    await expect(repo.finishAudio(id, { upload: up, parts: 3, size: 300, mime: 'audio/mpeg', seconds: null }, none)).rejects.toMatchObject({ code: 'invalid' });
-    await expect(repo.finishAudio(id, { upload: up, parts: 2, size: 200, mime: 'audio/mpeg', seconds: null }, none)).rejects.toMatchObject({ code: 'invalid' });
+    await expect(repo.finishAudio(id, { upload: up, parts: 3, size: 300, mime: 'audio/mpeg', seconds: null, name: '' }, none)).rejects.toMatchObject({ code: 'invalid' });
+    await expect(repo.finishAudio(id, { upload: up, parts: 2, size: 200, mime: 'audio/mpeg', seconds: null, name: '' }, none)).rejects.toMatchObject({ code: 'invalid' });
     await repo.saveAudioPart(id, up, 1, filled(100, 2), none);
-    await expect(repo.finishAudio(id, { upload: up, parts: 3, size: 299, mime: 'audio/mpeg', seconds: null }, none)).rejects.toMatchObject({ code: 'invalid' });
-    expect(await repo.getAudio(id, none)).toEqual({ kind: 'local', mime: 'audio/ogg', size: 50 });
-    const done = await repo.finishAudio(id, { upload: up, parts: 3, size: 300, mime: 'audio/mpeg', seconds: null }, none);
-    expect(done.hasAudio).toBe(true);
-    expect(await repo.getAudio(id, none)).toEqual({ kind: 'local', mime: 'audio/mpeg', size: 300 });
+    await expect(repo.finishAudio(id, { upload: up, parts: 3, size: 299, mime: 'audio/mpeg', seconds: null, name: '' }, none)).rejects.toMatchObject({ code: 'invalid' });
+    expect((await repo.listNotes({ q: 'Incompleta', unlocked: none })).notes[0].audios).toHaveLength(1);
+    expect(await repo.getAudio(id, null, none)).toEqual({ kind: 'local', audioId: 1, mime: 'audio/ogg', size: 50 });
+    const done = await repo.finishAudio(id, { upload: up, parts: 3, size: 300, mime: 'audio/mpeg', seconds: null, name: '' }, none);
+    expect(done.audios).toHaveLength(2);
+    expect(await repo.getAudio(id, 2, none)).toEqual({ kind: 'local', audioId: 2, mime: 'audio/mpeg', size: 300 });
   });
 
   it('does not let another note claim the parts of an upload', async () => {
@@ -160,8 +167,8 @@ describe('chunked audio upload (pglite)', () => {
     const thief = await song('Otra');
     const up = upload();
     await repo.saveAudioPart(owner, up, 0, filled(100, 1), none);
-    await expect(repo.finishAudio(thief, { upload: up, parts: 1, size: 100, mime: 'audio/mpeg', seconds: null }, none)).rejects.toMatchObject({ code: 'invalid' });
-    expect(await repo.getAudio(thief, none)).toBeNull();
+    await expect(repo.finishAudio(thief, { upload: up, parts: 1, size: 100, mime: 'audio/mpeg', seconds: null, name: '' }, none)).rejects.toMatchObject({ code: 'invalid' });
+    expect(await repo.getAudio(thief, null, none)).toBeNull();
   });
 
   it('validates the upload id, part numbers, sizes and type', async () => {
@@ -173,12 +180,12 @@ describe('chunked audio upload (pglite)', () => {
     await expect(repo.saveAudioPart(id, up, 0, Buffer.alloc(0), none)).rejects.toMatchObject({ code: 'invalid' });
     await expect(repo.saveAudioPart(id, up, 0, filled(AUDIO_DIRECT_MAX_BYTES + 1, 1), none)).rejects.toMatchObject({ code: 'too_large' });
     await repo.saveAudioPart(id, up, 0, filled(10, 1), none);
-    await expect(repo.finishAudio(id, { upload: up, parts: 1, size: 10, mime: 'text/html', seconds: null }, none)).rejects.toMatchObject({ code: 'invalid' });
-    await expect(repo.finishAudio(id, { upload: up, parts: 0, size: 10, mime: 'audio/mpeg', seconds: null }, none)).rejects.toMatchObject({ code: 'invalid' });
-    await expect(repo.finishAudio(id, { upload: up, parts: AUDIO_MAX_PARTS + 1, size: 10, mime: 'audio/mpeg', seconds: null }, none)).rejects.toMatchObject({ code: 'invalid' });
-    await expect(repo.finishAudio(id, { upload: up, parts: 1, size: 0, mime: 'audio/mpeg', seconds: null }, none)).rejects.toMatchObject({ code: 'invalid' });
-    await expect(repo.finishAudio(id, { upload: up, parts: 1, size: AUDIO_MAX_BYTES + 1, mime: 'audio/mpeg', seconds: null }, none)).rejects.toMatchObject({ code: 'too_large' });
-    await expect(repo.finishAudio(id, { upload: 'no valido!', parts: 1, size: 10, mime: 'audio/mpeg', seconds: null }, none)).rejects.toMatchObject({ code: 'invalid' });
+    await expect(repo.finishAudio(id, { upload: up, parts: 1, size: 10, mime: 'text/html', seconds: null, name: '' }, none)).rejects.toMatchObject({ code: 'invalid' });
+    await expect(repo.finishAudio(id, { upload: up, parts: 0, size: 10, mime: 'audio/mpeg', seconds: null, name: '' }, none)).rejects.toMatchObject({ code: 'invalid' });
+    await expect(repo.finishAudio(id, { upload: up, parts: AUDIO_MAX_PARTS + 1, size: 10, mime: 'audio/mpeg', seconds: null, name: '' }, none)).rejects.toMatchObject({ code: 'invalid' });
+    await expect(repo.finishAudio(id, { upload: up, parts: 1, size: 0, mime: 'audio/mpeg', seconds: null, name: '' }, none)).rejects.toMatchObject({ code: 'invalid' });
+    await expect(repo.finishAudio(id, { upload: up, parts: 1, size: AUDIO_MAX_BYTES + 1, mime: 'audio/mpeg', seconds: null, name: '' }, none)).rejects.toMatchObject({ code: 'too_large' });
+    await expect(repo.finishAudio(id, { upload: 'no valido!', parts: 1, size: 10, mime: 'audio/mpeg', seconds: null, name: '' }, none)).rejects.toMatchObject({ code: 'invalid' });
   });
 
   it('refuses parts for notes in locked folders and for notes that do not exist', async () => {
@@ -188,7 +195,7 @@ describe('chunked audio upload (pglite)', () => {
     const up = upload();
     await repo.saveAudioPart(id, up, 0, filled(10, 1), open);
     await expect(repo.saveAudioPart(id, up, 1, filled(10, 1), none)).rejects.toMatchObject({ code: 'locked' });
-    await expect(repo.finishAudio(id, { upload: up, parts: 1, size: 10, mime: 'audio/mpeg', seconds: null }, none)).rejects.toMatchObject({ code: 'locked' });
+    await expect(repo.finishAudio(id, { upload: up, parts: 1, size: 10, mime: 'audio/mpeg', seconds: null, name: '' }, none)).rejects.toMatchObject({ code: 'locked' });
     await expect(repo.saveAudioPart(987654, upload(), 0, filled(10, 1), none)).rejects.toMatchObject({ code: 'not_found' });
   });
 
@@ -209,21 +216,21 @@ describe('chunked audio upload (pglite)', () => {
       const size = Math.min(AUDIO_PART_BYTES, AUDIO_MAX_BYTES - index * AUDIO_PART_BYTES);
       await repo.saveAudioPart(id, up, index, filled(size, (index % 250) + 1), none);
     }
-    const note = await repo.finishAudio(id, { upload: up, parts: count, size: AUDIO_MAX_BYTES, mime: 'audio/wav', seconds: 120 }, none);
+    const note = await repo.finishAudio(id, { upload: up, parts: count, size: AUDIO_MAX_BYTES, mime: 'audio/wav', seconds: 120, name: '' }, none);
     expect(note.hasAudio).toBe(true);
-    expect(await repo.getAudio(id, none)).toEqual({ kind: 'local', mime: 'audio/wav', size: AUDIO_MAX_BYTES });
+    expect(await repo.getAudio(id, null, none)).toEqual({ kind: 'local', audioId: 1, mime: 'audio/wav', size: AUDIO_MAX_BYTES });
     const edge = AUDIO_PART_BYTES * 2;
-    const around = await repo.readBlobRange(id, 'audio', edge - 2, edge + 1);
+    const around = await repo.readBlobRange(id, 'audio:1', edge - 2, edge + 1);
     expect(Array.from(around ?? [])).toEqual([2, 2, 3, 3]);
-    const tail = await repo.readBlobRange(id, 'audio', AUDIO_MAX_BYTES - 1, AUDIO_MAX_BYTES - 1);
+    const tail = await repo.readBlobRange(id, 'audio:1', AUDIO_MAX_BYTES - 1, AUDIO_MAX_BYTES - 1);
     expect(tail?.[0]).toBe(((count - 1) % 250) + 1);
     expect(await staged(up)).toBe(0);
   }, 60000);
 
   it('keeps the single-request path limited to 4 MiB', async () => {
     const id = await song('Directo');
-    await expect(repo.saveAudio(id, 'audio/mpeg', filled(AUDIO_DIRECT_MAX_BYTES + 1, 1), null, none)).rejects.toMatchObject({ code: 'too_large' });
-    const ok = await repo.saveAudio(id, 'audio/mpeg', filled(AUDIO_DIRECT_MAX_BYTES, 1), null, none);
+    await expect(repo.saveAudio(id, 'audio/mpeg', filled(AUDIO_DIRECT_MAX_BYTES + 1, 1), null, '', none)).rejects.toMatchObject({ code: 'too_large' });
+    const ok = await repo.saveAudio(id, 'audio/mpeg', filled(AUDIO_DIRECT_MAX_BYTES, 1), null, '', none);
     expect(ok.hasAudio).toBe(true);
   });
 });

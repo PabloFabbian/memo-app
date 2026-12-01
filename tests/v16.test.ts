@@ -349,8 +349,8 @@ describe('schema and seed', () => {
     expect(text).toContain("'proyectos'");
   });
 
-  it('is the last group, so older upgrades are untouched', () => {
-    expect(MIGRATIONS[MIGRATIONS.length - 1]).toBe(group);
+  it('keeps its place in the list, so older upgrades are untouched', () => {
+    expect(MIGRATIONS.indexOf(group)).toBe(13);
   });
 
   it('seeds the section last, with its accent', () => {
