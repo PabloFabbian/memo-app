@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import { pickedIds, todayOf } from '@/lib/client/picks';
 import { stripMarks } from '@/lib/format';
 import { shortDay } from '@/lib/time';
-import type { FolderDto, GoalListDto, NoteDto, ObjetivosDto } from '@/lib/types';
+import type { FolderDto, GoalHistoryDay, GoalListDto, NoteDto, ObjetivosDto, PickDto } from '@/lib/types';
 import { IconBack, IconCheck, IconPlus, IconSearch, IconTarget } from './icons';
 import { Inline } from './Rich';
 import { SwipeRow } from './SwipeRow';
@@ -17,6 +18,8 @@ export interface ObjetivosProps {
   online: boolean;
   queued: Record<number, string[]>;
   onToggle: (note: NoteDto) => void;
+  onPick: (note: NoteDto) => void;
+  onUnpick: (pick: PickDto) => void;
   onEdit: (note: NoteDto) => void;
   onDelete: (note: NoteDto) => void;
   onAdd: (folderId: number, body: string) => void;
@@ -27,6 +30,60 @@ export interface ObjetivosProps {
 
 const firstLine = (text: string) => text.split('\n')[0];
 const MAX_SEGMENTS = 24;
+const HISTORY_VISIBLE = 7;
+
+function History({ days, accent }: { days: GoalHistoryDay[]; accent: string }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? days : days.slice(0, HISTORY_VISIBLE);
+  const completeDays = days.filter((d) => d.complete).length;
+  const goalsDone = days.reduce((sum, d) => sum + d.done, 0);
+  return (
+    <section aria-labelledby="history-title" className="flex flex-col gap-4 rounded-[var(--r)] border border-line p-5 md:p-6" style={{ ['--a' as string]: accent }}>
+      <div className="flex flex-col gap-1">
+        <h2 id="history-title" className="text-[17px] leading-tight font-bold tracking-tight">
+          Historial
+        </h2>
+        <span className="text-[13px] text-muted">
+          {days.length === 0
+            ? 'Acá quedan los objetivos que cumplís en Hoy, día por día.'
+            : `${goalsDone} ${goalsDone === 1 ? 'objetivo cumplido' : 'objetivos cumplidos'} · ${completeDays} ${completeDays === 1 ? 'día completo' : 'días completos'} en los últimos 60 días`}
+        </span>
+      </div>
+      {days.length > 0 && (
+        <ol className="hist">
+          {shown.map((d) => (
+            <li key={d.day} className="flex flex-col gap-1.5 border-t border-line pt-3 first:border-t-0 first:pt-0">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[15px] font-bold">{d.label}</span>
+                <span className={`flex items-center gap-1.5 text-[13px] ${d.complete ? 'ink font-bold' : 'text-muted'}`}>
+                  {d.complete && <IconCheck width={14} height={14} strokeWidth={3} />}
+                  {d.complete ? 'Día completo' : `${d.done}/${d.total}`}
+                </span>
+              </div>
+              <ul className="flex flex-col gap-1">
+                {d.items.map((item, i) => (
+                  <li key={i} className="flex items-start gap-2 text-[14px] leading-snug">
+                    <span className="mt-[7px] h-2 w-2 flex-none rounded-full" style={{ background: item.done ? item.color : 'transparent', border: `1.5px solid ${item.color}` }} aria-hidden="true" />
+                    <span className={`min-w-0 flex-1 break-words ${item.done ? '' : 'text-faint line-through'}`}>
+                      <Inline text={firstLine(item.body)} />
+                      <span className="text-muted"> · {item.listName}</span>
+                      {!item.done && <span className="sr-only"> (sin cumplir)</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      )}
+      {days.length > HISTORY_VISIBLE && (
+        <button type="button" className="self-start text-[13px] text-muted underline underline-offset-2" aria-expanded={all} onClick={() => setAll((v) => !v)}>
+          {all ? 'Ver menos' : `Ver los ${days.length} días`}
+        </button>
+      )}
+    </section>
+  );
+}
 
 function Segments({ done, total, height }: { done: number; total: number; height: number }) {
   if (total === 0) return <span className="gbar" aria-hidden="true" style={{ height }} />;
@@ -46,6 +103,41 @@ function Segments({ done, total, height }: { done: number; total: number; height
   );
 }
 
+interface PickMarkProps {
+  note: NoteDto;
+  pick: PickDto | undefined;
+  picked: boolean;
+  online: boolean;
+  onPick: (note: NoteDto) => void;
+  onUnpick: (pick: PickDto) => void;
+}
+
+function PickMark({ note, pick, picked, online, onPick, onUnpick }: PickMarkProps) {
+  const label = stripMarks(firstLine(note.body));
+  if (note.done) {
+    return picked ? (
+      <span className="gpick" data-on="true">
+        <IconTarget width={13} height={13} />
+        Hoy
+      </span>
+    ) : null;
+  }
+  if (picked && pick) {
+    return (
+      <button type="button" className="gpick" data-on="true" aria-label={`Sacar de Hoy: ${label}`} disabled={!online} onClick={() => onUnpick(pick)}>
+        <IconTarget width={13} height={13} />
+        Hoy
+      </button>
+    );
+  }
+  return (
+    <button type="button" className="gpick" aria-label={`Agregar a Hoy: ${label}`} disabled={!online} onClick={() => onPick(note)}>
+      <IconPlus width={13} height={13} strokeWidth={2.4} />
+      Hoy
+    </button>
+  );
+}
+
 function missing(list: GoalListDto): string {
   if (list.total === 0) return 'Sin objetivos';
   const next = list.items.find((n) => !n.done);
@@ -59,12 +151,14 @@ export function Objetivos(p: ObjetivosProps) {
   const active = lists.find((l) => l.key === p.activeKey) ?? lists[0];
   const others = lists.filter((l) => l !== active);
   const week = p.data?.week ?? [];
+  const today = todayOf(p.data);
+  const picked = pickedIds(today);
   const peak = Math.max(1, ...week.map((d) => d.done));
   const streak = p.data?.streak ?? 0;
   const isDaily = active?.key === 'objetivos.diarios';
   const remaining = active ? active.total - active.done : 0;
   const queued = active ? (p.queued[active.folderId] ?? []) : [];
-  const today = shortDay(p.now);
+  const dayName = shortDay(p.now);
 
   const submit = () => {
     const body = value.trim();
@@ -149,7 +243,7 @@ export function Objetivos(p: ObjetivosProps) {
                   <span className="text-[34px] leading-none font-bold tracking-[-0.04em] md:text-[40px]">
                     {active.done} de {active.total}
                   </span>
-                  <span className="text-[13px] text-muted">{isDaily ? `hoy · ${today}` : 'cumplidos'}</span>
+                  <span className="text-[13px] text-muted">{isDaily ? `hoy · ${dayName}` : 'cumplidos'}</span>
                 </div>
                 {isDaily && streak > 0 && (
                   <span className="tint ink rounded-[var(--rc)] px-3 py-1.5 text-[13px] font-medium">
@@ -163,12 +257,15 @@ export function Objetivos(p: ObjetivosProps) {
                 {active.items.map((n) => (
                   <li key={n.id} className="border-b border-line last:border-b-0">
                     <SwipeRow onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
-                      <button type="button" role="checkbox" aria-checked={n.done} aria-label={stripMarks(firstLine(n.body))} className="gi" disabled={!p.online} onClick={() => p.onToggle(n)}>
-                        <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
-                        <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words transition-colors duration-200 ${n.done ? 'text-faint line-through' : ''}`}>
-                          <Inline text={firstLine(n.body)} />
-                        </span>
-                      </button>
+                      <div className="grl">
+                        <button type="button" role="checkbox" aria-checked={n.done} aria-label={stripMarks(firstLine(n.body))} className="gi" disabled={!p.online} onClick={() => p.onToggle(n)}>
+                          <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
+                          <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words transition-colors duration-200 ${n.done ? 'text-faint line-through' : ''}`}>
+                            <Inline text={firstLine(n.body)} />
+                          </span>
+                        </button>
+                        <PickMark note={n} pick={today.picks.find((x) => x.note.id === n.id)} picked={picked.has(n.id)} online={p.online} onPick={p.onPick} onUnpick={p.onUnpick} />
+                      </div>
                     </SwipeRow>
                   </li>
                 ))}
@@ -230,7 +327,11 @@ export function Objetivos(p: ObjetivosProps) {
                         <div className="flex h-14 w-full items-end">
                           <span
                             className="w-full transition-[height]"
-                            style={{ height: d.done === 0 ? 4 : Math.max(8, Math.round((d.done / peak) * 56)), borderRadius: 6, background: d.today ? 'var(--a)' : 'color-mix(in srgb, var(--a) 40%, var(--bg))' }}
+                            style={{
+                              height: d.done === 0 ? 4 : Math.max(8, Math.round((d.done / peak) * 56)),
+                              borderRadius: 6,
+                              background: d.today ? 'var(--a)' : 'color-mix(in srgb, var(--a) 40%, var(--bg))',
+                            }}
                           />
                         </div>
                         <span className={`text-[13px] ${d.today ? 'font-bold' : 'text-muted'}`}>{d.label}</span>
@@ -239,6 +340,8 @@ export function Objetivos(p: ObjetivosProps) {
                   </div>
                 </section>
               )}
+
+              <History days={p.data?.history ?? []} accent={active.color} />
 
               {others.length > 0 && (
                 <section className="flex flex-col gap-5 rounded-[var(--r)] border border-line p-5 md:p-6">

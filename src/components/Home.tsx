@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { todayOf } from '@/lib/client/picks';
 import { UNFILED_COLOR } from '@/lib/seed';
 import { longDate } from '@/lib/time';
-import type { FolderDto, HomeDto, NoteDto, StatsDto } from '@/lib/types';
+import type { FolderDto, HomeDto, NoteDto, PickDto, StatsDto } from '@/lib/types';
 import { Composer } from './Composer';
 import { FolderIcon } from './folderIcon';
-import { GoalSection } from './GoalSection';
+import { GoalSection, hasGoalContent } from './GoalSection';
 import { IconFolder, IconLock, IconLogout, IconPalette, IconPlus, IconSync, IconUnlock, IconUpload } from './icons';
 
 const DRAFT = 'mn_draft';
@@ -21,8 +22,11 @@ export interface HomeProps {
   anyUnlocked: boolean;
   authEnabled: boolean;
   queued: Record<number, string[]>;
+  celebration: number;
   onSubmit: (body: string) => void;
   onToggleGoal: (note: NoteDto) => void;
+  onPickGoal: (note: NoteDto) => void;
+  onUnpickGoal: (pick: PickDto) => void;
   onAddGoal: (folderId: number, body: string) => void;
   onUnfiled: () => void;
   onFolder: (f: FolderDto) => void;
@@ -74,21 +78,13 @@ export function Home(p: HomeProps) {
   const roots = p.folders.filter((f) => f.parentId === null && f.key !== 'objetivos').sort((a, b) => a.position - b.position);
   const accent = p.folders.find((f) => f.key === 'objetivos')?.color ?? '#2FA866';
   const unfiled = p.stats?.unfiled ?? 0;
-  const goals = p.home?.goals ?? { done: 0, total: 0 };
+  const today = todayOf(p.home);
   const lists = p.home?.lists ?? [];
   const date = longDate(p.now);
-  const summary =
-    goals.total === 0
-      ? null
-      : goals.done === goals.total
-        ? goals.total === 1
-          ? 'Completaste tu objetivo de hoy.'
-          : `Completaste los ${goals.total} objetivos de hoy.`
-        : `${goals.done} de ${goals.total} objetivos de hoy`;
+  const showHero = !hasGoalContent(lists, p.folders, today);
   const hero = (size: string) => (
     <div style={{ ['--a' as string]: accent }}>
       <p className={`ink font-bold tracking-tight ${size}`}>{date}</p>
-      {summary && <p className="pt-1 text-[14px] text-muted">{summary}</p>}
     </div>
   );
 
@@ -99,10 +95,15 @@ export function Home(p: HomeProps) {
   const goalSection = (
     <GoalSection
       desktop={p.desktop}
+      date={date}
+      today={today}
+      celebration={p.celebration}
       lists={lists}
       folders={p.folders}
       queued={p.queued}
       onToggle={p.onToggleGoal}
+      onPick={p.onPickGoal}
+      onUnpick={p.onUnpickGoal}
       onAdd={p.onAddGoal}
       onOpen={p.onFolder}
       onOpenKey={p.onKey}
@@ -114,8 +115,8 @@ export function Home(p: HomeProps) {
       <>
         <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto p-5 ${p.fade ? 'vfade' : ''}`}>
           <h1 className="sr-only">Inicio</h1>
-          {hero('text-[26px] leading-tight')}
-          <div className="pt-5">{goalSection}</div>
+          {showHero ? <div className="pb-5">{hero('text-[26px] leading-tight')}</div> : null}
+          {goalSection}
           <div className="grid grid-cols-2 gap-3">
             {roots.map((f) => (
               <button key={f.id} type="button" className="mc tint" style={{ ['--a' as string]: f.color }} onClick={() => p.onFolder(f)}>
@@ -184,7 +185,7 @@ export function Home(p: HomeProps) {
   return (
     <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto px-12 pt-9 pb-14 ${p.fade ? 'vfade' : ''}`}>
       <h1 className="sr-only">Inicio</h1>
-      <div className="pb-7">{hero('text-[32px] leading-tight')}</div>
+      {showHero ? <div className="pb-7">{hero('text-[32px] leading-tight')}</div> : null}
 
       {goalSection}
 

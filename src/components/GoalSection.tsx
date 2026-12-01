@@ -1,16 +1,24 @@
 'use client';
 
-import { useState } from 'react';
-import type { FolderDto, HomeList, NoteDto } from '@/lib/types';
-import { IconCheck, IconChevron } from './icons';
+import { useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { stripMarks } from '@/lib/format';
+import type { FolderDto, HomeList, NoteDto, PickDto, TodayDto } from '@/lib/types';
+import { IconCheck, IconChevron, IconPlus } from './icons';
 import { Inline } from './Rich';
+import { TodayCard } from './TodayCard';
+import { useGoalDrag, type DragSource } from './useGoalDrag';
 
 export interface GoalSectionProps {
   desktop: boolean;
+  date: string;
+  today: TodayDto;
+  celebration: number;
   lists: HomeList[];
   folders: FolderDto[];
   queued: Record<number, string[]>;
   onToggle: (note: NoteDto) => void;
+  onPick: (note: NoteDto) => void;
+  onUnpick: (pick: PickDto) => void;
   onAdd: (folderId: number, body: string) => void;
   onOpen: (folder: FolderDto) => void;
   onOpenKey: (key: string) => void;
@@ -19,6 +27,10 @@ export interface GoalSectionProps {
 const OTHER_KEYS = ['objetivos.semanales', 'objetivos.mensuales', 'objetivos.extras'];
 
 const firstLine = (text: string) => text.split('\n')[0];
+
+export function hasGoalContent(lists: HomeList[], folders: FolderDto[], today: TodayDto): boolean {
+  return lists.length > 0 || today.picks.length > 0 || OTHER_KEYS.some((key) => folders.some((f) => f.key === key && !f.locked));
+}
 
 function Head({ list, onOpen }: { list: HomeList; onOpen: () => void }) {
   const pct = list.total > 0 ? Math.round((list.done / list.total) * 100) : 0;
@@ -42,19 +54,20 @@ function Head({ list, onOpen }: { list: HomeList; onOpen: () => void }) {
   );
 }
 
-function Body({
-  list,
-  queued,
-  onToggle,
-  onAdd,
-  onMore,
-}: {
+interface BodyProps {
   list: HomeList;
   queued: string[];
+  dragId: number | null;
+  draggable: boolean;
+  swallowed: () => boolean;
+  onBegin: (e: ReactPointerEvent<HTMLElement>, id: number, from: DragSource, label: string) => void;
   onToggle: (note: NoteDto) => void;
+  onPick: (note: NoteDto) => void;
   onAdd: (folderId: number, body: string) => void;
   onMore: () => void;
-}) {
+}
+
+function Body({ list, queued, dragId, draggable, swallowed, onBegin, onToggle, onPick, onAdd, onMore }: BodyProps) {
   const [value, setValue] = useState('');
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
@@ -63,13 +76,27 @@ function Body({
       ) : (
         <ul className="flex flex-col">
           {list.items.map((n) => (
-            <li key={n.id}>
-              <button type="button" role="checkbox" aria-checked={n.done} className="gi" onClick={() => onToggle(n)}>
+            <li key={n.id} className="grl" data-dragging={dragId === n.id || undefined} onPointerDown={draggable && !n.done ? (e) => onBegin(e, n.id, 'list', stripMarks(firstLine(n.body))) : undefined}>
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={n.done}
+                className="gi"
+                onClick={() => {
+                  if (!swallowed()) onToggle(n);
+                }}
+              >
                 <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
                 <span className={`line-clamp-2 min-w-0 flex-1 text-[15px] leading-snug transition-colors duration-200 ${n.done ? 'text-faint line-through' : ''}`}>
                   <Inline text={firstLine(n.body)} />
                 </span>
               </button>
+              {!n.done && (
+                <button type="button" className="gpick" aria-label={`Agregar a Hoy: ${stripMarks(firstLine(n.body))}`} onClick={() => onPick(n)}>
+                  <IconPlus width={13} height={13} strokeWidth={2.4} />
+                  Hoy
+                </button>
+              )}
             </li>
           ))}
           {queued.map((body, i) => (
@@ -115,10 +142,46 @@ function Body({
 
 export function GoalSection(p: GoalSectionProps) {
   const [open, setOpen] = useState<Record<string, boolean>>({ 'objetivos.diarios': true });
+  const { drag, begin, swallowed } = useGoalDrag((id, from) => {
+    if (from === 'list') {
+      const note = p.lists.flatMap((l) => l.items).find((n) => n.id === id);
+      if (note) p.onPick(note);
+      return;
+    }
+    const pick = p.today.picks.find((x) => x.note.id === id);
+    if (pick) p.onUnpick(pick);
+  });
   const byId = new Map(p.folders.map((f) => [f.id, f]));
   const others = OTHER_KEYS.map((key) => p.folders.find((f) => f.key === key)).filter((f): f is FolderDto => f !== undefined && !f.locked);
-  if (p.lists.length === 0 && others.length === 0) return null;
-  const accent = p.folders.find((f) => f.key === 'objetivos')?.color;
+  if (!hasGoalContent(p.lists, p.folders, p.today)) return null;
+  const accent = p.folders.find((f) => f.key === 'objetivos')?.color ?? '#2FA866';
+
+  const todayCard = (
+    <TodayCard
+      desktop={p.desktop}
+      date={p.date}
+      accent={accent}
+      today={p.today}
+      celebration={p.celebration}
+      dragFrom={drag?.from ?? null}
+      dragId={drag?.id ?? null}
+      over={drag?.from === 'list' && drag.over}
+      swallowed={swallowed}
+      onBegin={begin}
+      onToggle={p.onToggle}
+      onUnpick={p.onUnpick}
+      onHistory={() => p.onOpenKey('objetivos')}
+    />
+  );
+
+  const bodyProps = {
+    dragId: drag?.id ?? null,
+    swallowed,
+    onBegin: begin,
+    onToggle: p.onToggle,
+    onPick: p.onPick,
+    onAdd: p.onAdd,
+  };
 
   const openList = (list: HomeList) => {
     const folder = byId.get(list.folderId);
@@ -143,79 +206,89 @@ export function GoalSection(p: GoalSectionProps) {
     const shown = p.lists.filter((l) => l.total > 0 || (p.queued[l.folderId]?.length ?? 0) > 0 || open[l.key] === true);
     const quiet = p.lists.filter((l) => !shown.includes(l));
     return (
-      <section aria-label="Objetivos" className="pb-5">
-        <div className="flex items-baseline justify-between gap-3 pb-2">
-          <h2 className="text-[17px] font-bold tracking-tight">Objetivos</h2>
-          <button type="button" className="text-[13px] text-muted underline underline-offset-2" onClick={() => p.onOpenKey('objetivos')}>
-            Ver todos
-          </button>
-        </div>
-        <div className="flex flex-col gap-2.5">
-          {shown.map((list) => {
-            const isOpen = open[list.key] === true;
-            return (
-              <div key={list.key} className="gcard" style={{ ['--a' as string]: list.color }}>
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  aria-controls={`goals-${list.folderId}`}
-                  onClick={() => setOpen((prev) => ({ ...prev, [list.key]: !isOpen }))}
-                  className="flex min-h-11 w-full items-center gap-2.5 text-left"
-                >
-                  <span className="kd" />
-                  <span className="min-w-0 flex-1 truncate text-[16px] font-bold">{list.name}</span>
-                  {list.total > 0 && (
-                    <span className="flex-none text-[13px] font-medium text-muted">
-                      {list.done}/{list.total}
-                    </span>
-                  )}
-                  <IconChevron width={18} height={18} className={`flex-none text-faint transition-transform ${isOpen ? 'rotate-90' : ''}`} />
-                </button>
-                {isOpen && (
-                  <div id={`goals-${list.folderId}`} className="vfade pt-1">
-                    <Body list={list} queued={p.queued[list.folderId] ?? []} onToggle={p.onToggle} onAdd={p.onAdd} onMore={() => openList(list)} />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          {quiet.length > 0 && (
-            <div className="gcard" style={{ ['--a' as string]: accent }}>
-              <h3 className="pb-2.5 text-[15px] font-bold tracking-tight">Sin objetivos todavía</h3>
-              <div className="flex flex-wrap gap-2">
-                {quiet.map((list) => (
-                  <button key={list.key} type="button" className="pill" onClick={() => setOpen((prev) => ({ ...prev, [list.key]: true }))}>
-                    {list.name}
+      <div className="pb-5">
+        {todayCard}
+        <section aria-label="Objetivos" className="pt-6">
+          <div className="flex items-baseline justify-between gap-3 pb-2">
+            <h2 className="text-[17px] font-bold tracking-tight">Objetivos</h2>
+            <button type="button" className="text-[13px] text-muted underline underline-offset-2" onClick={() => p.onOpenKey('objetivos')}>
+              Ver todos
+            </button>
+          </div>
+          <div className="flex flex-col gap-2.5">
+            {shown.map((list) => {
+              const isOpen = open[list.key] === true;
+              return (
+                <div key={list.key} className="gcard" style={{ ['--a' as string]: list.color }}>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={`goals-${list.folderId}`}
+                    onClick={() => setOpen((prev) => ({ ...prev, [list.key]: !isOpen }))}
+                    className="flex min-h-11 w-full items-center gap-2.5 text-left"
+                  >
+                    <span className="kd" />
+                    <span className="min-w-0 flex-1 truncate text-[16px] font-bold">{list.name}</span>
+                    {list.total > 0 && (
+                      <span className="flex-none text-[13px] font-medium text-muted">
+                        {list.done}/{list.total}
+                      </span>
+                    )}
+                    <IconChevron width={18} height={18} className={`flex-none text-faint transition-transform ${isOpen ? 'rotate-90' : ''}`} />
                   </button>
-                ))}
+                  {isOpen && (
+                    <div id={`goals-${list.folderId}`} className="vfade pt-1">
+                      <Body {...bodyProps} list={list} queued={p.queued[list.folderId] ?? []} draggable={false} onMore={() => openList(list)} />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {quiet.length > 0 && (
+              <div className="gcard" style={{ ['--a' as string]: accent }}>
+                <h3 className="pb-2.5 text-[15px] font-bold tracking-tight">Sin objetivos todavía</h3>
+                <div className="flex flex-wrap gap-2">
+                  {quiet.map((list) => (
+                    <button key={list.key} type="button" className="pill" onClick={() => setOpen((prev) => ({ ...prev, [list.key]: true }))}>
+                      {list.name}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
-          {otherTerms}
-        </div>
-      </section>
+            )}
+            {otherTerms}
+          </div>
+        </section>
+      </div>
     );
   }
 
   return (
-    <section aria-labelledby="goals-title" className="mb-8">
-      <div className="flex items-baseline justify-between gap-3 pb-3">
-        <h2 id="goals-title" className="text-[20px] font-bold tracking-tight">
-          Objetivos
-        </h2>
-        <button type="button" className="text-[13px] text-muted underline underline-offset-2" onClick={() => p.onOpenKey('objetivos')}>
-          Ver todos
-        </button>
-      </div>
-      <div className="ggrid">
-        {p.lists.map((list) => (
-          <div key={list.key} className="gcard" style={{ ['--a' as string]: list.color }}>
-            <Head list={list} onOpen={() => openList(list)} />
-            <Body list={list} queued={p.queued[list.folderId] ?? []} onToggle={p.onToggle} onAdd={p.onAdd} onMore={() => openList(list)} />
-          </div>
-        ))}
-        {otherTerms}
-      </div>
-    </section>
+    <div className="mb-8 flex flex-col gap-9">
+      {todayCard}
+      <section aria-labelledby="goals-title">
+        <div className="flex items-baseline justify-between gap-3 pb-3">
+          <h2 id="goals-title" className="text-[20px] font-bold tracking-tight">
+            Objetivos
+          </h2>
+          {drag?.from === 'today' ? (
+            <span className="text-[13px] text-muted">Soltalo acá para sacarlo de hoy</span>
+          ) : (
+            <button type="button" className="text-[13px] text-muted underline underline-offset-2" onClick={() => p.onOpenKey('objetivos')}>
+              Ver todos
+            </button>
+          )}
+        </div>
+        <div className="ggrid" data-drop="lists" data-over={(drag?.from === 'today' && drag.over) || undefined} style={{ ['--a' as string]: accent }}>
+          {p.lists.map((list) => (
+            <div key={list.key} className="gcard" style={{ ['--a' as string]: list.color }}>
+              <Head list={list} onOpen={() => openList(list)} />
+              <Body {...bodyProps} list={list} queued={p.queued[list.folderId] ?? []} draggable onMore={() => openList(list)} />
+            </div>
+          ))}
+          {otherTerms}
+        </div>
+      </section>
+    </div>
   );
 }

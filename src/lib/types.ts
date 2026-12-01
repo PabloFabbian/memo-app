@@ -98,10 +98,24 @@ export interface GcalEventDto {
   color: string;
 }
 
+export interface PickDto {
+  note: NoteDto;
+  listKey: string;
+  listName: string;
+  color: string;
+  doneAt: string | null;
+}
+
+export interface TodayDto {
+  day: string;
+  picks: PickDto[];
+}
+
 export interface HomeDto {
   session: NoteDto | null;
   goals: { done: number; total: number };
   lists: HomeList[];
+  today: TodayDto;
 }
 
 export interface ImportBatchDto {
@@ -141,10 +155,29 @@ export interface GoalDayDto {
   today: boolean;
 }
 
+export interface GoalHistoryItem {
+  body: string;
+  listName: string;
+  color: string;
+  done: boolean;
+}
+
+export interface GoalHistoryDay {
+  day: string;
+  label: string;
+  done: number;
+  total: number;
+  complete: boolean;
+  items: GoalHistoryItem[];
+}
+
 export interface ObjetivosDto {
   lists: GoalListDto[];
   week: GoalDayDto[];
   streak: number;
+  today: TodayDto;
+  history: GoalHistoryDay[];
+  completed: number;
 }
 
 export type GcalIssue = 'missing' | 'bad_key' | 'missing_calendar';

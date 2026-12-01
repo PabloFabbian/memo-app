@@ -11,8 +11,8 @@ import { clampText, escapeLike, extractUrls, normalize } from './text';
 import { AUDIO_DIRECT_MAX_BYTES, AUDIO_MAX_BYTES, AUDIO_MAX_PARTS, AUDIO_UPLOAD_ID, cleanSong, composeSong, isEmptySong, parseSong, type SongFields } from './song';
 import { cleanImageUrl, IMAGE_MAX_BYTES, IMAGE_TYPE, LINK_MAX, parseStoredLink, searchable, toPreview, type StoredLink } from './linkmeta';
 import { fetchPreview } from './preview';
-import { addDays, dayKey, DAYS_SHORT, startOfDay, toLocal } from './time';
-import type { GoalListDto, ObjetivosDto, CreateResult, FolderDto, FolderSource, HomeDto, HomeList, ImportsDto, MetricDto, NoteDto, NoteFilter, NotesPage, Source } from './types';
+import { addDays, dayKey, dayLabel, DAYS_SHORT, fromLocal, startOfDay, toLocal } from './time';
+import type { GoalHistoryDay, GoalListDto, ObjetivosDto, CreateResult, FolderDto, FolderSource, HomeDto, HomeList, ImportsDto, MetricDto, NoteDto, NoteFilter, NotesPage, PickDto, Source, TodayDto } from './types';
 
 export class RepoError extends Error {
   constructor(
@@ -27,6 +27,9 @@ const MAX_BODY = 20000;
 const DEFAULT_COLOR = '#6B6B6B';
 const GOAL_LISTS = ['diarios', 'materiales', 'sociales', 'anuales'];
 const GOAL_LIST_LIMIT = 6;
+const PICKS_MAX = 12;
+const HISTORY_DAYS = 60;
+const HISTORY_ROWS = 600;
 
 export interface FolderRow extends FolderAccessRow {
   key: string | null;
@@ -248,11 +251,11 @@ export async function homeSummary(unlocked: ReadonlySet<number>, now: Date = new
   const listFor = async (name: string): Promise<HomeList | null> => {
     const folder = folders.find((f) => f.key === `objetivos.${name}`);
     if (!folder || locked.has(folder.id)) return null;
-    const args: unknown[] = [subtreeIds(folders, folder.id).filter((id) => !locked.has(id))];
-    let scope = 'is_task = true AND folder_id = ANY($1::int[])';
+    const args: unknown[] = [subtreeIds(folders, folder.id).filter((id) => !locked.has(id)), dayKey(now)];
+    let scope = 'is_task = true AND folder_id = ANY($1::int[]) AND NOT EXISTS (SELECT 1 FROM goal_picks gp WHERE gp.day = $2::date AND gp.note_id = notes.id)';
     if (name === 'diarios') {
       args.push(startOfDay(now));
-      scope += ' AND (done = false OR updated_at >= $2)';
+      scope += ' AND (done = false OR updated_at >= $3)';
     }
     const rows = await query(
       `SELECT ${NOTE_COLUMNS}, (count(*) OVER ())::int AS total, (count(*) FILTER (WHERE done) OVER ())::int AS done_count
@@ -273,7 +276,61 @@ export async function homeSummary(unlocked: ReadonlySet<number>, now: Date = new
   const [session, found] = await Promise.all([nextSession(sessionScope()), Promise.all(GOAL_LISTS.map(listFor))]);
   const lists = found.filter((l): l is HomeList => l !== null);
   const daily = lists.find((l) => l.key === 'objetivos.diarios');
-  return { session, goals: { done: daily?.done ?? 0, total: daily?.total ?? 0 }, lists };
+  return { session, goals: { done: daily?.done ?? 0, total: daily?.total ?? 0 }, lists, today: await loadToday(locked, now) };
+}
+
+async function loadToday(locked: ReadonlySet<number>, now: Date): Promise<TodayDto> {
+  const day = dayKey(now);
+  const picks = await query('SELECT note_id, list_key, list_name, color, done_at FROM goal_picks WHERE day = $1::date ORDER BY position ASC, id ASC', [day]);
+  if (picks.length === 0) return { day, picks: [] };
+  const rows = await query(`SELECT ${NOTE_COLUMNS} FROM notes WHERE id = ANY($1::int[])`, [picks.map((r) => Number(r.note_id))]);
+  const notes = new Map(rows.map((r) => [Number(r.id), toNote(r)]));
+  const out: PickDto[] = [];
+  for (const r of picks) {
+    const note = notes.get(Number(r.note_id));
+    if (!note || (note.folderId !== null && locked.has(note.folderId))) continue;
+    out.push({ note, listKey: String(r.list_key), listName: String(r.list_name), color: String(r.color), doneAt: r.done_at ? iso(r.done_at) : null });
+  }
+  return { day, picks: out };
+}
+
+export async function todayPicks(unlocked: ReadonlySet<number>, now: Date = new Date()): Promise<TodayDto> {
+  return loadToday(lockedIds(await loadFolders(), unlocked), now);
+}
+
+export async function pickGoal(noteId: number, unlocked: ReadonlySet<number>, now: Date = new Date()): Promise<TodayDto> {
+  const folders = await loadFolders();
+  const note = await assertNoteAccess(noteId, unlocked, folders);
+  if (!note.isTask || note.done || !inGoals(folders, note.folderId)) throw new RepoError('invalid', 'note is not a pending goal');
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  let list = byId.get(note.folderId ?? -1);
+  let cursor = list;
+  for (let i = 0; cursor && i < 32; i += 1) {
+    if (cursor.key?.startsWith('objetivos.')) {
+      list = cursor;
+      break;
+    }
+    cursor = cursor.parentId === null ? undefined : byId.get(cursor.parentId);
+  }
+  if (!list) throw new RepoError('invalid', 'note is not a pending goal');
+  const day = dayKey(now);
+  const count = await query('SELECT count(*)::int AS n, COALESCE(max(position), -1)::int AS last FROM goal_picks WHERE day = $1::date', [day]);
+  if (Number(count[0].n) >= PICKS_MAX) throw new RepoError('too_large', 'too many picks');
+  await query(
+    `INSERT INTO goal_picks (day, note_id, position, body, list_key, list_name, color)
+     VALUES ($1::date, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (day, note_id) DO NOTHING`,
+    [day, noteId, Number(count[0].last) + 1, note.body, list.key ?? '', list.name, effectiveColor(byId, list.id)],
+  );
+  return loadToday(lockedIds(folders, unlocked), now);
+}
+
+export async function unpickGoal(noteId: number, unlocked: ReadonlySet<number>, now: Date = new Date()): Promise<TodayDto> {
+  const day = dayKey(now);
+  const found = await query('SELECT done_at FROM goal_picks WHERE day = $1::date AND note_id = $2', [day, noteId]);
+  if (found[0]?.done_at) throw new RepoError('conflict', 'goal is already done');
+  await query('DELETE FROM goal_picks WHERE day = $1::date AND note_id = $2', [day, noteId]);
+  return loadToday(lockedIds(await loadFolders(), unlocked), now);
 }
 
 export async function listNotes(params: ListParams): Promise<NotesPage> {
@@ -420,6 +477,7 @@ export interface UpdateParams {
   link?: LinkEdit;
   reflection?: string;
   reviewed?: boolean;
+  now?: Date;
   unlocked: ReadonlySet<number>;
 }
 
@@ -545,7 +603,12 @@ export async function updateNote(id: number, p: UpdateParams): Promise<NoteDto> 
   set('updated_at', new Date());
   args.push(id);
   const rows = await query(`UPDATE notes SET ${sets.join(', ')} WHERE id = $${args.length} RETURNING ${NOTE_COLUMNS}`, args);
-  return toNote(rows[0]);
+  const saved = toNote(rows[0]);
+  if (p.done !== undefined && saved.done !== current.done) {
+    const at = p.now ?? new Date();
+    await query('UPDATE goal_picks SET done_at = $1, body = $2 WHERE day = $3::date AND note_id = $4', [saved.done ? at : null, saved.body, dayKey(at), id]);
+  }
+  return saved;
 }
 
 export async function deleteNote(id: number, unlocked: ReadonlySet<number>): Promise<void> {
@@ -1202,5 +1265,27 @@ export async function objetivos(unlocked: ReadonlySet<number>, now: Date = new D
     streak += 1;
     cursor = addDays(cursor, -1);
   }
-  return { lists, week, streak };
+  const picks = await loadToday(locked, new Date(now));
+  const since = dayKey(addDays(today, -HISTORY_DAYS));
+  const past = await query(
+    `SELECT day::text AS day, body, list_name, color, done_at FROM goal_picks WHERE day >= $1::date AND day <= $2::date ORDER BY day DESC, position ASC, id ASC LIMIT ${HISTORY_ROWS}`,
+    [since, dayKey(today)],
+  );
+  const days = new Map<string, GoalHistoryDay>();
+  for (const r of past) {
+    const key = String(r.day).slice(0, 10);
+    const entry = days.get(key) ?? { day: key, label: '', done: 0, total: 0, complete: false, items: [] };
+    const done = r.done_at !== null && r.done_at !== undefined;
+    entry.total += 1;
+    if (done) entry.done += 1;
+    entry.items.push({ body: String(r.body), listName: String(r.list_name), color: String(r.color), done });
+    days.set(key, entry);
+  }
+  const history = [...days.values()]
+    .filter((d) => d.done > 0)
+    .map((d) => {
+      const [y, m, dd] = d.day.split('-').map(Number);
+      return { ...d, label: dayLabel(fromLocal(y, m, dd), now), complete: d.done === d.total };
+    });
+  return { lists, week, streak, today: picks, history, completed: history.filter((d) => d.complete).length };
 }

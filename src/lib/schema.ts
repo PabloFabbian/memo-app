@@ -247,4 +247,20 @@ export const MIGRATIONS: string[][] = [
      WHERE audio_file_id IS NOT NULL AND audios = '[]'::jsonb`,
     `UPDATE note_blobs SET kind = 'audio:1' WHERE kind = 'audio'`,
   ],
+  [
+    `CREATE TABLE IF NOT EXISTS goal_picks (
+      id serial PRIMARY KEY,
+      day date NOT NULL,
+      note_id integer NOT NULL,
+      position integer NOT NULL DEFAULT 0,
+      body text NOT NULL,
+      list_key text NOT NULL DEFAULT '',
+      list_name text NOT NULL,
+      color text NOT NULL,
+      done_at timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (day, note_id)
+    )`,
+    `CREATE INDEX IF NOT EXISTS goal_picks_day_idx ON goal_picks (day DESC)`,
+  ],
 ];

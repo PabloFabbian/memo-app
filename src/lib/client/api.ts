@@ -1,6 +1,6 @@
 import { AUDIO_DIRECT_MAX_BYTES, AUDIO_PART_BYTES, type SongFields } from '../song';
 import type { DocBrief, DocDto, DocPatch, DocSummary, PromptTemplateDto } from '../proyectos';
-import type { CreateResult, EntriesDto, EntryDto, GcalDto, GcalSyncDto, GcalTestDto, MetricDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto } from '../types';
+import type { CreateResult, EntriesDto, EntryDto, GcalDto, GcalSyncDto, GcalTestDto, MetricDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto, TodayDto } from '../types';
 
 export class ApiError extends Error {
   constructor(
@@ -67,6 +67,10 @@ export function fetchState(p: StateQuery): Promise<StateDto> {
 }
 
 export const fetchObjetivos = () => request<ObjetivosDto>('/api/objetivos');
+
+export const pickGoal = (noteId: number) => request<{ today: TodayDto }>('/api/picks', { method: 'POST', body: JSON.stringify({ noteId }) }).then((r) => r.today);
+
+export const unpickGoal = (noteId: number) => request<{ today: TodayDto }>(`/api/picks/${noteId}`, { method: 'DELETE' }).then((r) => r.today);
 
 export const fetchFolders = () => request<{ folders: FolderDto[] }>('/api/folders').then((r) => r.folders);
 

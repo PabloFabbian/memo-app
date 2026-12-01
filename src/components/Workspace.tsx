@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { lockedIds, scopeIds, subtreeIds } from '@/lib/access';
 import * as api from '@/lib/client/api';
 import { ApiError, NetworkError } from '@/lib/client/api';
+import { addPick, flipPick, giveBackToLists, PICKS_MAX, removePick, swapPick, takeFromLists, todayOf } from '@/lib/client/picks';
 import { takeSharedFiles } from '@/lib/client/share';
 import { clearPageCache, clearSnapshots, newClientId, readOutbox, readSnapshot, saveSnapshot, writeOutbox, type OutboxItem } from '@/lib/client/storage';
 import { editorKind } from '@/lib/editor';
@@ -11,9 +12,10 @@ import { reportText } from '@/lib/gcal/messages';
 import { SEED_FOLDERS, UNFILED_COLOR } from '@/lib/seed';
 import { normalize } from '@/lib/text';
 import { dayKey, dayLabel, formatTime } from '@/lib/time';
-import type { ObjetivosDto, FolderDto, GcalDto, GcalSyncReportDto, GcalTestDto, HomeDto, NoteDto, StateDto, StatsDto } from '@/lib/types';
+import type { ObjetivosDto, FolderDto, GcalDto, GcalSyncReportDto, GcalTestDto, HomeDto, NoteDto, PickDto, StateDto, StatsDto } from '@/lib/types';
 import { EMPTY_VIEW, HOME_VIEW, itemOnly, parseView, sameBase, viewUrl, type View } from '@/lib/view';
 import { AudioImportDialog, type AudioImportResult } from './AudioImport';
+import { DayBurst } from './DayBurst';
 import { folderKind, MedicoView, MusicaView, type NotePatch } from './FolderViews';
 import { GoogleDialog } from './GoogleDialog';
 import { LinksView } from './LinksView';
@@ -77,6 +79,11 @@ function mergeFirstPage(prev: NoteDto[], page: NoteDto[]): NoteDto[] {
   return [...page, ...kept].sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.id - a.id));
 }
 
+function completesDay(picks: PickDto[], note: NoteDto): PickDto[] | null {
+  if (note.done || !picks.some((x) => x.note.id === note.id)) return null;
+  return picks.every((x) => x.note.id === note.id || x.note.done) ? picks : null;
+}
+
 function withGoals(h: HomeDto): HomeDto {
   const daily = h.lists.find((l) => l.key === 'objetivos.diarios');
   return daily ? { ...h, goals: { done: daily.done, total: daily.total } } : h;
@@ -93,6 +100,7 @@ function addToLists(h: HomeDto, note: NoteDto): HomeDto {
 function flipInLists(h: HomeDto, note: NoteDto): HomeDto {
   return withGoals({
     ...h,
+    today: flipPick(todayOf(h), note, new Date()),
     lists: h.lists.map((l) =>
       l.items.some((n) => n.id === note.id)
         ? { ...l, done: l.done + (note.done ? -1 : 1), items: l.items.map((n) => (n.id === note.id ? { ...n, done: !note.done } : n)) }
@@ -131,6 +139,9 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const [online, setOnline] = useState(true);
   const [goalsTick, setGoalsTick] = useState(0);
   const [goals, setGoals] = useState<ObjetivosDto | null>(null);
+  const [celebration, setCelebration] = useState(0);
+  const [burst, setBurst] = useState<string[] | null>(null);
+  const burstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [themeOpen, setThemeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -619,10 +630,10 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const swapNote = useCallback((note: NoteDto) => {
     const same = (n: NoteDto) => (n.id === note.id ? note : n);
     setNotes((prev) => prev.map(same));
-    setGoals((prev) => (prev ? { ...prev, lists: prev.lists.map((l) => ({ ...l, items: l.items.map(same) })) } : prev));
+    setGoals((prev) => (prev ? { ...prev, today: swapPick(todayOf(prev), note), lists: prev.lists.map((l) => ({ ...l, items: l.items.map(same) })) } : prev));
     setHome((prev) =>
       prev
-        ? { ...prev, session: prev.session?.id === note.id ? note : prev.session, lists: prev.lists.map((l) => ({ ...l, items: l.items.map(same) })) }
+        ? { ...prev, today: swapPick(todayOf(prev), note), session: prev.session?.id === note.id ? note : prev.session, lists: prev.lists.map((l) => ({ ...l, items: l.items.map(same) })) }
         : prev,
     );
   }, []);
@@ -652,9 +663,9 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       return items.length === l.items.length ? l : { ...l, items, total: Math.max(0, l.total - 1), done: Math.max(0, l.done - (note.done ? 1 : 0)) };
     };
     setNotes((prev) => prev.filter(keep));
-    setGoals((prev) => (prev ? { ...prev, lists: prev.lists.map(shrink) } : prev));
+    setGoals((prev) => (prev ? { ...prev, today: removePick(todayOf(prev), note.id), lists: prev.lists.map(shrink) } : prev));
     setHome((prev) =>
-      prev ? { ...prev, session: prev.session?.id === note.id ? null : prev.session, lists: prev.lists.map(shrink) } : prev,
+      prev ? { ...prev, today: removePick(todayOf(prev), note.id), session: prev.session?.id === note.id ? null : prev.session, lists: prev.lists.map(shrink) } : prev,
     );
   }, []);
 
@@ -704,14 +715,25 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     }
   };
 
+  const celebrate = (picks: PickDto[], undo: () => void) => {
+    setCelebration((n) => n + 1);
+    setBurst([...new Set(picks.map((x) => x.color))]);
+    if (burstTimer.current) clearTimeout(burstTimer.current);
+    burstTimer.current = setTimeout(() => setBurst(null), 2400);
+    showToast(`Día completo. Cumpliste ${picks.length === 1 ? 'tu objetivo' : `los ${picks.length} objetivos`} de hoy.`, undo);
+  };
+
   const toggleGoal = (note: NoteDto) =>
     mutate(async () => {
       const before = home;
+      const finishing = completesDay(todayOf(home).picks, note);
       setHome((h) => (h ? flipInLists(h, note) : h));
       try {
         await api.patchNote(note.id, { done: !note.done });
         void refresh();
-        if (!note.done) showToast('Objetivo hecho.', () => void toggleGoal({ ...note, done: true }));
+        const undo = () => void toggleGoal({ ...note, done: true });
+        if (finishing) celebrate(finishing, undo);
+        else if (!note.done) showToast('Objetivo hecho.', undo);
       } catch (e) {
         setHome(before);
         throw e;
@@ -963,10 +985,12 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const toggleGoalView = (note: NoteDto) =>
     mutate(async () => {
       const before = goals;
+      const finishing = completesDay(todayOf(goals).picks, note);
       setGoals((g) =>
         g
           ? {
               ...g,
+              today: flipPick(todayOf(g), note, new Date()),
               lists: g.lists.map((l) =>
                 l.items.some((n) => n.id === note.id)
                   ? { ...l, done: l.done + (note.done ? -1 : 1), items: l.items.map((n) => (n.id === note.id ? { ...n, done: !note.done } : n)) }
@@ -978,9 +1002,57 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       try {
         await api.patchNote(note.id, { done: !note.done });
         void refresh();
-        if (!note.done) showToast('Objetivo hecho.', () => void toggleGoalView({ ...note, done: true }));
+        const undo = () => void toggleGoalView({ ...note, done: true });
+        if (finishing) celebrate(finishing, undo);
+        else if (!note.done) showToast('Objetivo hecho.', undo);
       } catch (e) {
         setGoals(before);
+        throw e;
+      }
+    });
+
+  const pickGoal = (note: NoteDto) =>
+    mutate(async () => {
+      if (todayOf(home ?? goals).picks.length >= PICKS_MAX) {
+        showToast(`Hoy ya tiene ${PICKS_MAX} objetivos.`);
+        return;
+      }
+      const list = home?.lists.find((l) => l.items.some((n) => n.id === note.id)) ?? goals?.lists.find((l) => l.items.some((n) => n.id === note.id));
+      const before = { home, goals };
+      if (list) {
+        const pick: PickDto = { note, listKey: list.key, listName: list.name, color: list.color, doneAt: null };
+        setHome((h) => (h ? takeFromLists(h, pick) : h));
+        setGoals((g) => (g ? { ...g, today: addPick(todayOf(g), pick) } : g));
+      }
+      try {
+        const today = await api.pickGoal(note.id);
+        setHome((h) => (h ? { ...h, today } : h));
+        setGoals((g) => (g ? { ...g, today } : g));
+        void refresh();
+      } catch (e) {
+        setHome(before.home);
+        setGoals(before.goals);
+        if (e instanceof ApiError && e.code === 'too_large') {
+          showToast(`Hoy ya tiene ${PICKS_MAX} objetivos.`);
+          return;
+        }
+        throw e;
+      }
+    });
+
+  const unpickGoal = (pick: PickDto) =>
+    mutate(async () => {
+      const before = { home, goals };
+      setHome((h) => (h ? giveBackToLists(h, pick) : h));
+      setGoals((g) => (g ? { ...g, today: removePick(todayOf(g), pick.note.id) } : g));
+      try {
+        const today = await api.unpickGoal(pick.note.id);
+        setHome((h) => (h ? { ...h, today } : h));
+        setGoals((g) => (g ? { ...g, today } : g));
+        void refresh();
+      } catch (e) {
+        setHome(before.home);
+        setGoals(before.goals);
         throw e;
       }
     });
@@ -1237,8 +1309,11 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                 anyUnlocked={anyUnlocked}
                 authEnabled={authEnabled}
                 queued={queued}
+                celebration={celebration}
                 onSubmit={submit}
                 onToggleGoal={toggleGoal}
+                onPickGoal={(n) => void pickGoal(n)}
+                onUnpickGoal={(p) => void unpickGoal(p)}
                 onAddGoal={addGoal}
                 onUnfiled={openUnfiled}
                 onFolder={openFolder}
@@ -1270,6 +1345,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
               online={online}
               queued={queued}
               onToggle={(n) => void toggleGoalView(n)}
+              onPick={(n) => void pickGoal(n)}
+              onUnpick={(p) => void unpickGoal(p)}
               onEdit={openEditor}
               onDelete={(n) => void deleteNote(n)}
               onAdd={addGoal}
@@ -1492,6 +1569,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
           )}
         </div>
       )}
+
+      {burst && <DayBurst key={celebration} colors={burst} />}
 
       {themeOpen && <ThemePicker onClose={() => setThemeOpen(false)} />}
       {googleOpen && <GoogleDialog gcal={gcal} busy={gcalBusy} now={now} onSave={saveGcal} onSync={syncGcal} onTest={testGcal} onClose={() => setGoogleOpen(false)} />}
