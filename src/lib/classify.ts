@@ -46,6 +46,10 @@ const TAGS: Record<string, string | null> = {
   seguimiento: 'redes.seguimiento',
   mejorar: 'redes.mejorar',
   mejora: 'redes.mejorar',
+  proyecto: 'proyectos',
+  proyectos: 'proyectos',
+  cliente: 'proyectos',
+  clientes: 'proyectos',
   tarea: null,
   nota: null,
 };
@@ -177,6 +181,17 @@ export interface DisciplineFolder {
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+function childByName(folders: DisciplineFolder[], rootId: number, n: string, minLength: number): number | null {
+  let best: { id: number; length: number } | null = null;
+  for (const f of folders) {
+    if (f.parentId !== rootId || f.key !== null) continue;
+    const name = normalize(f.name).trim();
+    if (name.length < minLength || !new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`, 'u').test(n)) continue;
+    if (!best || name.length > best.length) best = { id: f.id, length: name.length };
+  }
+  return best?.id ?? null;
+}
+
 export function customDisciplineId(c: Classified, folders: DisciplineFolder[]): number | null {
   const root = folders.find((f) => f.key === 'medico');
   if (!root) return null;
@@ -184,14 +199,14 @@ export function customDisciplineId(c: Classified, folders: DisciplineFolder[]): 
   const medical = c.folderKey === 'medico';
   const appointment = c.folderSource !== 'tag' && (c.folderKey === null || c.folderKey === 'eventos') && (c.eventAt !== null || /\bturno\b/.test(n));
   if (!medical && !appointment) return null;
-  let best: { id: number; length: number } | null = null;
-  for (const f of folders) {
-    if (f.parentId !== root.id || f.key !== null) continue;
-    const name = normalize(f.name).trim();
-    if (name.length < 3 || !new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`, 'u').test(n)) continue;
-    if (!best || name.length > best.length) best = { id: f.id, length: name.length };
-  }
-  return best?.id ?? null;
+  return childByName(folders, root.id, n, 3);
+}
+
+export function customClientId(c: Classified, folders: DisciplineFolder[]): number | null {
+  if (c.folderKey !== 'proyectos' || c.folderSource !== 'tag') return null;
+  const root = folders.find((f) => f.key === 'proyectos');
+  if (!root) return null;
+  return childByName(folders, root.id, normalize(stripMarks(c.body)), 2);
 }
 
 function psychSub(n: string): string {

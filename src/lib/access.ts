@@ -11,7 +11,7 @@ export interface FolderAccessRow {
 
 export const isAside = (key: string | null | undefined): boolean => key !== null && key !== undefined && ASIDE_KEYS.includes(key);
 
-export const PLAIN_ROOTS: readonly string[] = ['redes'];
+export const PLAIN_ROOTS: readonly string[] = ['redes', 'proyectos'];
 export const CHECKLIST_KEYS: readonly string[] = ['redes.mejorar'];
 
 export type FolderMode = 'task' | 'plain' | null;

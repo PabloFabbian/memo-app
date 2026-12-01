@@ -218,4 +218,18 @@ export const MIGRATIONS: string[][] = [
       UNIQUE (platform, day)
     )`,
   ],
+  [
+    `INSERT INTO folders (parent_id, key, name, color, position)
+     SELECT NULL, 'proyectos', 'Proyectos', '#7BAF1E', 1
+     WHERE EXISTS (SELECT 1 FROM settings WHERE key = 'seeded')
+     ON CONFLICT (key) DO NOTHING`,
+    `CREATE TABLE IF NOT EXISTS note_docs (
+      note_id integer PRIMARY KEY,
+      transcript text NOT NULL DEFAULT '',
+      side_a text NOT NULL DEFAULT '',
+      side_b text NOT NULL DEFAULT '',
+      held_on date,
+      updated_at timestamptz NOT NULL DEFAULT now()
+    )`,
+  ],
 ];

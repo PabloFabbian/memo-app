@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { IconClose } from './icons';
 
-export function Dialog({ title, onClose, children, wide, top, lockBackdrop, busy }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; top?: boolean; lockBackdrop?: boolean; busy?: boolean }) {
+export function Dialog({ title, onClose, children, wide, huge, top, lockBackdrop, busy }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; huge?: boolean; top?: boolean; lockBackdrop?: boolean; busy?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -22,7 +22,7 @@ export function Dialog({ title, onClose, children, wide, top, lockBackdrop, busy
       onClick={(e) => {
         if (!lockBackdrop && !busy && e.target === ref.current) onClose();
       }}
-      className={`${top ? 'mx-auto mt-[6dvh] mb-auto' : 'm-auto'} max-h-[88dvh] w-[calc(100%-24px)] ${wide ? 'max-w-lg' : 'max-w-sm'} overflow-visible rounded-2xl border border-line-strong bg-bg p-0 shadow-2xl`}
+      className={`${top ? 'mx-auto mt-[6dvh] mb-auto' : 'm-auto'} max-h-[88dvh] w-[calc(100%-24px)] ${huge ? 'max-w-3xl' : wide ? 'max-w-lg' : 'max-w-sm'} overflow-visible rounded-2xl border border-line-strong bg-bg p-0 shadow-2xl`}
     >
       <div className="flex max-h-[88dvh] flex-col">
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">

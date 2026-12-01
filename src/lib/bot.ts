@@ -37,6 +37,7 @@ const HELP = [
   'Tags opcionales: #psico #musica #barra #medico #frase #link #obj #tarea',
   'Objetivos: #diario #material #social #año',
   'Redes: #instagram #linkedin #portfolio #identidad #referente #seguimiento #mejorar',
+  'Proyectos: #proyecto (o #cliente) con el nombre del cliente en el texto',
   'Formato como en WhatsApp: *negrita* _cursiva_ ~tachado~ (se ve en la web).',
   '/hoy – eventos de las próximas 48 hs',
   '/pendientes – tareas sin completar',

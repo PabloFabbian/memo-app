@@ -15,10 +15,21 @@ import { Inline, Rich } from './Rich';
 import { PlayBar, PlayButton, useSongPlayer } from './SongPlayer';
 import { SwipeRow } from './SwipeRow';
 
-export type FolderKind = 'links' | 'musica' | 'medico' | 'frases' | 'psicologa' | 'eventos' | 'redes';
+export type FolderKind = 'links' | 'musica' | 'medico' | 'frases' | 'psicologa' | 'eventos' | 'redes' | 'proyectos';
+
+function underProyectos(folder: FolderDto, folders: FolderDto[]): boolean {
+  let cursor: FolderDto | undefined = folder;
+  for (let i = 0; cursor && i < 8; i += 1) {
+    if (cursor.key === 'proyectos') return true;
+    const parent: number | null = cursor.parentId;
+    cursor = parent === null ? undefined : folders.find((f) => f.id === parent);
+  }
+  return false;
+}
 
 export function folderKind(folder: FolderDto | null | undefined, folders: FolderDto[] = []): FolderKind | null {
   const key = folder?.key ?? '';
+  if (folder && key === '' && underProyectos(folder, folders)) return 'proyectos';
   if (folder && key === '' && folder.parentId !== null && folders.some((f) => f.id === folder.parentId && f.key === 'medico')) return 'medico';
   if (key === 'links') return 'links';
   if (key === 'musica') return 'musica';
@@ -27,6 +38,7 @@ export function folderKind(folder: FolderDto | null | undefined, folders: Folder
   if (key === 'eventos') return 'eventos';
   if (key === 'medico' || key.startsWith('medico.')) return 'medico';
   if (key === 'redes' || key.startsWith('redes.')) return 'redes';
+  if (key === 'proyectos') return 'proyectos';
   return null;
 }
 
@@ -63,7 +75,7 @@ export interface FolderViewProps {
   itemId: number | null;
   onOpenItem: (id: number | null) => void;
   onToast: (message: string, undo?: () => void) => void;
-  onAddFolder: (parentId: number, name: string) => Promise<boolean>;
+  onAddFolder: (parentId: number, name: string, noun?: 'cliente') => Promise<boolean>;
   onEditFolder: (folder: FolderDto) => void;
   onHome: () => void;
   onSearch: () => void;
@@ -314,7 +326,19 @@ function Turno({ note, now, onOpenKey, onPatch, online }: { note: NoteDto | null
   );
 }
 
-function AddDiscipline({ disabled, onSubmit }: { disabled: boolean; onSubmit: (name: string) => Promise<boolean> }) {
+export function AddDiscipline({
+  disabled,
+  onSubmit,
+  label = 'Agregar disciplina',
+  aria = 'Nombre de la disciplina',
+  placeholder = 'Ej: Cardiología',
+}: {
+  disabled: boolean;
+  onSubmit: (name: string) => Promise<boolean>;
+  label?: string;
+  aria?: string;
+  placeholder?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
@@ -328,7 +352,7 @@ function AddDiscipline({ disabled, onSubmit }: { disabled: boolean; onSubmit: (n
     return (
       <button type="button" className="btn-dash" disabled={disabled} onClick={() => setOpen(true)}>
         <IconPlus width={16} height={16} />
-        Agregar disciplina
+        {label}
       </button>
     );
   }
@@ -352,9 +376,9 @@ function AddDiscipline({ disabled, onSubmit }: { disabled: boolean; onSubmit: (n
         value={value}
         maxLength={60}
         autoComplete="off"
-        aria-label="Nombre de la disciplina"
+        aria-label={aria}
         data-plain
-        placeholder="Ej: Cardiología"
+        placeholder={placeholder}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Escape') close();

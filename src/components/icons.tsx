@@ -182,6 +182,11 @@ export const IconShare = (p: SVGProps<SVGSVGElement>) => (
     <path d="m8.2 10.8 7.1-3.6M8.2 13.2l7.1 3.6" />
   </Svg>
 );
+export const IconClipboard = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1zM8 6H6.5A1.5 1.5 0 0 0 5 7.5v11A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-11A1.5 1.5 0 0 0 17.5 6H16M9 11h6M9 15h4" />
+  </Svg>
+);
 export const IconFolder = (p: SVGProps<SVGSVGElement>) => (
   <Svg {...p}>
     <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />

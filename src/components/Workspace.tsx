@@ -18,6 +18,7 @@ import { Bandeja } from './Bandeja';
 import { folderKind, LinksView, MedicoView, MusicaView, type NotePatch } from './FolderViews';
 import { GoogleDialog } from './GoogleDialog';
 import { LockedScreen } from './LockedScreen';
+import { ProyectosView } from './ProyectosView';
 import { RedesView } from './RedesView';
 import { EventosView, folderPath, FrasesView, PsicologaView } from './SectionViews';
 import { Objetivos } from './Objetivos';
@@ -853,7 +854,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     },
   };
 
-  const addDiscipline = async (parentId: number, rawName: string): Promise<boolean> => {
+  const addDiscipline = async (parentId: number, rawName: string, noun?: 'cliente'): Promise<boolean> => {
     const name = rawName.trim().slice(0, 60);
     if (!name) return false;
     const twin = foldersRef.current.find((f) => f.parentId === parentId && normalize(f.name) === normalize(name));
@@ -868,7 +869,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       touch();
       const created = list.filter((f) => f.parentId === parentId && f.name === name).sort((a, b) => b.id - a.id)[0];
       if (created) openFolder(created);
-      showToast(`Disciplina «${name}» agregada.`);
+      showToast(noun === 'cliente' ? `Cliente «${name}» agregado.` : `Disciplina «${name}» agregada.`);
       return true;
     } catch (e) {
       showToast(errorText(e));
@@ -1379,6 +1380,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                   return <EventosView {...props} />;
                 case 'redes':
                   return <RedesView {...props} />;
+                case 'proyectos':
+                  return <ProyectosView {...props} />;
                 default:
                   return <MedicoView {...props} />;
               }

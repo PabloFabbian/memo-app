@@ -22,6 +22,7 @@ const RULES: Rule[] = [
   { key: 'redes.instagram', pattern: /\b(instagram|insta|reels?|carrusel(?:es)?|stories|destacad[ao]s?)\b/, weight: 28 },
   { key: 'redes.linkedin', pattern: /\b(linkedin|conexiones|recruiters?|reclutador(?:es|as)?)\b/, weight: 28 },
   { key: 'redes.portfolio', pattern: /\b(portfolio|portafolio|caso de estudio|casos de estudio)\b/, weight: 28 },
+  { key: 'proyectos', pattern: /\b(cliente|clientes|brief|cotizacion)\b/, weight: 26 },
   { key: 'objetivos.extras', pattern: /\b(objetivo|meta|quiero lograr|quiero aprender|propongo|proponerme|hacer mas|dejar de)\b/, weight: 22 },
 ];
 

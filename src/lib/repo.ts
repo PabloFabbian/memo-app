@@ -1,7 +1,8 @@
 import { folderMode, isAside, lockedIds, scopeIds, subtreeIds, type FolderAccessRow } from './access';
-import { classify, customDisciplineId, type Classified } from './classify';
+import { classify, customClientId, customDisciplineId, type Classified } from './classify';
 import { parseEvent } from './events';
 import { REFLECTION_MAX } from './phrase';
+import { BRIEF_MAX, DEFAULT_PROMPT, normalizeDocText, parseHeldOn, PROMPT_SETTING, TEMPLATE_MAX, TRANSCRIPT_MAX, type DocBrief, type DocDto, type DocSummary, type PromptTemplateDto } from './proyectos';
 import { isPlatform, METRIC_LIMIT, parseMetricDay, parseMetricValue } from './redes';
 import { query, type Row } from './db';
 import { hashPassword, verifyPassword } from './session';
@@ -117,6 +118,10 @@ export async function purgeTrash(force = false, now = Date.now()): Promise<void>
      WHERE NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = e.note_id) AND NOT EXISTS (SELECT 1 FROM notes_trash t WHERE t.id = e.note_id)`,
   );
   await query('DELETE FROM entry_blobs b WHERE NOT EXISTS (SELECT 1 FROM note_entries e WHERE e.id = b.entry_id)');
+  await query(
+    `DELETE FROM note_docs d
+     WHERE NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = d.note_id) AND NOT EXISTS (SELECT 1 FROM notes_trash t WHERE t.id = d.note_id)`,
+  );
 }
 
 export async function listFolders(unlocked: ReadonlySet<number>): Promise<FolderDto[]> {
@@ -177,7 +182,7 @@ function scopeClause(folders: FolderRow[], locked: Set<number>, folderId: Folder
   if (folderId !== undefined && folderId !== null) {
     if (!folders.some((f) => f.id === folderId)) throw new RepoError('not_found', 'folder');
     if (locked.has(folderId)) throw new RepoError('locked', 'folder is locked');
-    return `folder_id = ANY(${bind(scopeIds(folders, folderId))}::int[])`;
+    return `folder_id = ANY(${bind(scopeIds(folders, folderId).filter((id) => !locked.has(id)))}::int[])`;
   }
   if (locked.size > 0) return `(folder_id IS NULL OR NOT (folder_id = ANY(${bind([...locked])}::int[])))`;
   return null;
@@ -344,7 +349,7 @@ export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Prom
     folderId = target.id;
     source = 'manual';
   } else {
-    const custom = song ? null : customDisciplineId(c, folders);
+    const custom = song ? null : (customDisciplineId(c, folders) ?? customClientId(c, folders));
     if (custom !== null) {
       folderId = custom;
       if (source === 'none') source = 'auto';
@@ -955,6 +960,120 @@ export async function deleteMetric(id: number, unlocked: ReadonlySet<number>): P
   const rows = await query('DELETE FROM redes_metrics WHERE id = $1 RETURNING id', [id]);
   if (!rows[0]) throw new RepoError('not_found', 'metric');
   return listMetrics(unlocked);
+}
+
+function toDoc(r: Row): DocDto {
+  return {
+    noteId: Number(r.note_id),
+    transcript: String(r.transcript),
+    sideA: String(r.side_a),
+    sideB: String(r.side_b),
+    heldOn: r.held_key === null || r.held_key === undefined ? null : String(r.held_key),
+    updatedAt: r.updated_at ? iso(r.updated_at) : null,
+  };
+}
+
+const DOC_COLUMNS = `note_id, transcript, side_a, side_b, to_char(held_on, 'YYYY-MM-DD') AS held_key, updated_at`;
+
+async function readDoc(id: number): Promise<DocDto> {
+  const rows = await query(`SELECT ${DOC_COLUMNS} FROM note_docs WHERE note_id = $1`, [id]);
+  return rows[0] ? toDoc(rows[0]) : { noteId: id, transcript: '', sideA: '', sideB: '', heldOn: null, updatedAt: null };
+}
+
+export async function getDoc(id: number, unlocked: ReadonlySet<number>): Promise<{ note: NoteDto; doc: DocDto }> {
+  const note = await assertNoteAccess(id, unlocked, await loadFolders());
+  return { note, doc: await readDoc(id) };
+}
+
+export interface SaveDocParams {
+  transcript?: unknown;
+  sideA?: unknown;
+  sideB?: unknown;
+  heldOn?: unknown;
+  unlocked: ReadonlySet<number>;
+}
+
+function docText(value: unknown, max: number, field: string): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') throw new RepoError('invalid', field);
+  const text = normalizeDocText(value);
+  if (text.length > max) throw new RepoError('too_large', field);
+  return text;
+}
+
+export async function saveDoc(id: number, p: SaveDocParams): Promise<DocDto> {
+  await assertNoteAccess(id, p.unlocked, await loadFolders());
+  const fields: [string, unknown][] = [];
+  const transcript = docText(p.transcript, TRANSCRIPT_MAX, 'transcript');
+  if (transcript !== undefined) fields.push(['transcript', transcript]);
+  const sideA = docText(p.sideA, BRIEF_MAX, 'sideA');
+  if (sideA !== undefined) fields.push(['side_a', sideA]);
+  const sideB = docText(p.sideB, BRIEF_MAX, 'sideB');
+  if (sideB !== undefined) fields.push(['side_b', sideB]);
+  if (p.heldOn !== undefined) {
+    if (p.heldOn === null) fields.push(['held_on', null]);
+    else {
+      const day = parseHeldOn(p.heldOn);
+      if (day === null) throw new RepoError('invalid', 'heldOn');
+      fields.push(['held_on', day]);
+    }
+  }
+  if (fields.length === 0) return readDoc(id);
+  const args: unknown[] = [id];
+  const sets = fields.map(([column, value]) => {
+    args.push(value);
+    return `${column} = $${args.length}${column === 'held_on' ? '::date' : ''}`;
+  });
+  await query('INSERT INTO note_docs (note_id) VALUES ($1) ON CONFLICT (note_id) DO NOTHING', [id]);
+  const rows = await query(`UPDATE note_docs SET ${sets.join(', ')}, updated_at = now() WHERE note_id = $1 RETURNING ${DOC_COLUMNS}`, args);
+  return toDoc(rows[0]);
+}
+
+const DOC_LIST_LIMIT = 1000;
+const BRIEF_LIST_LIMIT = 100;
+
+export async function listDocs(folderId: number, unlocked: ReadonlySet<number>, briefs: boolean): Promise<(DocSummary | DocBrief)[]> {
+  const folders = await loadFolders();
+  if (!folders.some((f) => f.id === folderId)) throw new RepoError('not_found', 'folder');
+  const locked = lockedIds(folders, unlocked);
+  if (locked.has(folderId)) throw new RepoError('locked', 'folder is locked');
+  const ids = subtreeIds(folders, folderId).filter((id) => !locked.has(id));
+  const brief = briefs ? ", COALESCE(d.side_a, '') AS side_a, COALESCE(d.side_b, '') AS side_b" : '';
+  const rows = await query(
+    `SELECT n.id, n.folder_id, split_part(n.body, E'\n', 1) AS title,
+            to_char(COALESCE(d.held_on, ((n.created_at AT TIME ZONE 'UTC') - interval '3 hours')::date), 'YYYY-MM-DD') AS day_key,
+            COALESCE(length(d.transcript), 0)::int AS chars,
+            (COALESCE(d.side_a, '') <> '' OR COALESCE(d.side_b, '') <> '') AS has_brief${brief}
+     FROM notes n LEFT JOIN note_docs d ON d.note_id = n.id
+     WHERE n.folder_id = ANY($1::int[])
+     ORDER BY day_key DESC, n.id DESC
+     LIMIT ${briefs ? BRIEF_LIST_LIMIT : DOC_LIST_LIMIT}`,
+    [ids],
+  );
+  return rows.map((r) => {
+    const base: DocSummary = {
+      noteId: Number(r.id),
+      folderId: r.folder_id === null ? null : Number(r.folder_id),
+      title: String(r.title),
+      date: String(r.day_key),
+      transcriptChars: Number(r.chars),
+      hasBrief: Boolean(r.has_brief),
+    };
+    return briefs ? { ...base, sideA: String(r.side_a), sideB: String(r.side_b) } : base;
+  });
+}
+
+export async function getPromptTemplate(): Promise<PromptTemplateDto> {
+  const saved = await getSetting(PROMPT_SETTING);
+  return saved && saved.trim() ? { template: saved, custom: true } : { template: DEFAULT_PROMPT, custom: false };
+}
+
+export async function savePromptTemplate(value: unknown): Promise<PromptTemplateDto> {
+  if (typeof value !== 'string') throw new RepoError('invalid', 'template');
+  const text = normalizeDocText(value).trim();
+  if (text.length > TEMPLATE_MAX) throw new RepoError('too_large', 'template');
+  await setSetting(PROMPT_SETTING, text === DEFAULT_PROMPT.trim() ? '' : text);
+  return getPromptTemplate();
 }
 
 const BANDEJA_LIMIT = 50;

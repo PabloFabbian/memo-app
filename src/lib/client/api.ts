@@ -1,4 +1,5 @@
 import { AUDIO_DIRECT_MAX_BYTES, AUDIO_PART_BYTES, type SongFields } from '../song';
+import type { DocBrief, DocDto, DocPatch, DocSummary, PromptTemplateDto } from '../proyectos';
 import type { BandejaDto, CreateResult, EntriesDto, EntryDto, GcalDto, GcalSyncDto, GcalTestDto, MetricDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto } from '../types';
 
 export class ApiError extends Error {
@@ -256,3 +257,16 @@ export const postMetric = (item: { platform: string; value: number; day?: string
   request<{ metrics: MetricDto[] }>('/api/redes/metrics', { method: 'POST', body: JSON.stringify(item) }).then((r) => r.metrics);
 
 export const removeMetric = (id: number) => request<{ metrics: MetricDto[] }>(`/api/redes/metrics/${id}`, { method: 'DELETE' }).then((r) => r.metrics);
+
+export const fetchDoc = (noteId: number) => request<{ note: NoteDto; doc: DocDto }>(`/api/notes/${noteId}/doc`);
+
+export const saveDoc = (noteId: number, patch: DocPatch) =>
+  request<{ doc: DocDto }>(`/api/notes/${noteId}/doc`, { method: 'PUT', body: JSON.stringify(patch) }).then((r) => r.doc);
+
+export const fetchDocs = (folderId: number) => request<{ docs: DocSummary[] }>(`/api/docs?folder=${folderId}`).then((r) => r.docs);
+
+export const fetchBriefs = (folderId: number) => request<{ docs: DocBrief[] }>(`/api/docs?folder=${folderId}&briefs=1`).then((r) => r.docs);
+
+export const fetchPromptTemplate = () => request<PromptTemplateDto>('/api/proyectos/prompt');
+
+export const savePromptTemplate = (template: string) => request<PromptTemplateDto>('/api/proyectos/prompt', { method: 'PUT', body: JSON.stringify({ template }) });

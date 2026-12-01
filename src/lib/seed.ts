@@ -39,6 +39,7 @@ export const SEED_FOLDERS: SeedFolder[] = [
   { key: 'redes.referentes', name: 'Referentes', color: '#B24FD9', parent: 'redes' },
   { key: 'redes.seguimiento', name: 'Seguimiento', color: '#B24FD9', parent: 'redes' },
   { key: 'redes.mejorar', name: 'Por mejorar', color: '#B24FD9', parent: 'redes' },
+  { key: 'proyectos', name: 'Proyectos', color: '#7BAF1E' },
 ];
 
 export const UNFILED_COLOR = '#3B6FE0';
