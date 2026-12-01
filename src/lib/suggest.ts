@@ -19,6 +19,9 @@ const RULES: Rule[] = [
   { key: 'musica', pattern: /\b(guitarra|tocar|cantar|banda|ritmo|riff|acorde|tema nuevo|ensayo|ensayar|piano|bajo|bateria|grabar un demo|demo)\b/, weight: 26 },
   { key: 'links', pattern: /\b(articulo|video|pagina|web|tutorial|podcast|newsletter|repositorio|repo|documentacion|libreria)\b/, weight: 24 },
   { key: 'eventos', pattern: /\b(reunion|cumple|cena|almuerzo|viaje|vuelo|recital|cita|entrevista|fiesta|casamiento)\b/, weight: 24 },
+  { key: 'redes.instagram', pattern: /\b(instagram|insta|reels?|carrusel(?:es)?|stories|destacad[ao]s?)\b/, weight: 28 },
+  { key: 'redes.linkedin', pattern: /\b(linkedin|conexiones|recruiters?|reclutador(?:es|as)?)\b/, weight: 28 },
+  { key: 'redes.portfolio', pattern: /\b(portfolio|portafolio|caso de estudio|casos de estudio)\b/, weight: 28 },
   { key: 'objetivos.extras', pattern: /\b(objetivo|meta|quiero lograr|quiero aprender|propongo|proponerme|hacer mas|dejar de)\b/, weight: 22 },
 ];
 

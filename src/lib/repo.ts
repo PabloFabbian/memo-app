@@ -1,7 +1,8 @@
-import { isAside, lockedIds, scopeIds, subtreeIds, type FolderAccessRow } from './access';
+import { folderMode, isAside, lockedIds, scopeIds, subtreeIds, type FolderAccessRow } from './access';
 import { classify, customDisciplineId, type Classified } from './classify';
 import { parseEvent } from './events';
 import { REFLECTION_MAX } from './phrase';
+import { isPlatform, METRIC_LIMIT, parseMetricDay, parseMetricValue } from './redes';
 import { query, type Row } from './db';
 import { hashPassword, verifyPassword } from './session';
 import { clampText, escapeLike, extractUrls, normalize } from './text';
@@ -10,7 +11,7 @@ import { suggest } from './suggest';
 import { cleanImageUrl, IMAGE_MAX_BYTES, IMAGE_TYPE, LINK_MAX, parseStoredLink, searchable, toPreview, type StoredLink } from './linkmeta';
 import { fetchPreview } from './preview';
 import { addDays, dayKey, DAYS_SHORT, startOfDay, toLocal } from './time';
-import type { BandejaDto, GoalListDto, ObjetivosDto, CreateResult, FolderDto, FolderSource, HomeDto, HomeList, ImportsDto, NoteDto, NoteFilter, NotesPage, Source } from './types';
+import type { BandejaDto, GoalListDto, ObjetivosDto, CreateResult, FolderDto, FolderSource, HomeDto, HomeList, ImportsDto, MetricDto, NoteDto, NoteFilter, NotesPage, Source } from './types';
 
 export class RepoError extends Error {
   constructor(
@@ -354,6 +355,8 @@ export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Prom
   }
 
   const aside = folderId !== null && isAside(folders.find((f) => f.id === folderId)?.key);
+  const mode = folderMode(folders, folderId);
+  const task = aside || mode === 'plain' ? false : mode === 'task' || c.isTask || inGoals(folders, folderId);
   const rows = await query(
     `INSERT INTO notes (client_id, body, body_norm, folder_id, folder_source, source, is_task, event_at, event_has_time, audio_file_id, audio_seconds, created_at, updated_at, import_batch, song)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12,$13,$14::jsonb)
@@ -365,7 +368,7 @@ export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Prom
       folderId,
       source,
       p.source,
-      !aside && (c.isTask || inGoals(folders, folderId)),
+      task,
       aside ? null : c.eventAt,
       aside ? false : c.eventHasTime,
       p.audioFileId ?? null,
@@ -496,7 +499,14 @@ export async function updateNote(id: number, p: UpdateParams): Promise<NoteDto> 
       const target = folders.find((f) => f.id === p.folderId);
       if (!target) throw new RepoError('not_found', 'folder');
       if (lockedIds(folders, p.unlocked).has(target.id)) throw new RepoError('locked', 'folder is locked');
-      if (p.isTask === undefined && inGoals(folders, target.id)) set('is_task', true);
+      if (p.isTask === undefined) {
+        const mode = folderMode(folders, target.id);
+        if (mode === 'task' || inGoals(folders, target.id)) set('is_task', true);
+        else if (mode === 'plain') {
+          set('is_task', false);
+          if (p.done === undefined) set('done', false);
+        }
+      }
     }
     set('folder_id', p.folderId);
     set('folder_source', 'manual');
@@ -895,6 +905,56 @@ export async function deleteImports(
   }
   const rows = await query(`WITH gone AS (DELETE FROM notes WHERE ${removable} RETURNING 1) SELECT count(*)::int AS n FROM gone`, args);
   return { deleted: Number(rows[0].n), skipped };
+}
+
+const METRIC_COLUMNS = `id, platform, to_char(day, 'YYYY-MM-DD') AS day_key, value`;
+
+function toMetric(r: Row): MetricDto {
+  return { id: Number(r.id), platform: String(r.platform) as MetricDto['platform'], day: String(r.day_key), value: Number(r.value) };
+}
+
+async function assertSeguimiento(unlocked: ReadonlySet<number>): Promise<void> {
+  const folders = await loadFolders();
+  const folder = folders.find((f) => f.key === 'redes.seguimiento');
+  if (!folder) throw new RepoError('not_found', 'folder');
+  if (lockedIds(folders, unlocked).has(folder.id)) throw new RepoError('locked', 'folder is locked');
+}
+
+export async function listMetrics(unlocked: ReadonlySet<number>): Promise<MetricDto[]> {
+  await assertSeguimiento(unlocked);
+  const rows = await query(
+    `SELECT ${METRIC_COLUMNS} FROM (SELECT * FROM redes_metrics ORDER BY day DESC, id DESC LIMIT ${METRIC_LIMIT}) m ORDER BY day ASC, id ASC`,
+  );
+  return rows.map(toMetric);
+}
+
+export interface AddMetricParams {
+  platform: unknown;
+  value: unknown;
+  day?: unknown;
+  unlocked: ReadonlySet<number>;
+}
+
+export async function addMetric(p: AddMetricParams, now: Date = new Date()): Promise<MetricDto[]> {
+  await assertSeguimiento(p.unlocked);
+  if (!isPlatform(p.platform)) throw new RepoError('invalid', 'platform');
+  const value = parseMetricValue(p.value);
+  if (value === null) throw new RepoError('invalid', 'value');
+  const day = p.day === undefined || p.day === null || p.day === '' ? dayKey(now) : parseMetricDay(p.day);
+  if (day === null) throw new RepoError('invalid', 'day');
+  await query(
+    `INSERT INTO redes_metrics (platform, day, value) VALUES ($1, $2::date, $3)
+     ON CONFLICT (platform, day) DO UPDATE SET value = EXCLUDED.value, created_at = now()`,
+    [p.platform, day, value],
+  );
+  return listMetrics(p.unlocked);
+}
+
+export async function deleteMetric(id: number, unlocked: ReadonlySet<number>): Promise<MetricDto[]> {
+  await assertSeguimiento(unlocked);
+  const rows = await query('DELETE FROM redes_metrics WHERE id = $1 RETURNING id', [id]);
+  if (!rows[0]) throw new RepoError('not_found', 'metric');
+  return listMetrics(unlocked);
 }
 
 const BANDEJA_LIMIT = 50;

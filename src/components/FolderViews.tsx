@@ -15,7 +15,7 @@ import { Inline, Rich } from './Rich';
 import { PlayBar, PlayButton, useSongPlayer } from './SongPlayer';
 import { SwipeRow } from './SwipeRow';
 
-export type FolderKind = 'links' | 'musica' | 'medico' | 'frases' | 'psicologa' | 'eventos';
+export type FolderKind = 'links' | 'musica' | 'medico' | 'frases' | 'psicologa' | 'eventos' | 'redes';
 
 export function folderKind(folder: FolderDto | null | undefined, folders: FolderDto[] = []): FolderKind | null {
   const key = folder?.key ?? '';
@@ -26,6 +26,7 @@ export function folderKind(folder: FolderDto | null | undefined, folders: Folder
   if (key === 'psicologa') return 'psicologa';
   if (key === 'eventos') return 'eventos';
   if (key === 'medico' || key.startsWith('medico.')) return 'medico';
+  if (key === 'redes' || key.startsWith('redes.')) return 'redes';
   return null;
 }
 
@@ -107,7 +108,7 @@ export function Shell(p: { fade: boolean; folder: FolderDto; icon: ReactNode; ca
   );
 }
 
-function MoreButton({ p }: { p: FolderViewProps }) {
+export function MoreButton({ p }: { p: FolderViewProps }) {
   if (!p.hasMore) return null;
   return (
     <button type="button" className="pill mx-auto mt-4" disabled={p.loadingMore} onClick={p.onMore}>

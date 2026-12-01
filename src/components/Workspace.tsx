@@ -18,6 +18,7 @@ import { Bandeja } from './Bandeja';
 import { folderKind, LinksView, MedicoView, MusicaView, type NotePatch } from './FolderViews';
 import { GoogleDialog } from './GoogleDialog';
 import { LockedScreen } from './LockedScreen';
+import { RedesView } from './RedesView';
 import { EventosView, folderPath, FrasesView, PsicologaView } from './SectionViews';
 import { Objetivos } from './Objetivos';
 import { Composer } from './Composer';
@@ -1376,6 +1377,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                   return <PsicologaView {...props} />;
                 case 'eventos':
                   return <EventosView {...props} />;
+                case 'redes':
+                  return <RedesView {...props} />;
                 default:
                   return <MedicoView {...props} />;
               }
@@ -1535,7 +1538,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       </div>
 
       {toast && (
-        <div role="status" className="toastin fixed bottom-36 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-3 rounded-full bg-btn px-4 py-2 text-[13px] font-medium text-btn-fg shadow-lg md:bottom-28">
+        <div role="status" className="toastin fixed bottom-36 left-1/2 z-50 flex w-max max-w-[90vw] -translate-x-1/2 items-center gap-3 rounded-full bg-btn px-4 py-2 text-[13px] font-medium text-btn-fg shadow-lg md:bottom-28">
           <span>{toast.message}</span>
           {toast.undo && (
             <button

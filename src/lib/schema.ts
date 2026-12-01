@@ -190,4 +190,32 @@ export const MIGRATIONS: string[][] = [
     )`,
     `CREATE INDEX IF NOT EXISTS audio_parts_created_idx ON audio_parts (created_at)`,
   ],
+  [
+    `INSERT INTO folders (parent_id, key, name, color, position)
+     SELECT NULL, 'redes', 'Redes', '#B24FD9', 0
+     WHERE EXISTS (SELECT 1 FROM settings WHERE key = 'seeded')
+     ON CONFLICT (key) DO NOTHING`,
+    `INSERT INTO folders (parent_id, key, name, color, position)
+     SELECT p.id, v.key, v.name, COALESCE(p.color, '#B24FD9'), v.position
+     FROM folders p
+     CROSS JOIN (VALUES
+       ('redes.instagram', 'Instagram', 1),
+       ('redes.linkedin', 'LinkedIn', 2),
+       ('redes.portfolio', 'Portfolio', 3),
+       ('redes.identidad', 'Identidad', 4),
+       ('redes.referentes', 'Referentes', 5),
+       ('redes.seguimiento', 'Seguimiento', 6),
+       ('redes.mejorar', 'Por mejorar', 7)
+     ) AS v(key, name, position)
+     WHERE p.key = 'redes'
+     ON CONFLICT (key) DO NOTHING`,
+    `CREATE TABLE IF NOT EXISTS redes_metrics (
+      id serial PRIMARY KEY,
+      platform text NOT NULL,
+      day date NOT NULL,
+      value integer NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (platform, day)
+    )`,
+  ],
 ];

@@ -36,6 +36,7 @@ const HELP = [
   'Mandame cualquier texto o nota de voz y lo guardo.',
   'Tags opcionales: #psico #musica #barra #medico #frase #link #obj #tarea',
   'Objetivos: #diario #material #social #año',
+  'Redes: #instagram #linkedin #portfolio #identidad #referente #seguimiento #mejorar',
   'Formato como en WhatsApp: *negrita* _cursiva_ ~tachado~ (se ve en la web).',
   '/hoy – eventos de las próximas 48 hs',
   '/pendientes – tareas sin completar',

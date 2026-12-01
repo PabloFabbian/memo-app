@@ -11,6 +11,22 @@ export interface FolderAccessRow {
 
 export const isAside = (key: string | null | undefined): boolean => key !== null && key !== undefined && ASIDE_KEYS.includes(key);
 
+export const PLAIN_ROOTS: readonly string[] = ['redes'];
+export const CHECKLIST_KEYS: readonly string[] = ['redes.mejorar'];
+
+export type FolderMode = 'task' | 'plain' | null;
+
+export function folderMode(folders: FolderAccessRow[], id: number | null): FolderMode {
+  if (id === null) return null;
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  const own = byId.get(id);
+  if (!own) return null;
+  if (own.key && CHECKLIST_KEYS.includes(own.key)) return 'task';
+  let cursor: FolderAccessRow | undefined = own;
+  for (let i = 0; cursor && cursor.parentId !== null && i < 32; i += 1) cursor = byId.get(cursor.parentId);
+  return cursor?.key && PLAIN_ROOTS.includes(cursor.key) ? 'plain' : null;
+}
+
 export function lockedIds(folders: FolderAccessRow[], unlocked: ReadonlySet<number>): Set<number> {
   const byId = new Map(folders.map((f) => [f.id, f]));
   const memo = new Map<number, boolean>();

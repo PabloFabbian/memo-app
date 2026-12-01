@@ -31,6 +31,14 @@ export const SEED_FOLDERS: SeedFolder[] = [
   { key: 'medico.nutricionista', name: 'Nutricionista', color: '#12A38F', parent: 'medico' },
   { key: 'medico.dermatologo', name: 'Dermatólogo', color: '#12A38F', parent: 'medico' },
   { key: 'medico.psicologia', name: 'Psiquiatría', color: '#12A38F', parent: 'medico' },
+  { key: 'redes', name: 'Redes', color: '#B24FD9' },
+  { key: 'redes.instagram', name: 'Instagram', color: '#B24FD9', parent: 'redes' },
+  { key: 'redes.linkedin', name: 'LinkedIn', color: '#B24FD9', parent: 'redes' },
+  { key: 'redes.portfolio', name: 'Portfolio', color: '#B24FD9', parent: 'redes' },
+  { key: 'redes.identidad', name: 'Identidad', color: '#B24FD9', parent: 'redes' },
+  { key: 'redes.referentes', name: 'Referentes', color: '#B24FD9', parent: 'redes' },
+  { key: 'redes.seguimiento', name: 'Seguimiento', color: '#B24FD9', parent: 'redes' },
+  { key: 'redes.mejorar', name: 'Por mejorar', color: '#B24FD9', parent: 'redes' },
 ];
 
 export const UNFILED_COLOR = '#3B6FE0';

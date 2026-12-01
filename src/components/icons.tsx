@@ -174,6 +174,14 @@ export const IconBriefcase = (p: SVGProps<SVGSVGElement>) => (
     <path d="M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM8 7V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M12 11v6M9 14h6" />
   </Svg>
 );
+export const IconShare = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <circle cx="6" cy="12" r="2.5" />
+    <circle cx="17.5" cy="6" r="2.5" />
+    <circle cx="17.5" cy="18" r="2.5" />
+    <path d="m8.2 10.8 7.1-3.6M8.2 13.2l7.1 3.6" />
+  </Svg>
+);
 export const IconFolder = (p: SVGProps<SVGSVGElement>) => (
   <Svg {...p}>
     <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />

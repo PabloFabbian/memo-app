@@ -1,5 +1,5 @@
 import { AUDIO_DIRECT_MAX_BYTES, AUDIO_PART_BYTES, type SongFields } from '../song';
-import type { BandejaDto, CreateResult, EntriesDto, EntryDto, GcalDto, GcalSyncDto, GcalTestDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto } from '../types';
+import type { BandejaDto, CreateResult, EntriesDto, EntryDto, GcalDto, GcalSyncDto, GcalTestDto, MetricDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto } from '../types';
 
 export class ApiError extends Error {
   constructor(
@@ -249,3 +249,10 @@ export const saveGcal = (patch: { push?: boolean; pull?: boolean; color?: string
 export const syncGcal = () => request<GcalSyncDto>('/api/gcal/sync', { method: 'POST' });
 
 export const testGcal = () => request<GcalTestDto>('/api/gcal/test', { method: 'POST' });
+
+export const fetchMetrics = () => request<{ metrics: MetricDto[] }>('/api/redes/metrics').then((r) => r.metrics);
+
+export const postMetric = (item: { platform: string; value: number; day?: string }) =>
+  request<{ metrics: MetricDto[] }>('/api/redes/metrics', { method: 'POST', body: JSON.stringify(item) }).then((r) => r.metrics);
+
+export const removeMetric = (id: number) => request<{ metrics: MetricDto[] }>(`/api/redes/metrics/${id}`, { method: 'DELETE' }).then((r) => r.metrics);

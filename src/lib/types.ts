@@ -1,4 +1,5 @@
 import type { LinkPreview } from './linkmeta';
+import type { MetricPoint } from './redes';
 import type { SongFields } from './song';
 
 export type Source = 'web' | 'telegram' | 'whatsapp';
@@ -80,6 +81,8 @@ export interface HomeList {
   total: number;
   items: NoteDto[];
 }
+
+export type MetricDto = MetricPoint;
 
 export interface GcalEventDto {
   id: string;
