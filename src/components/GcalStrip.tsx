@@ -4,6 +4,8 @@ import { agoLabel, ERROR_TEXT } from '@/lib/gcal/messages';
 import type { GcalDto } from '@/lib/types';
 import { IconSync } from './icons';
 
+const action = 'inline-flex min-h-9 items-center gap-1.5 rounded-[var(--rc)] px-2.5 text-[13px] font-medium text-muted hover:bg-surface hover:text-fg disabled:opacity-50 md:min-h-8';
+
 export function GcalStrip({ gcal, busy, now, onSync, onOpen }: { gcal: GcalDto | null; busy: boolean; now: Date; onSync: () => void; onOpen: () => void }) {
   if (!gcal) return null;
   const s = gcal.status;
@@ -19,29 +21,26 @@ export function GcalStrip({ gcal, busy, now, onSync, onOpen }: { gcal: GcalDto |
   const detail = failed && s.error ? ERROR_TEXT[s.error] : on && s.push && s.pending > 0 ? `${s.pending} ${s.pending === 1 ? 'cambio pendiente' : 'cambios pendientes'}` : null;
 
   return (
-    <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-[var(--rc)] border border-line px-4 py-3">
+    <div role="status" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3 text-[13px] text-muted">
       <span aria-hidden="true" className={`h-1.5 w-1.5 flex-none rounded-full ${on && !failed ? 'bg-fg' : 'border border-fg'}`} />
-      <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
-        <span className="text-[14px] font-medium">{label}</span>
-        {detail && <span className="text-[13px] text-muted">{detail}</span>}
-      </div>
-      <div className="flex flex-none gap-2">
+      <span className={`min-w-0 flex-1 basis-56 ${failed ? 'text-fg' : ''}`}>{detail ? `${label} · ${detail}` : label}</span>
+      <span className="flex flex-none items-center gap-1">
         {on ? (
           <>
-            <button type="button" className="btn-line min-h-9 gap-2" disabled={busy} onClick={onSync}>
-              <IconSync width={16} height={16} className={busy ? 'animate-spin' : undefined} />
+            <button type="button" className={action} disabled={busy} onClick={onSync}>
+              <IconSync width={14} height={14} className={busy ? 'animate-spin' : undefined} />
               {busy ? 'Sincronizando…' : failed ? 'Reintentar' : 'Sincronizar'}
             </button>
-            <button type="button" className="btn-line min-h-9" onClick={onOpen}>
+            <button type="button" className={action} onClick={onOpen}>
               Ajustes
             </button>
           </>
         ) : (
-          <button type="button" className="btn-line min-h-9" onClick={onOpen}>
+          <button type="button" className={action} onClick={onOpen}>
             {s.configured ? 'Activar' : 'Conectar'}
           </button>
         )}
-      </div>
+      </span>
     </div>
   );
 }

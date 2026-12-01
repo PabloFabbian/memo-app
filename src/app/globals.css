@@ -160,6 +160,27 @@ body {
     outline: 2px solid var(--fg);
     outline-offset: 2px;
   }
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  a[href],
+  [role='button']:not([aria-disabled='true']),
+  [role='checkbox']:not([aria-disabled='true']),
+  [role='radio']:not([aria-disabled='true']),
+  [role='switch']:not([aria-disabled='true']),
+  [role='tab']:not([aria-disabled='true']),
+  [role='menuitem']:not([aria-disabled='true']),
+  [role='option']:not([aria-disabled='true']),
+  input:is([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']):not(:disabled),
+  input[type='file']:not(:disabled)::file-selector-button,
+  input::-webkit-calendar-picker-indicator,
+  label:has(input:is([type='checkbox'], [type='radio'], [type='file']):not(:disabled)) {
+    cursor: pointer;
+  }
+  button:disabled,
+  [aria-disabled='true'] {
+    cursor: default;
+  }
 }
 
 dialog::backdrop {
@@ -538,95 +559,55 @@ dialog {
   color: color-mix(in srgb, var(--a) 78%, var(--deep-base));
 }
 
+.sec-top,
+.sec-head {
+  background: color-mix(in srgb, var(--a) var(--tint-pct), var(--bg));
+  border-bottom: 1px solid color-mix(in srgb, var(--a) 30%, var(--line));
+}
+
+.sec-chip {
+  background: var(--a);
+  color: var(--a-fg);
+}
+
+@media (max-width: 767px) {
+  .sec-head {
+    background: transparent;
+    border-bottom: 0;
+  }
+}
+
+.sec h2:not(dialog *) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sec h2:not(dialog *)::before {
+  content: '';
+  flex: none;
+  width: 4px;
+  height: 1em;
+  border-radius: 2px;
+  background: var(--a);
+}
+
 @layer components {
-  .hscroll {
-    height: 440px;
-    overflow-y: auto;
-    scroll-snap-type: y mandatory;
-    scroll-behavior: smooth;
-    scrollbar-width: none;
-    overscroll-behavior: contain;
-  }
-  .hscroll::-webkit-scrollbar {
-    display: none;
-  }
-  .hgrid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-auto-rows: 210px;
-    gap: 20px;
-  }
-  @media (max-width: 1099px) {
-    .hgrid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  .hc {
-    position: relative;
-    display: block;
-    min-height: 210px;
-    overflow: hidden;
-    text-align: left;
-    scroll-snap-align: start;
-    border-radius: var(--r);
-    color: var(--fg);
-  }
-  .hc:focus-visible {
-    outline-offset: -4px;
-  }
-  .hc .lay {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 20px 22px 22px;
-  }
-  .hc .over {
-    background: var(--a);
-    clip-path: inset(100% 0 0 0);
-    transition: clip-path 0.4s cubic-bezier(0.7, 0, 0.2, 1);
-  }
-  .hc:hover .over,
-  .hc:focus-visible .over {
-    clip-path: inset(0 0 0 0);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .hc .over {
-      transition: none;
-    }
-  }
-  .hc .top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    font-size: 13px;
-    font-weight: 500;
-  }
-  .hn {
-    font-weight: 700;
-    font-size: 36px;
-    line-height: 0.95;
-    letter-spacing: -0.04em;
-  }
   .mc .hn {
+    font-weight: 700;
     font-size: 26px;
     line-height: 1;
+    letter-spacing: -0.04em;
   }
-  .chip {
+  .mc .chip {
     display: flex;
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 40px;
-    height: 40px;
-    background: var(--bg);
-    border-radius: var(--rc);
-  }
-  .mc .chip {
     width: 36px;
     height: 36px;
+    background: var(--bg);
+    border-radius: var(--rc);
   }
   .newc {
     border: 2px dashed var(--line-strong);
@@ -676,6 +657,10 @@ dialog {
     font-size: 14px;
     font-weight: 500;
     white-space: nowrap;
+  }
+  .sec .btn-dark {
+    background: var(--a);
+    color: var(--a-fg);
   }
 }
 
@@ -804,12 +789,12 @@ dialog {
   color: inherit;
 }
 
-:is(.pill, .tab, .mc, .hc, .cb, .gi, .btn-dark, .btn-dash, .roundbtn, .more, .ft, .lkc):active:not(:disabled) {
+:is(.pill, .tab, .mc, .cb, .gi, .btn-dark, .btn-dash, .roundbtn, .more, .ft, .lkc):active:not(:disabled) {
   opacity: 0.72;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :is(.pill, .tab, .mc, .hc, .cb, .gi, .btn-dark, .btn-dash, .roundbtn, .more, .ft, .lkc) {
+  :is(.pill, .tab, .mc, .cb, .gi, .btn-dark, .btn-dash, .roundbtn, .more, .ft, .lkc) {
     transition:
       transform 0.14s ease-out,
       opacity 0.14s ease-out,
@@ -819,7 +804,7 @@ dialog {
   :is(.pill, .tab, .cb, .btn-dark, .btn-dash, .roundbtn, .more, .ft):active:not(:disabled) {
     transform: scale(0.96);
   }
-  :is(.mc, .hc, .gi, .lkc):active:not(:disabled) {
+  :is(.mc, .gi, .lkc):active:not(:disabled) {
     transform: scale(0.985);
   }
   .vfade {

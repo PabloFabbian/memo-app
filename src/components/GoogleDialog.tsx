@@ -1,18 +1,79 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { inkOn } from '@/lib/color';
+import { PALETTE } from '@/lib/gcal/colors';
 import { ACCESS_TEXT, agoLabel, ERROR_TEXT, ISSUE_TEXT, reportText } from '@/lib/gcal/messages';
 import type { GcalDto, GcalSyncReportDto, GcalTestDto } from '@/lib/types';
 import { Dialog, primaryButton, quietButton } from './Dialog';
+import { IconCheck, IconPlus } from './icons';
 
 interface GoogleDialogProps {
   gcal: GcalDto | null;
   busy: boolean;
   now: Date;
-  onSave: (patch: { push?: boolean; pull?: boolean }) => Promise<GcalSyncReportDto | null>;
+  onSave: (patch: { push?: boolean; pull?: boolean; color?: string }) => Promise<GcalSyncReportDto | null>;
   onSync: () => Promise<GcalSyncReportDto | null>;
   onTest: () => Promise<GcalTestDto | null>;
   onClose: () => void;
+}
+
+function Swatches({ value, disabled, onPick }: { value: string; disabled: boolean; onPick: (hex: string) => void }) {
+  const [custom, setCustom] = useState(value);
+  const inPalette = PALETTE.some((c) => c.hex === value.toUpperCase());
+
+  useEffect(() => setCustom(value), [value]);
+
+  useEffect(() => {
+    if (custom.toUpperCase() === value.toUpperCase()) return;
+    const timer = setTimeout(() => onPick(custom.toUpperCase()), 500);
+    return () => clearTimeout(timer);
+  }, [custom]);
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-0.5">
+        <span className="text-[15px] font-medium">Color de tus eventos</span>
+        <span className="text-[13px] text-muted">Los eventos que no tienen un color propio en Google usan el de tu calendario. Elegí el mismo para que se vean igual acá.</span>
+      </div>
+      <div role="radiogroup" aria-label="Color de tus eventos" className="flex flex-wrap items-center gap-1.5">
+        {PALETTE.map((c) => {
+          const on = c.hex === value.toUpperCase();
+          return (
+            <button
+              key={c.id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-label={c.name}
+              title={c.name}
+              disabled={disabled}
+              onClick={() => onPick(c.hex)}
+              className="grid h-7 w-7 place-items-center rounded-full border-2 disabled:opacity-50"
+              style={{ background: c.hex, borderColor: on ? 'var(--fg)' : 'transparent', color: inkOn(c.hex) }}
+            >
+              {on && <IconCheck width={14} height={14} />}
+            </button>
+          );
+        })}
+        <label
+          title="Otro color"
+          className="relative grid h-7 w-7 place-items-center overflow-hidden rounded-full border-2"
+          style={{ background: inPalette ? 'var(--bg)' : value, borderColor: inPalette ? 'var(--line-strong)' : 'var(--fg)', color: inPalette ? 'var(--muted)' : inkOn(value) }}
+        >
+          {inPalette ? <IconPlus width={14} height={14} /> : <IconCheck width={14} height={14} />}
+          <input
+            type="color"
+            aria-label="Otro color"
+            value={custom.toLowerCase()}
+            disabled={disabled}
+            onChange={(e) => setCustom(e.target.value)}
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          />
+        </label>
+      </div>
+    </div>
+  );
 }
 
 function Switch({ on, disabled, label, hint, onChange }: { on: boolean; disabled: boolean; label: string; hint: string; onChange: (next: boolean) => void }) {
@@ -91,6 +152,12 @@ export function GoogleDialog({ gcal, busy, now, onSave, onSync, onTest, onClose 
     else setMessage({ text: 'No se pudo guardar el cambio.', bad: true });
   };
 
+  const pickColor = async (hex: string) => {
+    setMessage(null);
+    const report = await onSave({ color: hex });
+    if (!report) setMessage({ text: 'No se pudo guardar el color.', bad: true });
+  };
+
   const sync = async () => {
     setMessage(null);
     const report = await onSync();
@@ -146,6 +213,7 @@ export function GoogleDialog({ gcal, busy, now, onSave, onSync, onTest, onClose 
             />
             <Switch on={s.pull} disabled={working} label="Ver mis eventos de Google acá" hint="Aparecen en Eventos y en el inicio, solo para ver." onChange={(next) => void save({ pull: next })} />
           </div>
+          <Swatches value={gcal?.calendarColor ?? '#039BE5'} disabled={working} onPick={(hex) => void pickColor(hex)} />
           <div className="flex flex-wrap gap-2">
             <button type="button" className={quietButton} disabled={working} onClick={() => void test()}>
               {testing ? 'Probando…' : 'Probar conexión'}

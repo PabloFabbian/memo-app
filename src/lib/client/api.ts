@@ -194,7 +194,7 @@ export const logout = () => request<{ ok: true }>('/api/auth', { method: 'DELETE
 
 export const fetchGcal = () => request<GcalDto>('/api/gcal');
 
-export const saveGcal = (patch: { push?: boolean; pull?: boolean }) => request<GcalSyncDto>('/api/gcal', { method: 'POST', body: JSON.stringify(patch) });
+export const saveGcal = (patch: { push?: boolean; pull?: boolean; color?: string }) => request<GcalSyncDto>('/api/gcal', { method: 'POST', body: JSON.stringify(patch) });
 
 export const syncGcal = () => request<GcalSyncDto>('/api/gcal/sync', { method: 'POST' });
 

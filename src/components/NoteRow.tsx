@@ -83,6 +83,7 @@ export function NoteRow({
   colors,
   actions,
   query,
+  plainDone = false,
 }: {
   note: RowNote;
   label: FolderDto | null;
@@ -90,6 +91,7 @@ export function NoteRow({
   colors: RowColors;
   actions: RowActions;
   query: string;
+  plainDone?: boolean;
 }) {
   const [menu, setMenu] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -110,7 +112,7 @@ export function NoteRow({
   }, [wantsPreview, note.id]);
 
   const text = (
-    <div className={`tx ${note.done ? 'text-faint line-through' : ''} ${long && !expanded ? 'line-clamp-[10]' : ''}`}>
+    <div className={`tx ${note.done && !plainDone ? 'text-faint line-through' : ''} ${long && !expanded ? 'line-clamp-[10]' : ''}`}>
       {chords ? (
         <span className="mb-1 flex flex-wrap items-center gap-1.5" style={{ ['--a' as string]: colors.music }}>
           {chords.chords.map((c, i) => (

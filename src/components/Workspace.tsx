@@ -174,6 +174,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     return { links: of('links'), music: of('musica'), events: of('eventos') };
   }, [folders]);
 
+  const exerciseFolderId = useMemo(() => folders.find((f) => f.key === 'psicologa.ejercicios')?.id ?? null, [folders]);
+
   const queued = useMemo(() => {
     const map: Record<number, string[]> = {};
     for (const item of outbox) if (item.folderId !== null) (map[item.folderId] ??= []).push(item.body);
@@ -995,12 +997,12 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     async (call: () => Promise<{ report: GcalSyncReportDto } & GcalDto>) => {
       setGcalBusy(true);
       try {
-        const result = await call();
-        setGcal({ status: result.status, events: result.events });
+        const { report, ...next } = await call();
+        setGcal(next);
         touch();
         void loadFirst(viewRef.current);
         void refresh();
-        return result.report;
+        return report;
       } catch {
         return null;
       } finally {
@@ -1010,7 +1012,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     [touch, loadFirst, refresh],
   );
 
-  const saveGcal = useCallback((patch: { push?: boolean; pull?: boolean }) => runGcal(() => api.saveGcal(patch)), [runGcal]);
+  const saveGcal = useCallback((patch: { push?: boolean; pull?: boolean; color?: string }) => runGcal(() => api.saveGcal(patch)), [runGcal]);
   const syncGcal = useCallback(() => runGcal(() => api.syncGcal()), [runGcal]);
   const testGcal = useCallback(async (): Promise<GcalTestDto | null> => {
     try {
@@ -1432,6 +1434,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                               colors={colors}
                               actions={actions}
                               query={view.q}
+                              plainDone={n.folderId !== null && n.folderId === exerciseFolderId}
                             />
                           ))}
                         </section>

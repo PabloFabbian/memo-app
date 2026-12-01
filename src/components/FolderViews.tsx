@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { inkOn } from '@/lib/color';
 import { stripMarks } from '@/lib/format';
 import { chordRows, songOfNote, type SongFields } from '@/lib/song';
 import { extractUrls, stripUrls } from '@/lib/text';
@@ -64,20 +65,20 @@ export const rowBorder = 'border-b border-line last:border-b-0';
 
 export function Shell(p: { fade: boolean; folder: FolderDto; icon: ReactNode; caption: string; title: string; subtitle: string; action?: ReactNode; onHome: () => void; onSearch: () => void; children: ReactNode }) {
   return (
-    <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto ${p.fade ? 'vfade' : ''}`}>
-      <header className="flex items-center gap-2 border-b border-line px-3 pt-[env(safe-area-inset-top)] md:hidden" style={{ minHeight: 56 }}>
+    <div className={`sec scroll-thin min-h-0 flex-1 overflow-y-auto ${p.fade ? 'vfade' : ''}`} style={{ ['--a' as string]: p.folder.color, ['--a-fg' as string]: inkOn(p.folder.color) }}>
+      <header className="sec-top flex items-center gap-2 px-3 pt-[env(safe-area-inset-top)] md:hidden" style={{ minHeight: 56 }}>
         <button type="button" onClick={p.onHome} aria-label="Volver al inicio" className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface">
           <IconBack />
         </button>
-        <h1 className="min-w-0 flex-1 truncate text-[20px] font-bold tracking-tight">{p.title}</h1>
+        <h1 className="ink min-w-0 flex-1 truncate text-[20px] font-bold tracking-tight">{p.title}</h1>
         <button type="button" onClick={p.onSearch} aria-label="Buscar" className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface">
           <IconSearch />
         </button>
       </header>
-      <div className="px-5 pt-5 pb-10 md:px-12 md:pt-9 md:pb-14" style={{ ['--a' as string]: p.folder.color }}>
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 pb-5 md:pb-7">
+      <div className="sec-head px-5 pt-5 pb-5 md:px-12 md:pt-9 md:pb-8">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
           <div className="flex items-center gap-4 md:gap-5">
-            <span className="tint deep hidden h-14 w-14 flex-none items-center justify-center rounded-[var(--rc)] md:flex">{p.icon}</span>
+            <span className="sec-chip hidden h-14 w-14 flex-none items-center justify-center rounded-[var(--rc)] md:flex">{p.icon}</span>
             <div className="flex min-w-0 flex-col gap-1 md:gap-2">
               <span className="hidden text-[13px] text-muted md:block">{p.caption}</span>
               <h1 className="ink hidden text-[44px] leading-none font-bold tracking-[-0.045em] md:block">{p.title}</h1>
@@ -86,8 +87,8 @@ export function Shell(p: { fade: boolean; folder: FolderDto; icon: ReactNode; ca
           </div>
           {p.action}
         </div>
-        {p.children}
       </div>
+      <div className="px-5 pb-10 md:px-12 md:pt-8 md:pb-14">{p.children}</div>
     </div>
   );
 }

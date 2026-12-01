@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as api from '@/lib/client/api';
+import { inkOn } from '@/lib/color';
+import { eventTitle } from '@/lib/eventTitle';
 import { stripMarks } from '@/lib/format';
 import { suggest } from '@/lib/suggest';
 import { addDays, DAYS_SHORT, dayKey, eventWhen, fromLocal, MONTHS, sessionLabel, shortWhen, startOfDay, toLocal, untilLabel } from '@/lib/time';
@@ -191,10 +193,11 @@ export function PsicologaView(p: FolderViewProps) {
   const mensajes = partition(mensajesFolder, () => false);
   const temas = p.notes.filter((n) => !ejercicios.includes(n) && !mensajes.includes(n) && !(n.eventAt && n.folderId === p.folder.id));
   const pending = ejercicios.filter((n) => !n.done);
-  const doneCount = ejercicios.length - pending.length;
+  const finished = ejercicios.filter((n) => n.done);
   const at = p.session?.eventAt ? new Date(p.session.eventAt) : null;
   const protectedFolder = p.folder.hasPassword || mensajesFolder?.hasPassword;
 
+  const [showFinished, setShowFinished] = useState(true);
   const [copied, setCopied] = useState<number | null>(null);
   const copy = async (n: NoteDto) => {
     try {
@@ -249,6 +252,38 @@ export function PsicologaView(p: FolderViewProps) {
     );
   }
 
+  const exerciseRow = (n: NoteDto) => (
+    <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+      <div className="flex items-center gap-3.5 py-3">
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={n.done}
+          aria-label={stripMarks(firstLine(n.body))}
+          disabled={!p.online}
+          onClick={() => p.onPatch(n, { done: !n.done })}
+          className={`grid h-6 w-6 flex-none place-items-center rounded-md border-[1.5px] ${n.done ? 'tint' : 'border-line-strong bg-bg'}`}
+          style={n.done ? { borderColor: 'var(--a)' } : undefined}
+        >
+          {n.done && <IconCheck width={14} height={14} />}
+        </button>
+        <button type="button" onClick={() => p.onOpenItem(n.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className={`text-[16px] leading-snug break-words ${n.done ? 'text-muted' : ''}`}>
+              <Inline text={firstLine(n.body)} />
+            </span>
+            {(counts[n.id] ?? 0) > 0 && (
+              <span className="text-[13px] text-muted">
+                {counts[n.id]} {counts[n.id] === 1 ? 'nota' : 'notas'}
+              </span>
+            )}
+          </span>
+          <IconChevron width={16} height={16} className="flex-none text-faint" />
+        </button>
+      </div>
+    </SwipeRow>
+  );
+
   return (
     <Shell {...p} icon={<IconChat width={28} height={28} />} caption="Salud mental" title={p.folder.name} subtitle="3 listas · se ordena sola desde el bot">
       <section className="tint mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-[var(--r)] p-5 md:p-6">
@@ -298,46 +333,36 @@ export function PsicologaView(p: FolderViewProps) {
         <section className={panel}>
           <div className="flex flex-col gap-1">
             <h2 className="text-[17px] leading-tight font-bold tracking-tight">Ejercicios pendientes</h2>
-            <span className="text-[13px] text-muted">
-              {doneCount} de {ejercicios.length} {doneCount === 1 ? 'hecho' : 'hechos'}
-            </span>
+            <span className="text-[13px] text-muted">{ejercicios.length === 0 ? 'Sin ejercicios' : pending.length === 0 ? 'Todo hecho' : `${pending.length} por hacer`}</span>
           </div>
           <div className="flex flex-col">
-            {ejercicios.length === 0 && <p className="text-[14px] text-faint">{p.loading ? 'Cargando…' : 'Todavía no hay ejercicios.'}</p>}
-            {ejercicios.map((n) => (
-              <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
-                <div className="flex items-center gap-3.5 py-3">
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={n.done}
-                    aria-label={stripMarks(firstLine(n.body))}
-                    disabled={!p.online}
-                    onClick={() => p.onPatch(n, { done: !n.done })}
-                    className={`grid h-6 w-6 flex-none place-items-center rounded-md border-[1.5px] ${n.done ? 'tint' : 'border-line-strong bg-bg'}`}
-                    style={n.done ? { borderColor: 'var(--a)' } : undefined}
-                  >
-                    {n.done && <IconCheck width={14} height={14} />}
-                  </button>
-                  <button type="button" onClick={() => p.onOpenItem(n.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className={`text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>
-                        <Inline text={firstLine(n.body)} />
-                      </span>
-                      {(counts[n.id] ?? 0) > 0 && (
-                        <span className="text-[13px] text-muted">
-                          {counts[n.id]} {counts[n.id] === 1 ? 'nota' : 'notas'}
-                        </span>
-                      )}
-                    </span>
-                    <IconChevron width={16} height={16} className="flex-none text-faint" />
-                  </button>
-                </div>
-              </SwipeRow>
-            ))}
+            {pending.length === 0 && <p className="text-[14px] text-faint">{p.loading ? 'Cargando…' : ejercicios.length === 0 ? 'Todavía no hay ejercicios.' : 'No te quedan ejercicios por hacer.'}</p>}
+            {pending.map(exerciseRow)}
           </div>
           {ejercicios.length > 0 && <p className="m-0 text-[13px] text-faint">Tocá un ejercicio para escribir notas, sumar fotos y links adentro.</p>}
           <AddLine label="Agregar ejercicio" placeholder="Nuevo ejercicio" onSubmit={(b) => p.onAdd(target(ejerciciosFolder), b)} />
+          {finished.length > 0 && (
+            <div className="flex flex-col gap-1 border-t border-line pt-3">
+              <button
+                type="button"
+                aria-expanded={showFinished}
+                aria-controls="ejercicios-completados"
+                onClick={() => setShowFinished((v) => !v)}
+                className="flex min-h-11 w-full items-center justify-between gap-3 text-left"
+              >
+                <span className="flex flex-col">
+                  <span className="text-[17px] leading-tight font-bold tracking-tight">Ejercicios completados</span>
+                  <span className="text-[13px] text-muted">{finished.length}</span>
+                </span>
+                <IconChevron width={16} height={16} className={`flex-none text-faint transition-transform ${showFinished ? 'rotate-90' : ''}`} />
+              </button>
+              {showFinished && (
+                <div id="ejercicios-completados" className="flex flex-col">
+                  {finished.map(exerciseRow)}
+                </div>
+              )}
+            </div>
+          )}
         </section>
 
         <section className={panel}>
@@ -424,10 +449,20 @@ function EventDialog({ onClose, onSave }: { onClose: () => void; onSave: (body: 
 
 type TimeFilter = 'all' | 'time' | 'free';
 
-type Entry = { kind: 'note'; note: NoteDto; at: Date } | { kind: 'google'; event: GcalEventDto; at: Date };
+type Entry =
+  | { kind: 'note'; note: NoteDto; at: Date; color: string; title: string }
+  | { kind: 'google'; event: GcalEventDto; at: Date; color: string; title: string };
 
 const entryKey = (e: Entry) => (e.kind === 'note' ? e.note.clientId : `g:${e.event.id}`);
 const entryTimed = (e: Entry) => (e.kind === 'note' ? e.note.eventHasTime : !e.event.allDay);
+
+const MAX_PILLS = 3;
+const WEEK_LONG = [1, 2, 3, 4, 5, 6, 0].map((i) => DAYS_SHORT[i]);
+const calendarPanel = 'flex min-w-0 flex-col gap-3 rounded-[var(--r)] border border-line p-3 md:p-5';
+
+function Swatch({ color, size = 'h-2.5 w-2.5' }: { color: string; size?: string }) {
+  return <span aria-hidden="true" className={`flex-none rounded-full ${size}`} style={{ background: color }} />;
+}
 
 function GoogleTag({ link }: { link: string | null }) {
   return (
@@ -450,14 +485,23 @@ export function EventosView(p: FolderViewProps) {
   const [dialog, setDialog] = useState(false);
 
   const linked = useMemo(() => new Set(p.gcal?.status.push ? p.gcal.status.linked : []), [p.gcal]);
+  const fallback = p.gcal?.status.configured ? p.gcal.calendarColor : p.folder.color;
+  const noteColors = p.gcal?.noteColors;
   const events = useMemo<Entry[]>(() => {
-    const own = p.notes.filter((n) => n.eventAt).map((note): Entry => ({ kind: 'note', note, at: new Date(note.eventAt!) }));
-    const theirs = (p.gcal?.events ?? []).map((event): Entry => ({ kind: 'google', event, at: new Date(event.start) }));
+    const own = p.notes
+      .filter((n) => n.eventAt)
+      .map((note): Entry => ({ kind: 'note', note, at: new Date(note.eventAt!), color: noteColors?.[String(note.id)] ?? fallback, title: eventTitle(note.body) }));
+    const theirs = (p.gcal?.events ?? []).map((event): Entry => ({ kind: 'google', event, at: new Date(event.start), color: event.color, title: event.title }));
     return [...own, ...theirs].sort((a, b) => a.at.getTime() - b.at.getTime());
-  }, [p.notes, p.gcal]);
-  const perDay = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const e of events) map.set(dayKey(e.at), (map.get(dayKey(e.at)) ?? 0) + 1);
+  }, [p.notes, p.gcal, noteColors, fallback]);
+  const byDay = useMemo(() => {
+    const map = new Map<string, Entry[]>();
+    for (const e of events) {
+      const key = dayKey(e.at);
+      const list = map.get(key);
+      if (list) list.push(e);
+      else map.set(key, [e]);
+    }
     return map;
   }, [events]);
 
@@ -473,6 +517,7 @@ export function EventosView(p: FolderViewProps) {
   const weeks = Math.ceil((lead + length) / 7);
   const start = addDays(first, -lead);
   const cells = Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i));
+  const inThisMonth = ym.y === today.y && ym.m === today.m;
 
   const step = (delta: number) => {
     setSel(null);
@@ -513,169 +558,218 @@ export function EventosView(p: FolderViewProps) {
         </button>
       }
     >
-      <div className="flex flex-col gap-5">
-        <GcalStrip gcal={p.gcal} busy={p.gcalBusy} now={p.now} onSync={p.onGcalSync} onOpen={p.onGcalOpen} />
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
-          <section className={panel} aria-label="Calendario">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-[17px] leading-tight font-bold tracking-tight capitalize">
-                {MONTHS[ym.m - 1]} {ym.y}
-              </h2>
-              <div className="flex gap-2">
-                <button type="button" className="btn-line w-11 px-0 text-[20px]" aria-label="Mes anterior" onClick={() => step(-1)}>
-                  ‹
+      <div className="@container flex flex-col gap-5">
+        <section className={calendarPanel} aria-label="Calendario">
+          <div className="flex items-center justify-between gap-3 px-1 pt-1 md:px-0 md:pt-0">
+            <h2 className="text-[17px] leading-tight font-bold tracking-tight capitalize">
+              {MONTHS[ym.m - 1]} {ym.y}
+            </h2>
+            <div className="flex gap-2">
+              {!inThisMonth && (
+                <button
+                  type="button"
+                  className="btn-line"
+                  onClick={() => {
+                    setSel(null);
+                    setYm({ y: today.y, m: today.m });
+                  }}
+                >
+                  Hoy
                 </button>
-                <button type="button" className="btn-line w-11 px-0 text-[20px]" aria-label="Mes siguiente" onClick={() => step(1)}>
-                  ›
-                </button>
-              </div>
+              )}
+              <button type="button" className="btn-line w-11 px-0 text-[20px]" aria-label="Mes anterior" onClick={() => step(-1)}>
+                ‹
+              </button>
+              <button type="button" className="btn-line w-11 px-0 text-[20px]" aria-label="Mes siguiente" onClick={() => step(1)}>
+                ›
+              </button>
             </div>
-            <div aria-hidden="true" className="grid grid-cols-7 text-center text-[13px] text-muted">
-              {WEEK.map((d, i) => (
-                <span key={i}>{d}</span>
-              ))}
-            </div>
-            <div className="grid grid-cols-7">
-              {cells.map((c) => {
-                const parts = toLocal(c);
-                const key = dayKey(c);
-                const inMonth = parts.m === ym.m;
-                const count = perDay.get(key) ?? 0;
-                const isToday = key === dayKey(p.now);
-                const on = sel === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    disabled={count === 0}
-                    aria-label={`${parts.d} de ${MONTHS[parts.m - 1]}${count ? `, ${count} ${count === 1 ? 'evento' : 'eventos'}` : ''}`}
-                    aria-pressed={on}
-                    onClick={() => setSel(on ? null : key)}
-                    className="flex min-h-14 flex-col items-center gap-1 border-t border-line pt-1.5 disabled:cursor-default md:min-h-[68px] md:pt-2"
+          </div>
+          <div aria-hidden="true" className="grid grid-cols-7 text-center text-[13px] text-muted">
+            {WEEK.map((d, i) => (
+              <span key={i}>
+                <span className="md:hidden">{d}</span>
+                <span className="hidden capitalize md:inline">{WEEK_LONG[i]}</span>
+              </span>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 md:overflow-hidden md:rounded-[var(--rc)] md:border md:border-line">
+            {cells.map((c) => {
+              const parts = toLocal(c);
+              const key = dayKey(c);
+              const inMonth = parts.m === ym.m;
+              const list = byDay.get(key) ?? [];
+              const count = list.length;
+              const isToday = key === dayKey(p.now);
+              const on = sel === key;
+              const shown = count > MAX_PILLS ? list.slice(0, MAX_PILLS - 1) : list;
+              const hidden = count - shown.length;
+              const names = list
+                .slice(0, 4)
+                .map((e) => e.title)
+                .join(', ');
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  disabled={count === 0}
+                  aria-label={`${parts.d} de ${MONTHS[parts.m - 1]}${count ? `, ${count} ${count === 1 ? 'evento' : 'eventos'}: ${names}${count > 4 ? '…' : ''}` : ''}`}
+                  aria-pressed={on}
+                  onClick={() => setSel(on ? null : key)}
+                  className={`flex min-h-14 min-w-0 flex-col items-center gap-1 overflow-hidden border-t border-line pt-1.5 md:min-h-[108px] md:items-stretch md:gap-1.5 md:border-l md:px-1.5 md:pt-2 md:pb-1.5 md:[&:nth-child(-n+7)]:border-t-0 md:[&:nth-child(7n+1)]:border-l-0 ${on ? 'tint' : ''}`}
+                >
+                  <span
+                    className={`grid h-8 w-8 flex-none place-items-center rounded-full text-[15px] md:h-7 md:w-7 md:self-start md:text-[14px] ${isToday ? 'tint ink font-bold' : inMonth ? 'font-medium' : 'text-faint'}`}
+                    style={on ? { boxShadow: '0 0 0 2px var(--fg)' } : undefined}
                   >
-                    <span
-                      className={`grid h-8 w-8 place-items-center rounded-full text-[15px] ${isToday ? 'tint ink font-bold' : inMonth ? 'font-medium' : 'text-faint'}`}
-                      style={on ? { boxShadow: '0 0 0 2px var(--fg)' } : undefined}
-                    >
-                      {parts.d}
+                    {parts.d}
+                  </span>
+                  {count > 0 && (
+                    <span aria-hidden="true" className="flex gap-1 md:hidden">
+                      {list.slice(0, 3).map((e) => (
+                        <Swatch key={entryKey(e)} color={e.color} size="h-1.5 w-1.5" />
+                      ))}
                     </span>
-                    {count > 0 && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--a)' }} />}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+                  )}
+                  {count > 0 && (
+                    <span aria-hidden="true" className={`hidden min-w-0 flex-col gap-[3px] md:flex ${inMonth ? '' : 'opacity-75'}`}>
+                      {shown.map((e) => (
+                        <span key={entryKey(e)} title={e.title} className="block truncate rounded-[5px] px-1.5 py-[2px] text-left text-[12px] leading-4 font-medium" style={{ background: e.color, color: inkOn(e.color) }}>
+                          {e.title}
+                        </span>
+                      ))}
+                      {hidden > 0 && <span className="px-1 text-left text-[12px] leading-4 text-muted">+{hidden} más</span>}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
 
-          <div className="flex min-w-0 flex-col gap-5">
-            <section className={panel}>
-              <div className="flex flex-col gap-1">
-                <h2 className="text-[17px] leading-tight font-bold tracking-tight">Hoy</h2>
-                <span className="text-[13px] text-muted capitalize">{`${['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][today.dow]} ${today.d}`}</span>
-              </div>
-              {todays.length === 0 ? (
-                <span className="text-[15px] text-muted">Nada para hoy.</span>
-              ) : (
-                <div className="flex flex-col">
-                  {todays.map((e) =>
-                    e.kind === 'note' ? (
-                      <SwipeRow key={entryKey(e)} className={rowBorder} onEdit={() => p.onEdit(e.note)} onDelete={() => p.onDelete(e.note)}>
-                        <div className="flex flex-col gap-0.5 py-2.5">
+        <div className="grid items-start gap-5 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <section className={panel}>
+            <div className="flex flex-col gap-1">
+              <h2 className="text-[17px] leading-tight font-bold tracking-tight">Hoy</h2>
+              <span className="text-[13px] text-muted capitalize">{`${['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][today.dow]} ${today.d}`}</span>
+            </div>
+            {todays.length === 0 ? (
+              <span className="text-[15px] text-muted">Nada para hoy.</span>
+            ) : (
+              <div className="flex flex-col">
+                {todays.map((e) =>
+                  e.kind === 'note' ? (
+                    <SwipeRow key={entryKey(e)} className={rowBorder} onEdit={() => p.onEdit(e.note)} onDelete={() => p.onDelete(e.note)}>
+                      <div className="flex items-start gap-3 py-2.5">
+                        <span className="pt-[7px]">
+                          <Swatch color={e.color} />
+                        </span>
+                        <div className="flex min-w-0 flex-col gap-0.5">
                           <span className="text-[16px] leading-snug font-semibold break-words">
                             <Inline text={firstLine(e.note.body)} />
                           </span>
                           <span className="text-[13px] text-muted">{whenOf(e)}</span>
                         </div>
-                      </SwipeRow>
-                    ) : (
-                      <div key={entryKey(e)} className={rowBorder}>
-                        <div className="flex flex-col gap-0.5 py-2.5">
+                      </div>
+                    </SwipeRow>
+                  ) : (
+                    <div key={entryKey(e)} className={rowBorder}>
+                      <div className="flex items-start gap-3 py-2.5">
+                        <span className="pt-[7px]">
+                          <Swatch color={e.color} />
+                        </span>
+                        <div className="flex min-w-0 flex-col gap-0.5">
                           <span className="text-[16px] leading-snug font-semibold break-words">{e.event.title}</span>
                           <span className="text-[13px] text-muted">{whenOf(e)}</span>
                           <GoogleTag link={e.event.link} />
                         </div>
                       </div>
-                    ),
-                  )}
-                </div>
-              )}
-            </section>
-
-            <section className={panel}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex flex-col gap-1">
-                  <h2 className="text-[17px] leading-tight font-bold tracking-tight">{sel ? 'Ese día' : 'Próximos'}</h2>
-                  <span className="text-[13px] text-muted">{listed.length}</span>
-                </div>
-                {sel && (
-                  <button type="button" className="btn-line min-h-9" onClick={() => setSel(null)}>
-                    Ver próximos
-                  </button>
+                    </div>
+                  ),
                 )}
               </div>
-              <div className="flex flex-wrap gap-2">
-                {filters.map(([key, label]) => (
-                  <button key={key} type="button" aria-pressed={filter === key} className={`btn-line ${filter === key ? 'tint font-bold' : ''}`} style={filter === key ? { borderColor: 'var(--a)' } : undefined} onClick={() => setFilter(key)}>
-                    {label}
-                  </button>
-                ))}
+            )}
+          </section>
+
+          <section className={panel}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-1">
+                <h2 className="text-[17px] leading-tight font-bold tracking-tight">{sel ? 'Ese día' : 'Próximos'}</h2>
+                <span className="text-[13px] text-muted">{listed.length}</span>
               </div>
-              <div className="flex flex-col">
-                {listed.length === 0 && <Empty loading={p.loading} text={sel ? 'No hay eventos ese día.' : 'No hay eventos próximos.'} />}
-                {listed.map((e) => {
-                  const parts = toLocal(e.at);
-                  const tile = (
-                    <div className="flex w-[52px] flex-none flex-col items-center overflow-hidden rounded-[var(--rc)] border border-line">
-                      <span className="tint ink w-full py-0.5 text-center text-[12px] font-bold tracking-[0.08em] uppercase">{DAYS_SHORT[parts.dow]}</span>
-                      <span className="pt-0.5 pb-1 text-[22px] leading-tight font-bold">{parts.d}</span>
-                    </div>
-                  );
-                  if (e.kind === 'google') {
-                    return (
-                      <div key={entryKey(e)} className={rowBorder}>
-                        <div className="flex items-start gap-4 py-3.5">
-                          {tile}
-                          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                            <span className="text-[16px] leading-snug font-semibold break-words">{e.event.title}</span>
-                            <span className="text-[13px] text-muted">{whenOf(e)}</span>
-                            <GoogleTag link={e.event.link} />
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  }
-                  const where = placeOf(e.note);
+              {sel && (
+                <button type="button" className="btn-line min-h-9" onClick={() => setSel(null)}>
+                  Ver próximos
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {filters.map(([key, label]) => (
+                <button key={key} type="button" aria-pressed={filter === key} className={`btn-line ${filter === key ? 'tint font-bold' : ''}`} style={filter === key ? { borderColor: 'var(--a)' } : undefined} onClick={() => setFilter(key)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-col">
+              {listed.length === 0 && <Empty loading={p.loading} text={sel ? 'No hay eventos ese día.' : 'No hay eventos próximos.'} />}
+              {listed.map((e) => {
+                const parts = toLocal(e.at);
+                const tile = (
+                  <div className="flex w-[52px] flex-none flex-col items-center overflow-hidden rounded-[var(--rc)] border border-line">
+                    <span className="w-full py-0.5 text-center text-[12px] font-bold tracking-[0.08em] uppercase" style={{ background: e.color, color: inkOn(e.color) }}>
+                      {DAYS_SHORT[parts.dow]}
+                    </span>
+                    <span className="pt-0.5 pb-1 text-[22px] leading-tight font-bold">{parts.d}</span>
+                  </div>
+                );
+                if (e.kind === 'google') {
                   return (
-                    <SwipeRow key={entryKey(e)} className={rowBorder} onEdit={() => p.onEdit(e.note)} onDelete={() => p.onDelete(e.note)}>
+                    <div key={entryKey(e)} className={rowBorder}>
                       <div className="flex items-start gap-4 py-3.5">
                         {tile}
                         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                          <span className="text-[16px] leading-snug font-semibold break-words">
-                            <Inline text={firstLine(e.note.body)} />
-                          </span>
+                          <span className="text-[16px] leading-snug font-semibold break-words">{e.event.title}</span>
                           <span className="text-[13px] text-muted">{whenOf(e)}</span>
-                          {where && (
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="rounded-[var(--rc)] bg-surface px-3 py-1.5 text-[13px] font-medium text-muted">Detectado de una nota</span>
-                              <button type="button" className="min-h-9 px-2 text-[14px] text-muted underline underline-offset-2" onClick={() => p.onOpenFolder(where)}>
-                                Ver {where.name} →
-                              </button>
-                            </div>
-                          )}
+                          <GoogleTag link={e.event.link} />
                         </div>
                       </div>
-                    </SwipeRow>
+                    </div>
                   );
-                })}
-              </div>
-              {p.hasMore && (
-                <button type="button" className="btn-line self-start" disabled={p.loadingMore} onClick={p.onMore}>
-                  {p.loadingMore ? 'Cargando…' : 'Ver anteriores'}
-                </button>
-              )}
-            </section>
-            <span className="px-1 text-[13px] text-muted">Escribí “jueves 15:30 turno” en el bot y el evento se crea solo.</span>
-          </div>
+                }
+                const where = placeOf(e.note);
+                return (
+                  <SwipeRow key={entryKey(e)} className={rowBorder} onEdit={() => p.onEdit(e.note)} onDelete={() => p.onDelete(e.note)}>
+                    <div className="flex items-start gap-4 py-3.5">
+                      {tile}
+                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <span className="text-[16px] leading-snug font-semibold break-words">
+                          <Inline text={firstLine(e.note.body)} />
+                        </span>
+                        <span className="text-[13px] text-muted">{whenOf(e)}</span>
+                        {where && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-[var(--rc)] bg-surface px-3 py-1.5 text-[13px] font-medium text-muted">Detectado de una nota</span>
+                            <button type="button" className="min-h-9 px-2 text-[14px] text-muted underline underline-offset-2" onClick={() => p.onOpenFolder(where)}>
+                              Ver {where.name} →
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </SwipeRow>
+                );
+              })}
+            </div>
+            {p.hasMore && (
+              <button type="button" className="btn-line self-start" disabled={p.loadingMore} onClick={p.onMore}>
+                {p.loadingMore ? 'Cargando…' : 'Ver anteriores'}
+              </button>
+            )}
+          </section>
         </div>
+
+        <span className="px-1 text-[13px] text-muted">Escribí “jueves 15:30 turno” en el bot y el evento se crea solo.</span>
+        <GcalStrip gcal={p.gcal} busy={p.gcalBusy} now={p.now} onSync={p.onGcalSync} onOpen={p.onGcalOpen} />
       </div>
       {dialog && (
         <EventDialog

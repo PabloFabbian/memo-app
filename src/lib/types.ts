@@ -87,6 +87,7 @@ export interface GcalEventDto {
   allDay: boolean;
   place: string | null;
   link: string | null;
+  color: string;
 }
 
 export interface HomeDto {
@@ -172,6 +173,8 @@ export interface GcalStatusDto {
 export interface GcalDto {
   status: GcalStatusDto;
   events: GcalEventDto[];
+  calendarColor: string;
+  noteColors: Record<string, string>;
 }
 
 export interface GcalSyncReportDto {

@@ -11,16 +11,6 @@ import { IconInbox, IconLock, IconLogout, IconPalette, IconPlus, IconSync, IconU
 
 const DRAFT = 'mn_draft';
 
-const DESCRIPTIONS: Record<string, string> = {
-  psicologa: 'Temas, ejercicios y mensajes',
-  objetivos: 'Diarios, materiales, sociales y más',
-  frases: 'Para mover entre carpetas',
-  musica: 'Acordes, letras y grabaciones',
-  eventos: 'Próximos y calendario',
-  links: 'Guardados para después',
-  medico: 'Disciplinas y turnos',
-};
-
 export interface HomeProps {
   desktop: boolean;
   fade: boolean;
@@ -43,15 +33,6 @@ export interface HomeProps {
   onGoogle: () => void;
   onLockAll: () => void;
   onLogout: () => void;
-}
-
-function fgOn(hex: string): string {
-  const c = [1, 3, 5].map((i) => {
-    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-  });
-  const L = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  return 1.05 / (L + 0.05) >= (L + 0.05) / 0.0556 ? '#ffffff' : '#111111';
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -98,16 +79,6 @@ export function Home(p: HomeProps) {
   const lists = p.home?.lists ?? [];
   const date = longDate(p.now);
 
-  const info = (f: FolderDto): string => {
-    if (f.locked) return '';
-    if (f.key === 'objetivos' && goals.total > 0) return `${goals.done}/${goals.total} hoy`;
-    return plural(f.count, 'nota', 'notas');
-  };
-  const describe = (f: FolderDto): string => {
-    if (f.key && DESCRIPTIONS[f.key]) return DESCRIPTIONS[f.key];
-    const kids = p.folders.filter((k) => k.parentId === f.id).map((k) => k.name);
-    return kids.length > 0 ? kids.slice(0, 3).join(', ') : 'Carpeta';
-  };
   const lockIcon = (f: FolderDto, size: number) =>
     f.hasPassword ? f.locked ? <IconLock width={size} height={size} /> : <IconUnlock width={size} height={size} /> : null;
 
@@ -212,66 +183,6 @@ export function Home(p: HomeProps) {
       <div className="pt-2 pb-7 text-[13px] text-muted">Se clasifica sola. Si no está segura, queda en la Bandeja.</div>
 
       {goalSection}
-
-      <div className="hscroll" role="region" aria-label="Carpetas" tabIndex={0}>
-        <div className="hgrid">
-          <button type="button" className="hc tint" title="Notas sin clasificar" style={{ ['--a' as string]: UNFILED_COLOR }} onClick={p.onUnfiled}>
-            <span className="lay">
-              <span className="top">
-                <span className="chip deep">
-                  <IconInbox width={22} height={22} />
-                </span>
-                <span className="ink pt-1">{unfiled} sin clasificar</span>
-              </span>
-              <span className="hn ink">Bandeja</span>
-            </span>
-            <span className="lay over" aria-hidden="true" style={{ color: fgOn(UNFILED_COLOR) }}>
-              <span className="top">
-                <span className="chip" style={{ color: '#111111', background: '#ffffff' }}>
-                  <IconInbox width={22} height={22} />
-                </span>
-                <span className="pt-1 text-right">Notas sin clasificar</span>
-              </span>
-              <span className="hn">Bandeja</span>
-            </span>
-          </button>
-          {roots.map((f) => (
-            <button key={f.id} type="button" className="hc tint" title={describe(f)} style={{ ['--a' as string]: f.color }} onClick={() => p.onFolder(f)}>
-              <span className="lay">
-                <span className="top">
-                  <span className="chip deep">
-                    <FolderIcon folderKey={f.key} width={22} height={22} />
-                  </span>
-                  <span className="ink flex items-center gap-2 pt-1">
-                    {lockIcon(f, 14)}
-                    <span>{info(f)}</span>
-                  </span>
-                </span>
-                <span className="hn ink">{f.name}</span>
-              </span>
-              <span className="lay over" aria-hidden="true" style={{ color: fgOn(f.color) }}>
-                <span className="top">
-                  <span className="chip" style={{ color: '#111111', background: '#ffffff' }}>
-                    <FolderIcon folderKey={f.key} width={22} height={22} />
-                  </span>
-                  <span className="pt-1 text-right">{describe(f)}</span>
-                </span>
-                <span className="hn">{f.name}</span>
-              </span>
-            </button>
-          ))}
-          <button type="button" className="hc newc" onClick={p.onNewFolder}>
-            <span className="lay">
-              <span className="top">
-                <span className="chip border border-line">
-                  <IconPlus width={22} height={22} />
-                </span>
-              </span>
-              <span className="hn">Nueva carpeta</span>
-            </span>
-          </button>
-        </div>
-      </div>
     </div>
   );
 }

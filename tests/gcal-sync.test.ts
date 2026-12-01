@@ -606,4 +606,86 @@ describe('Google Calendar sync (pglite + fake Google)', () => {
       expect(fake.calls('PATCH')).toHaveLength(0);
     });
   });
+
+  describe('event colors', () => {
+    const timed = (id: string, summary: string, start: string, end: string, extra: Record<string, unknown> = {}) => fake.add({ id, summary, ...when(start, end), ...extra });
+
+    it('mirrors the color of each event and falls back to the calendar color', async () => {
+      timed('c1', 'Roja', '2026-12-03T10:00:00-03:00', '2026-12-03T11:00:00-03:00', { colorId: '11' });
+      timed('c2', 'Sin color', '2026-12-04T10:00:00-03:00', '2026-12-04T11:00:00-03:00');
+      timed('c3', 'Inválido', '2026-12-05T10:00:00-03:00', '2026-12-05T11:00:00-03:00', { colorId: '99' });
+      await enable({ pull: true });
+      await run();
+      const { events, calendarColor } = await sync.overview(NOW);
+      expect(calendarColor).toBe('#039BE5');
+      expect(events.map((e) => [e.id, e.color])).toEqual([
+        ['c1', '#D50000'],
+        ['c2', '#039BE5'],
+        ['c3', '#039BE5'],
+      ]);
+      expect(fake.requests.some((r) => r.query.fields?.includes('colorId'))).toBe(true);
+    });
+
+    it('uses the chosen calendar color for events without a color of their own', async () => {
+      timed('c1', 'Roja', '2026-12-03T10:00:00-03:00', '2026-12-03T11:00:00-03:00', { colorId: '11' });
+      timed('c2', 'Sin color', '2026-12-04T10:00:00-03:00', '2026-12-04T11:00:00-03:00');
+      await enable({ pull: true });
+      await run();
+      await sync.configure({ color: '#8e24aa' });
+      const { events, calendarColor } = await sync.overview(NOW);
+      expect(calendarColor).toBe('#8E24AA');
+      expect(events.map((e) => e.color)).toEqual(['#D50000', '#8E24AA']);
+    });
+
+    it('ignores a calendar color that is not a hex value', async () => {
+      await sync.configure({ color: 'rojo' });
+      expect((await sync.overview(NOW)).calendarColor).toBe('#039BE5');
+      await sync.configure({ color: '#12' });
+      expect((await sync.overview(NOW)).calendarColor).toBe('#039BE5');
+    });
+
+    it('changing the calendar color does not require a new pull', async () => {
+      timed('c2', 'Sin color', '2026-12-04T10:00:00-03:00', '2026-12-04T11:00:00-03:00');
+      await enable({ pull: true });
+      await run();
+      const before = fake.requests.length;
+      await sync.configure({ color: '#0B8043' });
+      expect((await sync.overview(NOW)).events[0].color).toBe('#0B8043');
+      expect(fake.requests.length).toBe(before);
+    });
+
+    it('follows the color a linked event has in Google', async () => {
+      const id = await put('Turno 3/12 10hs', '2026-12-03T13:00:00Z');
+      await enable();
+      await run();
+      expect((await sync.overview(NOW)).noteColors).toEqual({ [id]: '#039BE5' });
+      fake.edit(eventOf(id).id, { colorId: '4' });
+      await force();
+      expect((await sync.overview(NOW)).noteColors).toEqual({ [id]: '#E67C73' });
+      fake.edit(eventOf(id).id, { colorId: null });
+      await force();
+      expect((await sync.overview(NOW)).noteColors).toEqual({ [id]: '#039BE5' });
+    });
+
+    it('does not report note colors while sending is off', async () => {
+      const id = await put('Turno 3/12 10hs', '2026-12-03T13:00:00Z');
+      await enable({ push: true });
+      await run();
+      expect(Object.keys((await sync.overview(NOW)).noteColors)).toEqual([String(id)]);
+      await enable({ push: false, pull: true });
+      expect((await sync.overview(NOW)).noteColors).toEqual({});
+    });
+
+    it('keeps the color of the mirror when an event is edited in Google', async () => {
+      timed('c1', 'Reunión', '2026-12-03T10:00:00-03:00', '2026-12-03T11:00:00-03:00', { colorId: '2' });
+      await enable({ pull: true });
+      await run();
+      fake.edit('c1', { colorId: '3' });
+      await force();
+      expect((await sync.overview(NOW)).events[0].color).toBe('#8E24AA');
+      fake.edit('c1', { colorId: null });
+      await force();
+      expect((await sync.overview(NOW)).events[0].color).toBe('#039BE5');
+    });
+  });
 });

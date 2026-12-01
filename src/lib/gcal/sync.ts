@@ -5,8 +5,10 @@ import { loadFolders, setSetting } from '../repo';
 import { startOfDay } from '../time';
 import type { GcalAccess, GcalDto, GcalErrorCode, GcalStatusDto, GcalSyncReportDto, GcalTestDto } from '../types';
 import { createClient, errorCode, GcalError, type GcalClient, type GEvent, type GEventInput, type GList } from './client';
+import { isHex } from '../color';
+import { colorOf, DEFAULT_CALENDAR_COLOR } from './colors';
 import { readConfig } from './config';
-import { DEFAULT_MS, durationOf, eventKey, keyToTime, mirrorOf, noteKey, signature, tagOf, toInsert, toTextPatch, toTimePatch, type NoteEvent } from './map';
+import { colorIdOf, DEFAULT_MS, durationOf, eventKey, keyToTime, mirrorOf, noteKey, signature, tagOf, toInsert, toTextPatch, toTimePatch, type NoteEvent } from './map';
 import { mirrorEvents, windowOf } from './mirror';
 
 const PULL_TTL_MS = 50 * 1000;
@@ -32,6 +34,7 @@ const KEY = {
   rev: 'gcal.rev',
   calendar: 'gcal.calendar',
   instance: 'gcal.instance',
+  color: 'gcal.color',
 };
 
 export { windowOf };
@@ -253,17 +256,38 @@ async function storeMirror(items: GEvent[], instance: string, complete: boolean)
     .filter((e) => tagOf(e, instance) === null)
     .map(mirrorOf)
     .filter((e): e is NonNullable<ReturnType<typeof mirrorOf>> => e !== null)
-    .map((e) => ({ id: e.id, title: e.title, start_at: e.start.toISOString(), end_at: e.end ? e.end.toISOString() : null, all_day: e.allDay, place: e.place, link: e.link, updated_at: e.updated ? e.updated.toISOString() : null }));
+    .map((e) => ({
+      id: e.id,
+      title: e.title,
+      start_at: e.start.toISOString(),
+      end_at: e.end ? e.end.toISOString() : null,
+      all_day: e.allDay,
+      place: e.place,
+      link: e.link,
+      updated_at: e.updated ? e.updated.toISOString() : null,
+      color_id: e.colorId,
+    }));
   if (rows.length > 0) {
     await query(
-      `INSERT INTO gcal_events (id, title, start_at, end_at, all_day, place, link, updated_at)
-       SELECT x.id, x.title, x.start_at, x.end_at, x.all_day, x.place, x.link, x.updated_at
-       FROM jsonb_to_recordset($1::jsonb) AS x(id text, title text, start_at timestamptz, end_at timestamptz, all_day boolean, place text, link text, updated_at timestamptz)
-       ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, start_at = EXCLUDED.start_at, end_at = EXCLUDED.end_at, all_day = EXCLUDED.all_day, place = EXCLUDED.place, link = EXCLUDED.link, updated_at = EXCLUDED.updated_at`,
+      `INSERT INTO gcal_events (id, title, start_at, end_at, all_day, place, link, updated_at, color_id)
+       SELECT x.id, x.title, x.start_at, x.end_at, x.all_day, x.place, x.link, x.updated_at, x.color_id
+       FROM jsonb_to_recordset($1::jsonb) AS x(id text, title text, start_at timestamptz, end_at timestamptz, all_day boolean, place text, link text, updated_at timestamptz, color_id text)
+       ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, start_at = EXCLUDED.start_at, end_at = EXCLUDED.end_at, all_day = EXCLUDED.all_day, place = EXCLUDED.place, link = EXCLUDED.link, updated_at = EXCLUDED.updated_at, color_id = EXCLUDED.color_id`,
       [JSON.stringify(rows)],
     );
   }
   if (complete) await query('DELETE FROM gcal_events WHERE id NOT IN (SELECT jsonb_array_elements_text($1::jsonb))', [JSON.stringify(rows.map((r) => r.id))]);
+}
+
+async function storeLinkColors(items: GEvent[], instance: string): Promise<void> {
+  const rows = items.filter((e) => e.status !== 'cancelled' && tagOf(e, instance) !== null).map((e) => ({ event_id: e.id, color_id: colorIdOf(e) }));
+  if (rows.length === 0) return;
+  await query(
+    `UPDATE gcal_links SET color_id = x.color_id
+     FROM jsonb_to_recordset($1::jsonb) AS x(event_id text, color_id text)
+     WHERE gcal_links.event_id = x.event_id AND gcal_links.color_id IS DISTINCT FROM x.color_id`,
+    [JSON.stringify(rows)],
+  );
 }
 
 async function reconcileLinked(client: GcalClient, now: Date, instance: string, items: GEvent[], complete: boolean, report: SyncReport): Promise<void> {
@@ -345,7 +369,10 @@ async function reconcileLinked(client: GcalClient, now: Date, instance: string, 
 async function runPull(client: GcalClient, now: Date, instance: string, mode: { mirror: boolean; reconcile: boolean }, report: SyncReport): Promise<void> {
   const { items, meta, complete } = await fetchWindow(client, now);
   if (mode.mirror) await storeMirror(items, instance, complete);
-  if (mode.reconcile) await reconcileLinked(client, now, instance, items, complete, report);
+  if (mode.reconcile) {
+    await reconcileLinked(client, now, instance, items, complete, report);
+    await storeLinkColors(items, instance);
+  }
   await setSetting(KEY.pulled, String(now.getTime()));
   if (meta.summary) await setSetting(KEY.name, meta.summary);
   if (meta.accessRole) await setSetting(KEY.access, meta.accessRole);
@@ -459,10 +486,11 @@ export async function sync(options: SyncOptions = {}): Promise<SyncReport> {
   return report;
 }
 
-export async function configure(p: { push?: boolean; pull?: boolean }): Promise<void> {
+export async function configure(p: { push?: boolean; pull?: boolean; color?: string }): Promise<void> {
   if (p.pull === false) await query('DELETE FROM gcal_events');
   if (p.pull !== undefined) await setSetting(KEY.pull, p.pull ? '1' : '0');
   if (p.push !== undefined) await setSetting(KEY.push, p.push ? '1' : '0');
+  if (p.color !== undefined && isHex(p.color)) await setSetting(KEY.color, p.color.toUpperCase());
   if (p.pull || p.push) await forget(KEY.pulled);
   await forget(KEY.error);
   await forget(KEY.errorAt);
@@ -509,7 +537,21 @@ export async function status(now: Date = new Date()): Promise<GcalStatusDto> {
   };
 }
 
+export async function calendarColor(): Promise<string> {
+  const rows = await query('SELECT value FROM settings WHERE key = $1', [KEY.color]);
+  const value = rows.length > 0 ? String(rows[0].value) : '';
+  return isHex(value) ? value.toUpperCase() : DEFAULT_CALENDAR_COLOR;
+}
+
+async function linkColors(fallback: string): Promise<Record<string, string>> {
+  const rows = await query('SELECT note_id, color_id FROM gcal_links');
+  const colors: Record<string, string> = {};
+  for (const r of rows) colors[String(r.note_id)] = colorOf(r.color_id ? String(r.color_id) : null, fallback);
+  return colors;
+}
+
 export async function overview(now: Date = new Date()): Promise<GcalDto> {
-  const current = await status(now);
-  return { status: current, events: current.pull ? await mirrorEvents(now) : [] };
+  const [current, color] = await Promise.all([status(now), calendarColor()]);
+  const [events, noteColors] = await Promise.all([current.pull ? mirrorEvents(now, color) : Promise.resolve([]), current.push ? linkColors(color) : Promise.resolve({})]);
+  return { status: current, events, calendarColor: color, noteColors };
 }

@@ -6,7 +6,7 @@ export const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 const GRANT = 'urn:ietf:params:oauth:grant-type:jwt-bearer';
 const TIMEOUT_MS = 8000;
 const LIST_FIELDS =
-  'items(id,status,summary,location,htmlLink,start,end,updated,recurringEventId,eventType,attendees(self,responseStatus),extendedProperties(private)),nextPageToken,summary,timeZone,accessRole';
+  'items(id,status,summary,location,htmlLink,start,end,updated,colorId,recurringEventId,eventType,attendees(self,responseStatus),extendedProperties(private)),nextPageToken,summary,timeZone,accessRole';
 
 export interface GDate {
   date?: string | null;
@@ -24,6 +24,7 @@ export interface GEvent {
   start?: GDate;
   end?: GDate;
   updated?: string;
+  colorId?: string;
   recurringEventId?: string;
   eventType?: string;
   attendees?: { self?: boolean; responseStatus?: string }[];

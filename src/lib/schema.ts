@@ -168,4 +168,5 @@ export const MIGRATIONS: string[][] = [
     `UPDATE notes SET folder_id = (SELECT id FROM folders WHERE key = 'objetivos.extras') WHERE folder_id IN (SELECT id FROM folders WHERE key = 'objetivos.largo_plazo')`,
     `DELETE FROM folders WHERE key = 'objetivos.largo_plazo'`,
   ],
+  [`ALTER TABLE gcal_events ADD COLUMN IF NOT EXISTS color_id text`, `ALTER TABLE gcal_links ADD COLUMN IF NOT EXISTS color_id text`],
 ];
