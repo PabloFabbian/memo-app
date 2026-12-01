@@ -2,6 +2,7 @@
 
 import { useMemo, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { isAside } from '@/lib/access';
+import { inkOn } from '@/lib/color';
 import { UNFILED_COLOR } from '@/lib/seed';
 import type { FolderDto, HomeDto, StatsDto } from '@/lib/types';
 import { FolderIcon } from './folderIcon';
@@ -31,6 +32,9 @@ export interface SidebarProps {
 }
 
 const slot = 'flex w-[22px] flex-none items-center justify-center';
+const FLAT_ROOTS: readonly string[] = ['objetivos'];
+
+const paint = (color: string) => ({ ['--a' as string]: color, ['--a-fg' as string]: inkOn(color) });
 
 interface NavProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
   label: string;
@@ -58,10 +62,12 @@ export function Sidebar(p: SidebarProps) {
     while (cursor && cursor.parentId !== null) cursor = p.folders.find((f) => f.id === cursor?.parentId);
     return cursor?.id ?? null;
   }, [p.folders, p.folderId]);
-  const kids = useMemo(
-    () => (activeRoot === null ? [] : p.folders.filter((f) => f.parentId === activeRoot && !isAside(f.key)).sort((a, b) => a.position - b.position)),
-    [p.folders, activeRoot],
-  );
+  const kids = useMemo(() => {
+    const root = p.folders.find((f) => f.id === activeRoot);
+    if (!root) return [];
+    const hideBuiltIn = root.key !== null && FLAT_ROOTS.includes(root.key);
+    return p.folders.filter((f) => f.parentId === root.id && !isAside(f.key) && !(hideBuiltIn && f.key !== null)).sort((a, b) => a.position - b.position);
+  }, [p.folders, activeRoot]);
 
   const goals = p.home?.goals;
   const foot = 'ni !min-h-10 !text-[14px] text-muted';
@@ -76,7 +82,7 @@ export function Sidebar(p: SidebarProps) {
             </span>
             {!collapsed && <span className="truncate">Inicio</span>}
           </Nav>
-          <Nav label="Bandeja" collapsed={collapsed} className="ni tinted" aria-current={p.unfiled} style={{ ['--a' as string]: UNFILED_COLOR }} onClick={p.onUnfiled}>
+          <Nav label="Bandeja" collapsed={collapsed} className="ni tinted" aria-current={p.unfiled} style={paint(UNFILED_COLOR)} onClick={p.onUnfiled}>
             <span className={`${slot} deep`}>
               <IconInbox width={22} height={22} />
             </span>
@@ -86,10 +92,10 @@ export function Sidebar(p: SidebarProps) {
           </Nav>
           {roots.map((f) => {
             const open = activeRoot === f.id && kids.length > 0;
-            const rootCurrent = activeRoot === f.id && !p.unfiled && !open;
+            const rootCurrent = activeRoot === f.id && !p.unfiled && !kids.some((k) => k.id === p.folderId);
             return (
               <div key={f.id} className="flex flex-col gap-0.5">
-                <Nav label={f.name} collapsed={collapsed} className="ni tinted" aria-current={rootCurrent} style={{ ['--a' as string]: f.color }} onClick={() => p.onFolder(f)}>
+                <Nav label={f.name} collapsed={collapsed} className="ni tinted" aria-current={rootCurrent} style={paint(f.color)} onClick={() => p.onFolder(f)}>
                   <span className={`${slot} deep`}>
                     <FolderIcon folderKey={f.key} width={22} height={22} />
                   </span>
@@ -114,7 +120,7 @@ export function Sidebar(p: SidebarProps) {
                       collapsed={collapsed}
                       className="ni tinted"
                       aria-current={p.folderId === k.id}
-                      style={{ ['--a' as string]: f.color, ...(collapsed ? {} : { paddingLeft: 46 }) }}
+                      style={{ ...paint(f.color), ...(collapsed ? {} : { paddingLeft: 46 }) }}
                       onClick={() => p.onFolder(k)}
                     >
                       <span className="kd" />

@@ -167,7 +167,7 @@ export function Home(p: HomeProps) {
 
   return (
     <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto px-12 pt-9 pb-14 ${p.fade ? 'vfade' : ''}`}>
-      <div className="flex items-center justify-between gap-3 pb-1">
+      <div className="flex items-center justify-between gap-3 pb-5">
         <span className="text-[13px] text-muted">{date}</span>
         {unfiled > 0 ? (
           <button type="button" className="text-[13px] text-muted underline underline-offset-2" onClick={p.onUnfiled}>
@@ -177,12 +177,13 @@ export function Home(p: HomeProps) {
           <span className="text-[13px] text-muted">La Bandeja está al día</span>
         )}
       </div>
+
+      {goalSection}
+
       <div className="pb-1.5">
         <BigInput onSubmit={p.onSubmit} />
       </div>
-      <div className="pt-2 pb-7 text-[13px] text-muted">Se clasifica sola. Si no está segura, queda en la Bandeja.</div>
-
-      {goalSection}
+      <div className="pt-2 text-[13px] text-muted">Se clasifica sola. Si no está segura, queda en la Bandeja.</div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { inkOn } from '@/lib/color';
 import { stripMarks } from '@/lib/format';
 import { AUDIO_ACCEPT } from '@/lib/audioFile';
@@ -533,22 +533,40 @@ function songOf(note: NoteDto, index: number): Song {
   return { note, fields, title, caption: parts.join(' · ') || 'canción' };
 }
 
-const section = 'flex flex-col gap-3 rounded-[var(--r)] border border-line p-5 md:p-6';
 const heading = 'text-[17px] leading-tight font-bold tracking-tight';
 
 const BARRAS_KEY = 'mn_barras';
 
+function useRoom(): [RefObject<HTMLDivElement | null>, number] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState(0);
+  useEffect(() => {
+    const scroller = ref.current?.closest<HTMLElement>('.sec');
+    if (!scroller) return;
+    const measure = () => setRoom(scroller.clientHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, room];
+}
+
+const CHORD_COLUMNS = 'grid-cols-[minmax(0,1fr)_6rem] @md/song:grid-cols-[minmax(0,1fr)_9.5rem] @xl/song:grid-cols-[minmax(0,1fr)_13rem] @2xl/song:grid-cols-[minmax(0,1fr)_16rem]';
+
 function SongDetail({ song, onEdit }: { song: Song; onEdit: () => void }) {
   const { note, fields } = song;
   const player = useSongPlayer(`/api/audio/${note.id}?v=${encodeURIComponent(note.updatedAt)}`, note.audioSeconds);
+  const [root, room] = useRoom();
   const rows = chordRows(fields.chords);
+  const hasChords = rows.length > 0;
   const text = `${fields.title}\n${fields.chords}\n${fields.lyrics}`;
   const capo = text.match(/\bcapo\s*(?:en\s*)?(\d{1,2})/i)?.[1];
   const bpm = text.match(/\b(\d{2,3})\s*bpm\b/i)?.[1];
   const tags = [rows[0]?.[0] ? `Tono ${rows[0][0]}` : null, capo ? `Capo ${capo}` : null, bpm ? `${bpm} bpm` : null].filter((t): t is string => t !== null);
 
   return (
-    <div className="@container/song flex min-w-0 flex-col gap-5">
+    <div ref={root} className="@container/song flex min-w-0 flex-col gap-5" style={room > 0 ? { ['--room' as string]: `${room}px` } : undefined}>
       <section className="flex flex-col gap-4 rounded-[var(--r)] border border-line p-5 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1.5">
@@ -580,11 +598,14 @@ function SongDetail({ song, onEdit }: { song: Song; onEdit: () => void }) {
         )}
       </section>
 
-      <div className="grid gap-5 @2xl/song:grid-cols-[minmax(0,1fr)_256px]">
-        <section className={`${section} self-start`}>
-          <h2 className={heading}>Letra</h2>
+      <div className={`grid gap-2.5 @md/song:gap-4 @2xl/song:gap-5 ${hasChords ? CHORD_COLUMNS : ''}`}>
+        <section className="flex min-w-0 flex-col gap-3 self-start rounded-[var(--r)] border border-line p-3 @md/song:p-5 @2xl/song:p-6">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className={heading}>Letra</h2>
+            {!hasChords && <span className="text-[13px] text-faint">Sin acordes</span>}
+          </div>
           {fields.lyrics ? (
-            <div className="m-0 text-[17px] leading-relaxed break-words">
+            <div className="m-0 text-[16px] leading-relaxed break-words @md/song:text-[17px]">
               <Rich text={fields.lyrics} />
             </div>
           ) : (
@@ -592,26 +613,27 @@ function SongDetail({ song, onEdit }: { song: Song; onEdit: () => void }) {
           )}
         </section>
 
-        <div className="min-w-0">
-          <section aria-label="Acordes" className={`${section} @2xl/song:sticky @2xl/song:top-6 @2xl/song:max-h-[calc(100dvh-3rem)] @2xl/song:overflow-y-auto`}>
-            <h2 className={heading}>Acordes</h2>
-            {rows.length > 0 ? (
-              <div className="flex flex-col gap-2">
+        {hasChords && (
+          <div className="min-w-0">
+            <section
+              aria-label="Acordes"
+              className="scroll-thin sticky top-3 flex max-h-[calc(var(--room,100dvh)-6rem)] flex-col gap-2 overflow-y-auto rounded-[var(--r)] border border-line p-2 @md/song:gap-2.5 @md/song:p-3 @xl/song:p-4 @2xl/song:top-6 @2xl/song:gap-3 @2xl/song:p-5"
+            >
+              <h2 className="text-[14px] leading-tight font-bold tracking-tight @2xl/song:text-[17px]">Acordes</h2>
+              <div className="flex flex-col gap-3 @md/song:gap-2.5 @2xl/song:gap-2">
                 {rows.map((row, r) => (
-                  <div key={r} className="flex flex-wrap gap-1.5">
+                  <div key={r} className="flex flex-wrap gap-1 @md/song:gap-1.5">
                     {row.map((c, i) => (
-                      <span key={i} className="tint ink flex min-w-10 items-center justify-center rounded-[var(--rc)] px-2 py-2 text-[17px] font-bold">
+                      <span key={i} className="tint ink flex min-w-8 items-center justify-center rounded-[var(--rc)] px-1 py-1.5 text-[15px] font-bold @md/song:min-w-9 @md/song:px-1.5 @2xl/song:min-w-10 @2xl/song:px-2 @2xl/song:py-2 @2xl/song:text-[17px]">
                         {c}
                       </span>
                     ))}
                   </div>
                 ))}
               </div>
-            ) : (
-              <p className="m-0 text-[14px] text-faint">Sin acordes.</p>
-            )}
-          </section>
-        </div>
+            </section>
+          </div>
+        )}
       </div>
     </div>
   );

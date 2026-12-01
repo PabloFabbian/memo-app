@@ -229,7 +229,8 @@ dialog {
     background: var(--surface-2);
   }
   .ni.tinted[aria-current='true'] {
-    background: color-mix(in srgb, var(--a) var(--tint-pct), var(--bg));
+    background: var(--a);
+    color: var(--a-fg);
   }
   .ct {
     margin-left: auto;
@@ -557,6 +558,15 @@ dialog {
 
 .deep {
   color: color-mix(in srgb, var(--a) 78%, var(--deep-base));
+}
+
+.ni.tinted[aria-current='true'] .deep,
+.ni.tinted[aria-current='true'] .ct {
+  color: inherit;
+}
+
+.ni.tinted[aria-current='true'] .kd {
+  background: var(--a-fg);
 }
 
 .sec-top,
