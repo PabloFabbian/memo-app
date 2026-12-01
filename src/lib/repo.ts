@@ -1,6 +1,7 @@
-import { lockedIds, subtreeIds, type FolderAccessRow } from './access';
+import { isAside, lockedIds, scopeIds, subtreeIds, type FolderAccessRow } from './access';
 import { classify, customDisciplineId, type Classified } from './classify';
 import { parseEvent } from './events';
+import { REFLECTION_MAX } from './phrase';
 import { query, type Row } from './db';
 import { hashPassword, verifyPassword } from './session';
 import { clampText, escapeLike, extractUrls, normalize } from './text';
@@ -84,16 +85,18 @@ function toNote(r: Row): NoteDto {
     audioSeconds: r.audio_seconds === null || r.audio_seconds === undefined ? null : Number(r.audio_seconds),
     song: parseSong(r.song),
     link: toPreview(parseStoredLink(r.link), Number(r.id), Date.parse(iso(r.updated_at))),
+    reflection: typeof r.reflection === 'string' ? r.reflection : '',
+    reviewed: Boolean(r.reviewed),
     createdAt: iso(r.created_at),
     updatedAt: iso(r.updated_at),
   };
 }
 
 const NOTE_COLUMNS =
-  'id, client_id, body, folder_id, folder_source, source, is_task, done, event_at, event_has_time, audio_file_id, audio_seconds, audio_local, song, link, created_at, updated_at';
+  'id, client_id, body, folder_id, folder_source, source, is_task, done, event_at, event_has_time, audio_file_id, audio_seconds, audio_local, song, link, reflection, reviewed, created_at, updated_at';
 
 const TRASH_COLUMNS =
-  'id, client_id, body, body_norm, folder_id, folder_source, source, is_task, done, event_at, event_has_time, audio_file_id, audio_seconds, audio_local, song, link, created_at, updated_at, import_batch';
+  'id, client_id, body, body_norm, folder_id, folder_source, source, is_task, done, event_at, event_has_time, audio_file_id, audio_seconds, audio_local, song, link, reflection, reviewed, created_at, updated_at, import_batch';
 const TRASH_TTL_MS = 10 * 60 * 1000;
 const PURGE_EVERY_MS = 60 * 1000;
 let lastPurge = 0;
@@ -132,7 +135,7 @@ export async function listFolders(unlocked: ReadonlySet<number>): Promise<Folder
     }, 0);
   return folders.map((f) => {
     const isLocked = locked.has(f.id);
-    const subtree = subtreeIds(folders, f.id);
+    const subtree = scopeIds(folders, f.id);
     const inside = isLocked ? 0 : subtree.reduce((sum, id) => sum + (locked.has(id) ? 0 : (direct.get(id) ?? 0)), 0);
     const total = !isLocked && f.key === 'eventos' ? inside + datedElsewhere(new Set(subtree)) : inside;
     return {
@@ -173,7 +176,7 @@ function scopeClause(folders: FolderRow[], locked: Set<number>, folderId: Folder
   if (folderId !== undefined && folderId !== null) {
     if (!folders.some((f) => f.id === folderId)) throw new RepoError('not_found', 'folder');
     if (locked.has(folderId)) throw new RepoError('locked', 'folder is locked');
-    return `folder_id = ANY(${bind(subtreeIds(folders, folderId))}::int[])`;
+    return `folder_id = ANY(${bind(scopeIds(folders, folderId))}::int[])`;
   }
   if (locked.size > 0) return `(folder_id IS NULL OR NOT (folder_id = ANY(${bind([...locked])}::int[])))`;
   return null;
@@ -350,6 +353,7 @@ export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Prom
     }
   }
 
+  const aside = folderId !== null && isAside(folders.find((f) => f.id === folderId)?.key);
   const rows = await query(
     `INSERT INTO notes (client_id, body, body_norm, folder_id, folder_source, source, is_task, event_at, event_has_time, audio_file_id, audio_seconds, created_at, updated_at, import_batch, song)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12,$13,$14::jsonb)
@@ -361,9 +365,9 @@ export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Prom
       folderId,
       source,
       p.source,
-      c.isTask || inGoals(folders, folderId),
-      c.eventAt,
-      c.eventHasTime,
+      !aside && (c.isTask || inGoals(folders, folderId)),
+      aside ? null : c.eventAt,
+      aside ? false : c.eventHasTime,
       p.audioFileId ?? null,
       p.audioSeconds ?? null,
       when,
@@ -397,8 +401,12 @@ export interface UpdateParams {
   eventAt?: string | null;
   song?: SongFields;
   link?: LinkEdit;
+  reflection?: string;
+  reviewed?: boolean;
   unlocked: ReadonlySet<number>;
 }
+
+const searchText = (body: string, link: StoredLink | null, reflection: string): string => normalize([searchable(body, link), reflection].filter(Boolean).join('\n'));
 
 export async function assertNoteAccess(id: number, unlocked: ReadonlySet<number>, folders: FolderRow[]): Promise<NoteDto> {
   const rows = await query(`SELECT ${NOTE_COLUMNS} FROM notes WHERE id = $1`, [id]);
@@ -427,6 +435,8 @@ export async function updateNote(id: number, p: UpdateParams): Promise<NoteDto> 
 
   let body = current.body;
   let bodyChanged = false;
+  let reflection = current.reflection;
+  let reflectionChanged = false;
   let link: StoredLink | null | undefined;
   let linkChanged = false;
   const stored = async () => (link === undefined ? (link = await storedLinkOf(id)) : link);
@@ -450,7 +460,8 @@ export async function updateNote(id: number, p: UpdateParams): Promise<NoteDto> 
     set('body', body);
     set('song', null, '::jsonb');
     if (p.eventAt === undefined) {
-      const ev = parseEvent(body, new Date());
+      const landing = p.folderId !== undefined ? p.folderId : current.folderId;
+      const ev = landing !== null && isAside(folders.find((f) => f.id === landing)?.key) ? null : parseEvent(body, new Date());
       set('event_at', ev?.at ?? null);
       set('event_has_time', ev?.hasTime ?? false);
     }
@@ -473,7 +484,13 @@ export async function updateNote(id: number, p: UpdateParams): Promise<NoteDto> 
     linkChanged = true;
     set('link', JSON.stringify(next), '::jsonb');
   }
-  if (bodyChanged || linkChanged) set('body_norm', normalize(searchable(body, link === undefined ? await stored() : link)));
+  if (p.reflection !== undefined) {
+    reflection = clampText(p.reflection.replace(/\r\n?/g, '\n').trim(), REFLECTION_MAX);
+    reflectionChanged = reflection !== current.reflection;
+    if (reflectionChanged) set('reflection', reflection);
+  }
+  if (p.reviewed !== undefined) set('reviewed', p.reviewed);
+  if (p.song === undefined && (bodyChanged || linkChanged || reflectionChanged)) set('body_norm', searchText(body, link === undefined ? await stored() : link, reflection));
   if (p.folderId !== undefined) {
     if (p.folderId !== null) {
       const target = folders.find((f) => f.id === p.folderId);
@@ -629,7 +646,7 @@ export async function previewNote(id: number, force: boolean, unlocked: Readonly
   }
   if ((await storedLinkOf(id))?.image === 'local') await dropBlob(id, 'image');
   const next: StoredLink = { url, ...found, at: new Date().toISOString() };
-  const rows = await query(`UPDATE notes SET link = $2::jsonb, body_norm = $3 WHERE id = $1 RETURNING ${NOTE_COLUMNS}`, [id, JSON.stringify(next), normalize(searchable(note.body, next))]);
+  const rows = await query(`UPDATE notes SET link = $2::jsonb, body_norm = $3 WHERE id = $1 RETURNING ${NOTE_COLUMNS}`, [id, JSON.stringify(next), searchText(note.body, next, note.reflection)]);
   return toNote(rows[0]);
 }
 

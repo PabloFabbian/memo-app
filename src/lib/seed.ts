@@ -20,6 +20,7 @@ export const SEED_FOLDERS: SeedFolder[] = [
   { key: 'objetivos.extras', name: 'Extras', color: '#2FA866', parent: 'objetivos' },
   { key: 'frases', name: 'Frases sueltas', color: '#E0A100' },
   { key: 'musica', name: 'Música', color: '#EE5A47' },
+  { key: 'musica.barras', name: 'Barras sueltas', color: '#EE5A47', parent: 'musica' },
   { key: 'eventos', name: 'Eventos', color: '#1FA7D8' },
   { key: 'links', name: 'Links', color: '#DB4F96' },
   { key: 'medico', name: 'Médico Clínico', color: '#12A38F' },

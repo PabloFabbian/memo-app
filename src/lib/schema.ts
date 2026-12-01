@@ -169,4 +169,14 @@ export const MIGRATIONS: string[][] = [
     `DELETE FROM folders WHERE key = 'objetivos.largo_plazo'`,
   ],
   [`ALTER TABLE gcal_events ADD COLUMN IF NOT EXISTS color_id text`, `ALTER TABLE gcal_links ADD COLUMN IF NOT EXISTS color_id text`],
+  [
+    `INSERT INTO folders (parent_id, key, name, color, position)
+     SELECT p.id, 'musica.barras', 'Barras sueltas', COALESCE(p.color, '#EE5A47'), 1
+     FROM folders p WHERE p.key = 'musica'
+     ON CONFLICT (key) DO NOTHING`,
+    `ALTER TABLE notes ADD COLUMN IF NOT EXISTS reflection text NOT NULL DEFAULT ''`,
+    `ALTER TABLE notes ADD COLUMN IF NOT EXISTS reviewed boolean NOT NULL DEFAULT false`,
+    `ALTER TABLE notes_trash ADD COLUMN IF NOT EXISTS reflection text NOT NULL DEFAULT ''`,
+    `ALTER TABLE notes_trash ADD COLUMN IF NOT EXISTS reviewed boolean NOT NULL DEFAULT false`,
+  ],
 ];

@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '@/lib/client/api';
 import { inkOn } from '@/lib/color';
 import { eventTitle } from '@/lib/eventTitle';
 import { stripMarks } from '@/lib/format';
+import { REFLECTION_MAX } from '@/lib/phrase';
 import { suggest } from '@/lib/suggest';
 import { addDays, DAYS_SHORT, dayKey, eventWhen, fromLocal, MONTHS, sessionLabel, shortWhen, startOfDay, toLocal, untilLabel } from '@/lib/time';
 import type { FolderDto, GcalEventDto, NoteDto } from '@/lib/types';
@@ -33,21 +34,78 @@ export function folderPath(folder: FolderDto, folders: FolderDto[]): string {
 
 const unquote = (text: string) => text.trim().replace(/^[“"«'‘]+|[”"»'’]+$/g, '').trim();
 
+const PHRASE_LIMIT = 6;
+const touched = (a: NoteDto, b: NoteDto) => b.updatedAt.localeCompare(a.updatedAt) || b.id - a.id;
+
+function ReflectionEditor({ initial, reviewed, disabled, onSave, onCancel }: { initial: string; reviewed: boolean; disabled: boolean; onSave: (text: string, review: boolean) => void; onCancel: () => void }) {
+  const [text, setText] = useState(initial);
+  const form = useRef<HTMLFormElement>(null);
+  const changed = text.trim() !== initial.trim();
+  useEffect(() => {
+    form.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
+  return (
+    <form
+      ref={form}
+      className="flex scroll-mb-28 flex-col gap-3 border-t border-line pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (changed) onSave(text, false);
+      }}
+    >
+      <label className="flex flex-col gap-1.5">
+        <span className="ink text-[13px]">Reflexión</span>
+        <textarea
+          autoFocus
+          value={text}
+          rows={6}
+          maxLength={REFLECTION_MAX}
+          placeholder="¿Por qué la anotaste? ¿Qué te hace pensar o sentir? ¿Qué harías con ella?"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              onCancel();
+            } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              if (changed) onSave(text, false);
+            }
+          }}
+          className={`${fieldClass} field-sizing-content max-h-[60dvh] min-h-36 resize-none text-[16px] leading-relaxed`}
+        />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className="btn-dark" disabled={disabled || !changed}>
+          Guardar
+        </button>
+        {!reviewed && (
+          <button type="button" className="btn-line" disabled={disabled || !text.trim()} onClick={() => onSave(text, true)}>
+            Guardar y marcar revisada
+          </button>
+        )}
+        <button type="button" className="btn-line" onClick={onCancel}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export function FrasesView(p: FolderViewProps) {
-  const [limit, setLimit] = useState(5);
-  const [all, setAll] = useState(false);
+  const [tab, setTab] = useState<'pending' | 'reviewed'>('pending');
+  const [expanded, setExpanded] = useState({ pending: false, reviewed: false });
+  const [writing, setWriting] = useState<number | null>(null);
   const [moving, setMoving] = useState<NoteDto | null>(null);
   const [more, setMore] = useState(false);
   const [adding, setAdding] = useState(false);
 
-  const total = Math.max(p.folder.count, p.notes.length);
-  const shown = all ? p.notes : p.notes.slice(0, limit);
-  const remaining = Math.max(total - shown.length, 0);
+  const pending = useMemo(() => p.notes.filter((n) => !n.reviewed), [p.notes]);
+  const reviewed = useMemo(() => p.notes.filter((n) => n.reviewed).sort(touched), [p.notes]);
 
   const options = useMemo(() => {
     if (!moving) return { main: [] as { id: number | null; label: string; color: string; suggested: boolean }[], rest: [] as { id: number; label: string; color: string }[] };
     const open = p.folders.filter((f) => !f.locked && f.id !== moving.folderId);
-    const wanted = ['psicologa.temas', 'objetivos.diarios', 'musica', 'links'];
+    const wanted = ['psicologa.temas', 'objetivos.diarios', 'musica', 'musica.barras', 'links'];
     const hint = suggest(moving.body)?.folderKey ?? null;
     const keys = hint && !wanted.includes(hint) ? [hint, ...wanted] : wanted;
     const main = keys
@@ -72,13 +130,154 @@ export function FrasesView(p: FolderViewProps) {
     setAdding(false);
   };
 
+  const closeTools = () => {
+    setWriting(null);
+    setMoving(null);
+    setMore(false);
+  };
+
+  const toggleReviewed = (note: NoteDto) => {
+    const next = !note.reviewed;
+    closeTools();
+    p.onPatch(note, { reviewed: next });
+    p.onToast(next ? 'Frase revisada.' : 'Vuelve a por revisar.', () => p.onPatch({ ...note, reviewed: next }, { reviewed: !next }));
+  };
+
+  const saveReflection = (note: NoteDto, text: string, review: boolean) => {
+    setWriting(null);
+    p.onPatch(note, { reflection: text, ...(review ? { reviewed: true } : {}) });
+  };
+
+  const card = (n: NoteDto) => {
+    const isWriting = writing === n.id;
+    const isMoving = moving?.id === n.id;
+    const reflection = n.reflection ?? '';
+    return (
+      <SwipeRow key={n.clientId} className="rounded-[var(--r)]" onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+        <article className={`nrise flex min-w-0 flex-col gap-4 rounded-[var(--r)] border p-5 md:p-6 ${isWriting || isMoving ? 'tint' : 'border-line'}`} style={isWriting || isMoving ? { borderColor: 'var(--a)' } : undefined}>
+          <span aria-hidden="true" className="h-[3px] w-6 rounded-sm" style={{ background: 'var(--a)' }} />
+          <p className="m-0 text-[22px] leading-tight font-medium tracking-[-0.02em] break-words md:text-[24px]">
+            “<Inline text={unquote(n.body)} />”
+          </p>
+          {isWriting ? (
+            <ReflectionEditor initial={reflection} reviewed={n.reviewed} disabled={!p.online} onSave={(text, review) => saveReflection(n, text, review)} onCancel={() => setWriting(null)} />
+          ) : (
+            reflection && (
+              <div className="flex flex-col gap-1.5 border-t border-line pt-3">
+                <span className="ink text-[13px]">Reflexión</span>
+                <div className="text-[16px] leading-relaxed break-words">
+                  <Rich text={reflection} />
+                </div>
+              </div>
+            )
+          )}
+          {isMoving && (
+            <div className="flex flex-col gap-2.5 border-t border-line pt-3">
+              <span className="text-[13px] text-muted">Mover a →</span>
+              <div className="flex flex-wrap gap-2">
+                {options.main.map((o) => (
+                  <button key={o.id ?? 'bandeja'} type="button" className="btn-line gap-2" onClick={() => move(n, o.id)}>
+                    <span className="kd" style={{ background: o.color }} />
+                    {o.label}
+                    {o.suggested && <span className="text-[12px] text-muted">sugerida</span>}
+                  </button>
+                ))}
+                {!more && options.rest.length > 0 && (
+                  <button type="button" className="btn-line" onClick={() => setMore(true)}>
+                    Otras carpetas
+                  </button>
+                )}
+              </div>
+              {more && (
+                <div className="flex flex-wrap gap-2">
+                  {options.rest.map((o) => (
+                    <button key={o.id} type="button" className="btn-line gap-2" onClick={() => move(n, o.id)}>
+                      <span className="kd" style={{ background: o.color }} />
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
+            <span className="text-[13px] text-muted">{shortWhen(new Date(n.createdAt), p.now)}</span>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn-line"
+                disabled={!p.online}
+                onClick={() => {
+                  setMoving(null);
+                  setMore(false);
+                  setWriting(isWriting ? null : n.id);
+                }}
+              >
+                {reflection ? 'Editar reflexión' : 'Desarrollar'}
+              </button>
+              <button
+                type="button"
+                className={isMoving ? 'btn-dark' : 'btn-line'}
+                disabled={!p.online}
+                onClick={() => {
+                  setWriting(null);
+                  setMore(false);
+                  setMoving(isMoving ? null : n);
+                }}
+              >
+                Mover a…
+              </button>
+              <button type="button" className={n.reviewed ? 'btn-line' : 'btn-dark'} disabled={!p.online} onClick={() => toggleReviewed(n)}>
+                {n.reviewed ? (
+                  'Volver a por revisar'
+                ) : (
+                  <>
+                    <IconCheck width={16} height={16} />
+                    Marcar revisada
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </article>
+      </SwipeRow>
+    );
+  };
+
+  const pane = (key: 'pending' | 'reviewed', title: string, list: NoteDto[], emptyText: string) => {
+    const shown = expanded[key] ? list : list.slice(0, PHRASE_LIMIT);
+    const hidden = list.length - shown.length;
+    return (
+      <section aria-label={title} className={`min-w-0 flex-col gap-4 ${tab === key ? 'flex' : 'hidden'} md:flex`}>
+        <div className="hidden items-baseline justify-between gap-3 border-b border-line pb-3 md:flex">
+          <h2 className="text-[17px] leading-tight font-bold tracking-tight">{title}</h2>
+          <span className="text-[13px] text-muted">{list.length}</span>
+        </div>
+        {list.length === 0 && <p className="m-0 rounded-[var(--r)] border border-dashed border-line-strong px-5 py-8 text-center text-[14px] leading-snug text-faint">{p.loading ? 'Cargando…' : emptyText}</p>}
+        {shown.map(card)}
+        {hidden > 0 && (
+          <button type="button" className="btn-line justify-center" onClick={() => setExpanded((v) => ({ ...v, [key]: true }))}>
+            Ver las {hidden} restantes
+          </button>
+        )}
+        {key === 'pending' && p.hasMore && (
+          <button type="button" className="btn-line justify-center" disabled={p.loadingMore} onClick={p.onMore}>
+            {p.loadingMore ? 'Cargando…' : 'Ver anteriores'}
+          </button>
+        )}
+      </section>
+    );
+  };
+
+  const none = p.notes.length === 0;
+
   return (
     <Shell
       {...p}
       icon={<IconQuote width={28} height={28} />}
       caption="Sueltas"
       title={p.folder.name}
-      subtitle={`${shown.length > 0 ? `Mostrando ${shown.length} de ${total}` : `${total} ${total === 1 ? 'frase' : 'frases'}`} · mandá “#frase” al bot y llegan acá`}
+      subtitle={`${pending.length} por revisar · ${reviewed.length} ${reviewed.length === 1 ? 'revisada' : 'revisadas'} · mandá “#frase” al bot y llegan acá`}
       action={
         <button type="button" className="btn-dark gap-2" onClick={() => setAdding((v) => !v)}>
           <IconPlus width={16} height={16} />
@@ -91,91 +290,17 @@ export function FrasesView(p: FolderViewProps) {
           <AddLine label="Nueva frase" placeholder="Escribí la frase" onSubmit={add} />
         </div>
       )}
-      <div className={`grid items-start gap-6 ${moving ? 'lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8' : ''}`}>
-        <div className="grid gap-4 sm:grid-cols-2 md:gap-5">
-          {shown.length === 0 && (
-            <div className="sm:col-span-2">
-              <Empty loading={p.loading} text="Todavía no hay frases. Mandá “#frase” y lo que quieras guardar." />
-            </div>
-          )}
-          {shown.map((n) => {
-            const on = moving?.id === n.id;
-            return (
-              <SwipeRow key={n.clientId} fill className="rounded-[var(--r)]" onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
-                <article
-                  className={`nrise flex h-full min-h-44 min-w-0 flex-col justify-between gap-5 rounded-[var(--r)] border p-5 md:min-h-50 md:p-6 ${on ? 'tint' : 'border-line'}`}
-                  style={on ? { borderColor: 'var(--a)' } : undefined}
-                >
-                  <span aria-hidden="true" className="h-[3px] w-6 rounded-sm" style={{ background: 'var(--a)' }} />
-                  <p className="m-0 text-[22px] leading-tight font-medium tracking-[-0.02em] break-words md:text-[24px]">
-                    “<Inline text={unquote(n.body)} />”
-                  </p>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[13px] text-muted">{shortWhen(new Date(n.createdAt), p.now)}</span>
-                    <button type="button" className={on ? 'btn-dark' : 'btn-line'} disabled={!p.online} onClick={() => setMoving(on ? null : n)}>
-                      Mover a…
-                    </button>
-                  </div>
-                </article>
-              </SwipeRow>
-            );
-          })}
-          {!all && remaining > 0 && (
-            <button
-              type="button"
-              className="flex min-h-32 items-center justify-center rounded-[var(--r)] border border-dashed border-line-strong text-[15px] font-semibold hover:bg-surface"
-              onClick={() => {
-                setAll(true);
-                if (p.hasMore) p.onMore();
-              }}
-            >
-              Ver las {remaining} restantes
-            </button>
-          )}
-          {all && p.hasMore && (
-            <button type="button" className="btn-line sm:col-span-2" disabled={p.loadingMore} onClick={p.onMore}>
-              {p.loadingMore ? 'Cargando…' : 'Ver anteriores'}
-            </button>
-          )}
-        </div>
-
-        {moving && (
-          <aside className="order-first lg:sticky lg:top-6 lg:order-none" aria-label="Mover frase">
-            <section className={panel}>
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-[17px] leading-tight font-bold tracking-tight">Mover frase de carpeta</h2>
-                <button type="button" aria-label="Cerrar" className="grid h-11 w-11 flex-none place-items-center rounded-full hover:bg-surface" onClick={() => setMoving(null)}>
-                  <IconClose width={16} height={16} />
-                </button>
-              </div>
-              <p className="tint m-0 rounded-[var(--rc)] px-4 py-3.5 text-[16px] leading-snug break-words">
-                “<Inline text={unquote(moving.body)} />”
-              </p>
-              <span className="text-[13px] text-muted">Mover a →</span>
-              <div className="flex flex-col gap-0.5">
-                {options.main.map((o) => (
-                  <button key={o.id ?? 'bandeja'} type="button" className="flex min-h-11 items-center gap-3 rounded-[var(--rc)] px-3 text-left text-[15px] hover:bg-surface" onClick={() => move(moving, o.id)}>
-                    <span className="kd" style={{ background: o.color }} />
-                    <span className="min-w-0 flex-1 truncate">{o.label}</span>
-                    {o.suggested && <span className="text-[12px] text-muted">sugerida</span>}
-                  </button>
-                ))}
-                {more &&
-                  options.rest.map((o) => (
-                    <button key={o.id} type="button" className="flex min-h-11 items-center gap-3 rounded-[var(--rc)] px-3 text-left text-[15px] hover:bg-surface" onClick={() => move(moving, o.id)}>
-                      <span className="kd" style={{ background: o.color }} />
-                      <span className="min-w-0 flex-1 truncate">{o.label}</span>
-                    </button>
-                  ))}
-              </div>
-              {!more && options.rest.length > 0 && (
-                <button type="button" className="btn-line self-start" onClick={() => setMore(true)}>
-                  Otras carpetas
-                </button>
-              )}
-            </section>
-          </aside>
-        )}
+      <div className="flex gap-2 pb-4 md:hidden" role="tablist" aria-label="Frases">
+        <button type="button" role="tab" aria-selected={tab === 'pending'} className={`btn-line flex-1 ${tab === 'pending' ? 'tint font-bold' : ''}`} style={tab === 'pending' ? { borderColor: 'var(--a)' } : undefined} onClick={() => setTab('pending')}>
+          Por revisar · {pending.length}
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'reviewed'} className={`btn-line flex-1 ${tab === 'reviewed' ? 'tint font-bold' : ''}`} style={tab === 'reviewed' ? { borderColor: 'var(--a)' } : undefined} onClick={() => setTab('reviewed')}>
+          Revisadas · {reviewed.length}
+        </button>
+      </div>
+      <div className="grid items-start gap-x-8 gap-y-6 md:grid-cols-2">
+        {pane('pending', 'Por revisar', pending, none ? 'Todavía no hay frases. Mandá “#frase” y lo que quieras guardar.' : 'No te quedan frases por revisar.')}
+        {pane('reviewed', 'Revisadas', reviewed, 'Las frases que marques como revisadas aparecen acá.')}
       </div>
     </Shell>
   );

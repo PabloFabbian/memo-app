@@ -31,6 +31,8 @@ export interface NoteDto {
   audioSeconds: number | null;
   song: SongFields | null;
   link: LinkPreview | null;
+  reflection: string;
+  reviewed: boolean;
   createdAt: string;
   updatedAt: string;
 }

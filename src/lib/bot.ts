@@ -1,3 +1,4 @@
+import { isAside } from './access';
 import { createNote, folderName, listFolders, pendingTasks, RepoError, updateNote, upcomingEvents } from './repo';
 import { answerCallback, editKeyboard, editMessage, sendMessage, type InlineKeyboard } from './telegram';
 import { formatDuration, formatEvent } from './time';
@@ -33,7 +34,7 @@ export interface TgUpdate {
 
 const HELP = [
   'Mandame cualquier texto o nota de voz y lo guardo.',
-  'Tags opcionales: #psico #musica #medico #frase #link #obj #tarea',
+  'Tags opcionales: #psico #musica #barra #medico #frase #link #obj #tarea',
   'Objetivos: #diario #material #social #año',
   'Formato como en WhatsApp: *negrita* _cursiva_ ~tachado~ (se ve en la web).',
   '/hoy – eventos de las próximas 48 hs',
@@ -58,7 +59,7 @@ function savedText(where: string | null, eventAt: string | null, hasTime: boolea
 
 async function chooser(noteId: number): Promise<InlineKeyboard> {
   const folders = await listFolders(none);
-  const parents = new Set(folders.map((f) => f.parentId).filter((id): id is number => id !== null));
+  const parents = new Set(folders.filter((f) => !isAside(f.key)).map((f) => f.parentId).filter((id): id is number => id !== null));
   const byId = new Map(folders.map((f) => [f.id, f]));
   const label = (f: { id: number; name: string; parentId: number | null }) => {
     const parent = f.parentId !== null ? byId.get(f.parentId) : undefined;

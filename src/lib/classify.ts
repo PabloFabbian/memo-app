@@ -29,6 +29,8 @@ const TAGS: Record<string, string | null> = {
   frase: 'frases',
   frases: 'frases',
   musica: 'musica',
+  barra: 'musica.barras',
+  barras: 'musica.barras',
   medico: 'medico',
   link: 'links',
   links: 'links',

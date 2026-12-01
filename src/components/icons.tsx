@@ -218,3 +218,14 @@ export const IconSync = (p: SVGProps<SVGSVGElement>) => (
     <path d="M8 16H3v5" />
   </Svg>
 );
+export const IconCopy = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <rect x="9" y="9" width="11" height="11" rx="2.5" />
+    <path d="M5 15V6.5A1.5 1.5 0 0 1 6.5 5H15" />
+  </Svg>
+);
+export const IconTrash = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5" />
+  </Svg>
+);

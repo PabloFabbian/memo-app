@@ -175,6 +175,11 @@ export function NoteRow({
                       <LinkPreviewCard url={link.url ?? urls[0] ?? null} title={link.title} description={link.description} image={link.image} color={colors.links} />
                     </div>
                   )}
+                  {note.reflection && (
+                    <div role="note" aria-label="Reflexión" className="mt-2 border-l-2 border-line-strong pl-3 text-[15px] text-muted">
+                      <Rich text={note.reflection} query={query} />
+                    </div>
+                  )}
                 </>
               )}
               {long && (

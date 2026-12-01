@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { isAside } from '@/lib/access';
 import { UNFILED_COLOR } from '@/lib/seed';
 import type { FolderDto, HomeDto, StatsDto } from '@/lib/types';
 import { FolderIcon } from './folderIcon';
@@ -58,7 +59,7 @@ export function Sidebar(p: SidebarProps) {
     return cursor?.id ?? null;
   }, [p.folders, p.folderId]);
   const kids = useMemo(
-    () => (activeRoot === null ? [] : p.folders.filter((f) => f.parentId === activeRoot).sort((a, b) => a.position - b.position)),
+    () => (activeRoot === null ? [] : p.folders.filter((f) => f.parentId === activeRoot && !isAside(f.key)).sort((a, b) => a.position - b.position)),
     [p.folders, activeRoot],
   );
 

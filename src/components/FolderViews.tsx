@@ -7,7 +7,8 @@ import { chordRows, songOfNote, type SongFields } from '@/lib/song';
 import { extractUrls, stripUrls } from '@/lib/text';
 import { eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
 import type { FolderDto, GcalDto, NoteDto } from '@/lib/types';
-import { IconBack, IconBriefcase, IconCheck, IconLink, IconMusic, IconPencil, IconPlus, IconSearch } from './icons';
+import { BarrasPanel } from './Barras';
+import { IconBack, IconBriefcase, IconCheck, IconLines, IconLink, IconMusic, IconPencil, IconPlus, IconSearch } from './icons';
 import { LinkPreviewCard } from './LinkPreviewCard';
 import { Inline, Rich } from './Rich';
 import { SwipeRow } from './SwipeRow';
@@ -26,6 +27,14 @@ export function folderKind(folder: FolderDto | null | undefined, folders: Folder
   return null;
 }
 
+export type NotePatch = {
+  done?: boolean;
+  body?: string;
+  eventAt?: string;
+  reflection?: string;
+  reviewed?: boolean;
+};
+
 export interface FolderViewProps {
   folder: FolderDto;
   folders: FolderDto[];
@@ -38,7 +47,7 @@ export interface FolderViewProps {
   loadingMore: boolean;
   onMore: () => void;
   onAdd: (folderId: number, body: string) => void;
-  onPatch: (note: NoteDto, patch: { done?: boolean; body?: string; eventAt?: string }) => void;
+  onPatch: (note: NoteDto, patch: NotePatch) => void;
   onOpenFolder: (folder: FolderDto) => void;
   onOpenKey: (key: string) => void;
   onMove: (note: NoteDto, folderId: number | null) => void;
@@ -58,6 +67,8 @@ export interface FolderViewProps {
   gcalBusy: boolean;
   onGcalSync: () => void;
   onGcalOpen: () => void;
+  queued: Record<number, string[]>;
+  onChanged: () => void;
 }
 
 const firstLine = (text: string) => text.split('\n')[0];
@@ -497,12 +508,29 @@ function songOf(note: NoteDto, index: number): Song {
 const section = 'flex flex-col gap-3 rounded-[var(--r)] border border-line p-5 md:p-6';
 const heading = 'text-[17px] leading-tight font-bold tracking-tight';
 
+const BARRAS_KEY = 'mn_barras';
+
 export function MusicaView(p: FolderViewProps) {
   const songs = useMemo(() => p.notes.map(songOf), [p.notes]);
+  const barras = useMemo(() => p.folders.find((f) => f.key === 'musica.barras') ?? null, [p.folders]);
+  const [panel, setPanel] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const active = songs.find((s) => s.note.id === selected) ?? songs[0] ?? null;
   const topId = songs[0]?.note.id ?? null;
   const previousTop = useRef(topId);
+
+  useEffect(() => {
+    try {
+      if (window.matchMedia('(min-width: 1024px)').matches && localStorage.getItem(BARRAS_KEY) === '1') setPanel(true);
+    } catch {}
+  }, []);
+
+  const showPanel = (next: boolean) => {
+    setPanel(next);
+    try {
+      localStorage.setItem(BARRAS_KEY, next ? '1' : '0');
+    } catch {}
+  };
 
   useEffect(() => {
     if (previousTop.current !== topId) {
@@ -527,99 +555,117 @@ export function MusicaView(p: FolderViewProps) {
       title={p.folder.name}
       subtitle={`${songs.length} ${songs.length === 1 ? 'canción' : 'canciones'} · ${recorded} con audio · las notas de voz del bot caen acá`}
       action={
-        <button type="button" className="btn-dark gap-2" onClick={p.onNewSong}>
-          <IconPlus width={18} height={18} />
-          Nueva canción
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {barras && (
+            <button type="button" className={`btn-line gap-2 ${panel ? 'tint font-bold' : ''}`} style={panel ? { borderColor: 'var(--a)' } : undefined} aria-expanded={panel} aria-controls="barras-panel" onClick={() => showPanel(!panel)}>
+              <IconLines width={16} height={16} />
+              Barras sueltas
+              <span className="text-[13px] opacity-70">{barras.count}</span>
+            </button>
+          )}
+          <button type="button" className="btn-dark gap-2" onClick={p.onNewSong}>
+            <IconPlus width={18} height={18} />
+            Nueva canción
+          </button>
+        </div>
       }
     >
-      <div className="grid items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <nav aria-label="Canciones" className="flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-[var(--r)] border border-line p-3 lg:max-h-[70vh]">
-          {songs.length === 0 && <Empty loading={p.loading} text="Todavía no hay canciones." />}
-          {songs.map((s) => {
-            const on = s.note.id === active?.note.id;
-            return (
-              <SwipeRow key={s.note.clientId} onEdit={() => p.onEdit(s.note)} onDelete={() => p.onDelete(s.note)}>
-                <button type="button" aria-current={on} onClick={() => setSelected(s.note.id)} className={`flex w-full flex-col gap-0.5 rounded-[var(--rc)] px-3.5 py-3 text-left ${on ? 'tint' : 'hover:bg-surface'}`}>
-                  <span className={`truncate text-[16px] ${on ? 'font-bold' : 'font-medium'}`}>{s.title}</span>
-                  <span className="truncate text-[13px] text-muted">{s.caption}</span>
-                </button>
-              </SwipeRow>
-            );
-          })}
-          <MoreButton p={p} />
-        </nav>
+      <div className="@container">
+        <div className={`grid items-start gap-5 ${panel && barras ? '@4xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
+          <div className={`grid min-w-0 items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)] ${panel && barras ? '@4xl:grid-cols-[240px_minmax(0,1fr)]' : ''}`}>
+            <nav aria-label="Canciones" className="flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-[var(--r)] border border-line p-3 lg:max-h-[70vh]">
+              {songs.length === 0 && <Empty loading={p.loading} text="Todavía no hay canciones." />}
+              {songs.map((s) => {
+                const on = s.note.id === active?.note.id;
+                return (
+                  <SwipeRow key={s.note.clientId} onEdit={() => p.onEdit(s.note)} onDelete={() => p.onDelete(s.note)}>
+                    <button type="button" aria-current={on} onClick={() => setSelected(s.note.id)} className={`flex w-full flex-col gap-0.5 rounded-[var(--rc)] px-3.5 py-3 text-left ${on ? 'tint' : 'hover:bg-surface'}`}>
+                      <span className={`truncate text-[16px] ${on ? 'font-bold' : 'font-medium'}`}>{s.title}</span>
+                      <span className="truncate text-[13px] text-muted">{s.caption}</span>
+                    </button>
+                  </SwipeRow>
+                );
+              })}
+              <MoreButton p={p} />
+            </nav>
 
-        {active && fields ? (
-          <div className="flex min-w-0 flex-col gap-5">
-            <section className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--r)] border border-line p-5 md:p-6">
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <span className="text-[13px] text-muted">Nombre</span>
-                <h2 className={`min-w-0 text-[24px] leading-tight font-bold tracking-[-0.03em] break-words md:text-[28px] ${fields.title ? '' : 'text-faint'}`}>{fields.title || 'Sin nombre'}</h2>
-                {tags.length > 0 && (
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {tags.map((t) => (
-                      <span key={t} className="tint ink rounded-[var(--rc)] px-3 py-1.5 text-[13px] font-medium">
-                        {t}
-                      </span>
-                    ))}
+            {active && fields ? (
+              <div className="flex min-w-0 flex-col gap-5">
+                <section className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--r)] border border-line p-5 md:p-6">
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <span className="text-[13px] text-muted">Nombre</span>
+                    <h2 className={`min-w-0 text-[24px] leading-tight font-bold tracking-[-0.03em] break-words md:text-[28px] ${fields.title ? '' : 'text-faint'}`}>{fields.title || 'Sin nombre'}</h2>
+                    {tags.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {tags.map((t) => (
+                          <span key={t} className="tint ink rounded-[var(--rc)] px-3 py-1.5 text-[13px] font-medium">
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-              <button type="button" className="btn-line gap-2" onClick={() => p.onEdit(active.note)}>
-                <IconPencil width={16} height={16} />
-                Editar
-              </button>
-            </section>
+                  <button type="button" className="btn-line gap-2" onClick={() => p.onEdit(active.note)}>
+                    <IconPencil width={16} height={16} />
+                    Editar
+                  </button>
+                </section>
 
-            <section className={section}>
-              <h2 className={heading}>Letra</h2>
-              {fields.lyrics ? (
-                <div className="m-0 text-[17px] leading-relaxed break-words">
-                  <Rich text={fields.lyrics} />
-                </div>
-              ) : (
-                <p className="m-0 text-[14px] text-faint">Sin letra.</p>
-              )}
-            </section>
+                <section className={section}>
+                  <h2 className={heading}>Letra</h2>
+                  {fields.lyrics ? (
+                    <div className="m-0 text-[17px] leading-relaxed break-words">
+                      <Rich text={fields.lyrics} />
+                    </div>
+                  ) : (
+                    <p className="m-0 text-[14px] text-faint">Sin letra.</p>
+                  )}
+                </section>
 
-            <section className={section}>
-              <h2 className={heading}>Acordes</h2>
-              {rows.length > 0 ? (
-                <div className="flex flex-col gap-2">
-                  {rows.map((row, r) => (
-                    <div key={r} className="flex flex-wrap gap-2">
-                      {row.map((c, i) => (
-                        <span key={i} className="tint ink flex min-w-12 items-center justify-center rounded-[var(--rc)] px-3 py-2 text-[17px] font-bold">
-                          {c}
-                        </span>
+                <section className={section}>
+                  <h2 className={heading}>Acordes</h2>
+                  {rows.length > 0 ? (
+                    <div className="flex flex-col gap-2">
+                      {rows.map((row, r) => (
+                        <div key={r} className="flex flex-wrap gap-2">
+                          {row.map((c, i) => (
+                            <span key={i} className="tint ink flex min-w-12 items-center justify-center rounded-[var(--rc)] px-3 py-2 text-[17px] font-bold">
+                              {c}
+                            </span>
+                          ))}
+                        </div>
                       ))}
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="m-0 text-[14px] text-faint">Sin acordes.</p>
-              )}
-            </section>
+                  ) : (
+                    <p className="m-0 text-[14px] text-faint">Sin acordes.</p>
+                  )}
+                </section>
 
-            <section className={section}>
-              <h2 className={heading}>Audio</h2>
-              {active.note.hasAudio ? (
-                <>
-                  <audio controls preload="none" src={`/api/audio/${active.note.id}?v=${encodeURIComponent(active.note.updatedAt)}`} className="w-full max-w-md" />
-                  <span className="text-[13px] text-muted">
-                    {active.note.audioSeconds !== null ? `${formatDuration(active.note.audioSeconds)} · ` : ''}
-                    {shortWhen(new Date(active.note.createdAt), p.now)}
-                  </span>
-                </>
-              ) : (
-                <p className="m-0 text-[14px] text-faint">Sin audio. Sumá uno desde Editar.</p>
-              )}
-            </section>
+                <section className={section}>
+                  <h2 className={heading}>Audio</h2>
+                  {active.note.hasAudio ? (
+                    <>
+                      <audio controls preload="none" src={`/api/audio/${active.note.id}?v=${encodeURIComponent(active.note.updatedAt)}`} className="w-full max-w-md" />
+                      <span className="text-[13px] text-muted">
+                        {active.note.audioSeconds !== null ? `${formatDuration(active.note.audioSeconds)} · ` : ''}
+                        {shortWhen(new Date(active.note.createdAt), p.now)}
+                      </span>
+                    </>
+                  ) : (
+                    <p className="m-0 text-[14px] text-faint">Sin audio. Sumá uno desde Editar.</p>
+                  )}
+                </section>
+              </div>
+            ) : (
+              <Empty loading={p.loading} text="Elegí o creá una canción." />
+            )}
           </div>
-        ) : (
-          <Empty loading={p.loading} text="Elegí o creá una canción." />
-        )}
+          {panel && barras && (
+            <div className="sticky bottom-3 z-10 @4xl:top-6 @4xl:bottom-auto">
+              <BarrasPanel folder={barras} online={p.online} now={p.now} queued={p.queued[barras.id] ?? []} onAdd={p.onAdd} onToast={p.onToast} onChanged={p.onChanged} onClose={() => showPanel(false)} />
+            </div>
+          )}
+        </div>
       </div>
     </Shell>
   );

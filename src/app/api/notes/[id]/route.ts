@@ -25,6 +25,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       eventAt: 'eventAt' in b ? asString(b.eventAt) : undefined,
       song: asSong(b.song) ?? undefined,
       link: asLink(b.link),
+      reflection: asString(b.reflection) ?? undefined,
+      reviewed: typeof b.reviewed === 'boolean' ? b.reviewed : undefined,
       unlocked: await unlockedSet(),
     });
     kickSync();

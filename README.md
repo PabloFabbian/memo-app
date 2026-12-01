@@ -202,7 +202,7 @@ La franja de Eventos dice qué pasó, y **Ajustes → Probar conexión** muestra
 
 ## 10. Uso diario
 
-**Tags opcionales** al escribir (se sacan del texto y fuerzan la carpeta): `#psico`, `#musica`, `#medico`, `#frase`, `#link`, `#obj`, `#tarea`, y para objetivos `#diario`, `#material`, `#social`, `#año`.
+**Tags opcionales** al escribir (se sacan del texto y fuerzan la carpeta): `#psico`, `#musica`, `#barra`, `#medico`, `#frase`, `#link`, `#obj`, `#tarea`, y para objetivos `#diario`, `#material`, `#social`, `#año`.
 
 **Formato de texto:** funciona en toda la app: notas nuevas, editar, ejercicios y sus notas, preguntas, objetivos, frases, mensajes y eventos. Escribís los símbolos y el texto se ve con formato al guardar.
 
@@ -242,6 +242,8 @@ Los atajos también se pueden deshacer con Ctrl + Z. Los campos de nombres (carp
 
 **Música:** cada canción tiene Nombre, Letra, Acordes y Audio. El audio se graba desde el navegador (botón del micrófono) o se sube desde un archivo, hasta 4 MB: la grabación se corta sola al llegar al máximo y un archivo más pesado se rechaza con un aviso. **Nueva canción** abre el formulario vacío. Las notas que ya tenías en Música se completan solas al editarlas: el primer renglón pasa a ser el nombre, la línea de acordes va a Acordes y el resto a Letra.
 
+**Barras sueltas:** el botón **Barras sueltas** (arriba, junto a *Nueva canción*) abre un panel con las barras que se te ocurren sin contexto. En pantalla ancha queda a la derecha y en el celular se abre como una hoja abajo; en los dos casos podés seguir navegando las letras con el panel abierto. Se escribe con Enter (Shift+Enter baja de línea), y cada barra se puede copiar, editar y borrar con «Deshacer». Sin conexión se guardan y se envían al volver la red. Con `#barra` desde Telegram o la web caen ahí directo. Viven en una subcarpeta de Música que no aparece en la barra lateral y no se mezclan con la lista de canciones ni con su contador; sí salen en la búsqueda general. El panel abierto se recuerda en pantalla ancha.
+
 **Links:** la primera vez que se muestra un link, el servidor lee la página y trae título, descripción e imagen (los datos «Open Graph» que publican los sitios). La tarjeta muestra la foto a la izquierda, el título arriba a la derecha y la descripción abajo. **Editar** permite cambiar el título y la descripción (solo cambia cómo se ve en la app, no el texto de la nota), subir una imagen, pegar la dirección de otra o quitarla, y **Traer de nuevo desde el sitio** vuelve a leer la página. Si el sitio no da datos (Instagram y varios más bloquean esto) se ve una letra de color y el título sale de la dirección: completalo a mano.
 
 **Barra del mes y barra lateral:** la barra del mes cuenta con la hora de Argentina, incluye la fracción del día en curso, se actualiza sola cada minuto y marca los cuartos del mes (25 %, 50 % y 75 %). En pantallas grandes, el botón de la izquierda del encabezado reduce la barra lateral a íconos: en ese modo las carpetas con contraseña muestran un candado chico, la Bandeja un punto si hay notas sin clasificar, y las subcarpetas de la carpeta activa se ven como puntos.
@@ -258,7 +260,7 @@ Los atajos también se pueden deshacer con Ctrl + Z. Los campos de nombres (carp
 
 **Médico Clínico:** cada disciplina es una pestaña con sus notas, turnos y preguntas. **Agregar disciplina** (arriba a la derecha) crea una nueva con el nombre que pongas, con el color de la carpeta, y **Editar disciplina** permite renombrarla, cambiarle el color, moverla o eliminarla (las notas no se borran: quedan sin carpeta). Desde Telegram o la web, una nota que empieza con `#medico cardiología …` o un turno como «turno cardiología el 3/12 a las 10hs» cae sola en la disciplina cuyo nombre aparezca en el texto (sin importar mayúsculas ni tildes; si hay varias coincidencias gana el nombre más largo). Las disciplinas que vienen de fábrica siguen con sus propias reglas.
 
-**Frases sueltas:** tarjetas grandes, de a 5. *Mover a…* abre un panel con las carpetas sugeridas (la primera, según el texto) y un «Deshacer» al moverla. **Buscar** resalta lo encontrado, sin importar mayúsculas ni tildes. El botón **Atrás** del navegador o del celular vuelve a la sección anterior.
+**Frases sueltas:** la pantalla se divide en dos: **Por revisar** y **Revisadas** (en el celular son dos pestañas). Cada tarjeta tiene **Desarrollar**, que abre un cuadro para escribir tu reflexión sobre la frase (con *Guardar* o *Guardar y marcar revisada*), **Mover a…**, que abre las carpetas sugeridas (la primera, según el texto; Música › Barras sueltas está entre ellas) y **Marcar revisada**, con «Deshacer». Se muestran de a 6 por lado, con «Ver las N restantes». La reflexión se ve en la tarjeta y debajo de la frase en cualquier lista, y la búsqueda también la encuentra. **Buscar** resalta lo encontrado, sin importar mayúsculas ni tildes. El botón **Atrás** del navegador o del celular vuelve a la sección anterior.
 
 **Actualización:** la app consulta de a un pedido por cambio de sección y se refresca sola cada minuto mientras la usás. Si pasan 3 minutos sin tocarla, deja de consultar hasta que vuelvas: así la base de Neon puede descansar.
 
@@ -284,6 +286,7 @@ Los atajos también se pueden deshacer con Ctrl + Z. Los campos de nombres (carp
 - Los atajos de teclado y el recorte de las notas largas en las tarjetas se probaron en Chrome (escritorio y celular simulado); en Safari y en el iPhone no se pudieron probar.
 - Los audios de las canciones y las imágenes de los links se guardan en la propia base de Neon (el plan gratis tiene 0,5 GB). Cada audio puede pesar hasta 4 MB, que es lo que deja pasar Vercel en una subida; las imágenes se achican a 640 px antes de guardarse.
 - Las fotos de las notas internas de los ejercicios también viven en Neon: una por nota, de hasta 2 MB después de achicarlas a 1280 px. Con muchas fotos conviene revisar el espacio usado en el panel de Neon.
+- Desarrollar una frase, marcarla como revisada y editar o borrar una barra suelta requieren conexión; agregar una barra o una frase sí funciona sin internet.
 - Las notas internas de los ejercicios requieren conexión, no se guardan para verlas sin internet y no entran en la búsqueda general (es a propósito: solo se ven dentro de su ejercicio).
 - Las notas de Médico Clínico y los turnos se asignan a una disciplina agregada por vos solo si el texto contiene su nombre completo, tal como lo escribiste al crearla.
 - Las vistas previas dependen de lo que publique cada sitio: muchas redes sociales y páginas con login no entregan datos. La lectura la hace el servidor, con un límite de 6 segundos, y no entra a direcciones privadas. Los links dentro de las notas internas usan el mismo método.

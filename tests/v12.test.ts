@@ -66,8 +66,8 @@ describe('Google Calendar colors', () => {
     expect(mirrorOf(base)?.colorId).toBeNull();
   });
 
-  it('adds the color columns in the last migration', () => {
-    const last = MIGRATIONS[MIGRATIONS.length - 1].join('\n');
+  it('adds the color columns in the migrations', () => {
+    const last = MIGRATIONS.flat().join('\n');
     expect(last).toContain('gcal_events ADD COLUMN IF NOT EXISTS color_id');
     expect(last).toContain('gcal_links ADD COLUMN IF NOT EXISTS color_id');
   });

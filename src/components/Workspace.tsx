@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { lockedIds, subtreeIds } from '@/lib/access';
+import { lockedIds, scopeIds, subtreeIds } from '@/lib/access';
 import * as api from '@/lib/client/api';
 import { ApiError, NetworkError } from '@/lib/client/api';
 import { clearPageCache, clearSnapshots, newClientId, readOutbox, readSnapshot, saveSnapshot, writeOutbox, type OutboxItem } from '@/lib/client/storage';
@@ -13,7 +13,7 @@ import { dayKey, dayLabel, formatTime } from '@/lib/time';
 import type { ObjetivosDto, BandejaDto, BandejaItem, FolderDto, GcalDto, GcalSyncReportDto, GcalTestDto, HomeDto, NoteDto, StateDto, StatsDto } from '@/lib/types';
 import { EMPTY_VIEW, HOME_VIEW, itemOnly, parseView, sameBase, viewUrl, type View } from '@/lib/view';
 import { Bandeja } from './Bandeja';
-import { folderKind, LinksView, MedicoView, MusicaView } from './FolderViews';
+import { folderKind, LinksView, MedicoView, MusicaView, type NotePatch } from './FolderViews';
 import { GoogleDialog } from './GoogleDialog';
 import { LockedScreen } from './LockedScreen';
 import { EventosView, folderPath, FrasesView, PsicologaView } from './SectionViews';
@@ -371,7 +371,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       if (v.home || v.q) return;
       if (v.filter === 'tasks' && !(note.isTask && !note.done)) return;
       if (v.unfiled && note.folderId !== null) return;
-      if (v.folderId !== null && !subtreeIds(foldersRef.current, v.folderId).includes(note.folderId ?? -1)) return;
+      if (v.folderId !== null && !scopeIds(foldersRef.current, v.folderId).includes(note.folderId ?? -1)) return;
       stickBottom.current = true;
       setNotes((prev) => (prev.some((n) => n.id === note.id) ? prev : [note, ...prev]));
     },
@@ -616,7 +616,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     if (v.home || v.q) return;
     if (v.filter === 'tasks' && !(note.isTask && !note.done)) return;
     if (v.unfiled && note.folderId !== null) return;
-    if (v.folderId !== null && !subtreeIds(foldersRef.current, v.folderId).includes(note.folderId ?? -1)) return;
+    if (v.folderId !== null && !scopeIds(foldersRef.current, v.folderId).includes(note.folderId ?? -1)) return;
     setNotes((prev) => (prev.some((n) => n.id === note.id) ? prev : mergeFirstPage(prev, [note])));
   }, []);
 
@@ -750,7 +750,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     void mutate(async () => {
       const updated = await api.patchNote(note.id, { folderId });
       const v = viewRef.current;
-      const leaves = (v.unfiled && folderId !== null) || (v.folderId !== null && !subtreeIds(foldersRef.current, v.folderId).includes(folderId ?? -1));
+      const leaves = (v.unfiled && folderId !== null) || (v.folderId !== null && !scopeIds(foldersRef.current, v.folderId).includes(folderId ?? -1));
       if (leaves) setNotes((prev) => prev.filter((n) => n.id !== note.id));
       else replaceNote(updated);
       void refresh();
@@ -1062,9 +1062,16 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       );
     });
 
-  const patchNote = (note: NoteDto, patch: { done?: boolean; body?: string; eventAt?: string }) =>
+  const patchNote = (note: NoteDto, patch: NotePatch) =>
     mutate(async () => {
-      if (patch.done !== undefined) replaceNote({ ...note, done: patch.done });
+      if (patch.done !== undefined || patch.reviewed !== undefined || patch.reflection !== undefined) {
+        replaceNote({
+          ...note,
+          ...(patch.done !== undefined ? { done: patch.done } : {}),
+          ...(patch.reviewed !== undefined ? { reviewed: patch.reviewed } : {}),
+          ...(patch.reflection !== undefined ? { reflection: patch.reflection.trim() } : {}),
+        });
+      }
       try {
         replaceNote(await api.patchNote(note.id, patch));
         void refresh();
@@ -1092,6 +1099,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       audioSeconds: null,
       song: null,
       link: null,
+      reflection: '',
+      reviewed: false,
       createdAt: i.createdAt,
       updatedAt: i.createdAt,
       pending: true,
@@ -1279,7 +1288,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                 loadingMore,
                 onMore: () => void loadMore(),
                 onAdd: addGoal,
-                onPatch: (n: NoteDto, patch: { done?: boolean; body?: string; eventAt?: string }) => void patchNote(n, patch),
+                onPatch: (n: NoteDto, patch: NotePatch) => void patchNote(n, patch),
                 onOpenFolder: openFolder,
                 onOpenKey: openKey,
                 onMove: (n: NoteDto, folderId: number | null) => void moveFromView(n, folderId),
@@ -1299,6 +1308,11 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                 gcalBusy,
                 onGcalSync: () => void syncGcal().then((report) => showToast(report ? reportText(report) : 'No se pudo sincronizar.')),
                 onGcalOpen: () => setGoogleOpen(true),
+                queued,
+                onChanged: () => {
+                  touch();
+                  void refresh();
+                },
               };
               switch (kind) {
                 case 'links':

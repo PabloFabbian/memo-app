@@ -1,10 +1,15 @@
 export const UNLOCK_HOURS = 8;
 
+export const ASIDE_KEYS: readonly string[] = ['musica.barras'];
+
 export interface FolderAccessRow {
   id: number;
   parentId: number | null;
   hasPassword: boolean;
+  key?: string | null;
 }
+
+export const isAside = (key: string | null | undefined): boolean => key !== null && key !== undefined && ASIDE_KEYS.includes(key);
 
 export function lockedIds(folders: FolderAccessRow[], unlocked: ReadonlySet<number>): Set<number> {
   const byId = new Map(folders.map((f) => [f.id, f]));
@@ -41,4 +46,15 @@ export function subtreeIds(folders: FolderAccessRow[], rootId: number): number[]
     stack.push(...(children.get(id) ?? []));
   }
   return out;
+}
+
+export function scopeIds(folders: FolderAccessRow[], rootId: number): number[] {
+  const ids = subtreeIds(folders, rootId);
+  const inside = new Set(ids);
+  const skip = new Set<number>();
+  for (const f of folders) {
+    if (f.id === rootId || !inside.has(f.id) || !isAside(f.key)) continue;
+    for (const id of subtreeIds(folders, f.id)) skip.add(id);
+  }
+  return skip.size === 0 ? ids : ids.filter((id) => !skip.has(id));
 }

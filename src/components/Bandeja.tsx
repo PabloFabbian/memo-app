@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { isAside } from '@/lib/access';
 import { classify } from '@/lib/classify';
 import { UNFILED_COLOR } from '@/lib/seed';
 import { dayLabel, formatEvent, formatTime, longDate } from '@/lib/time';
@@ -129,7 +130,7 @@ export function Bandeja(p: BandejaProps) {
   const [open, setOpen] = useState<number | null>(null);
   const byId = useMemo(() => new Map(folders.map((f) => [f.id, f])), [folders]);
   const targets = useMemo(() => {
-    const parents = new Set(folders.map((f) => f.parentId).filter((id): id is number => id !== null));
+    const parents = new Set(folders.filter((f) => !isAside(f.key)).map((f) => f.parentId).filter((id): id is number => id !== null));
     return folders.filter((f) => !parents.has(f.id)).sort((a, b) => pathOf(byId, a.id).localeCompare(pathOf(byId, b.id), 'es'));
   }, [folders, byId]);
   const items = data?.items ?? [];
