@@ -1,6 +1,6 @@
 import { AUDIO_DIRECT_MAX_BYTES, AUDIO_PART_BYTES, type SongFields } from '../song';
 import type { DocBrief, DocDto, DocPatch, DocSummary, PromptTemplateDto } from '../proyectos';
-import type { BandejaDto, CreateResult, EntriesDto, EntryDto, GcalDto, GcalSyncDto, GcalTestDto, MetricDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto } from '../types';
+import type { CreateResult, EntriesDto, EntryDto, GcalDto, GcalSyncDto, GcalTestDto, MetricDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto } from '../types';
 
 export class ApiError extends Error {
   constructor(
@@ -65,8 +65,6 @@ export function fetchState(p: StateQuery): Promise<StateDto> {
   if (!p.folders) sp.set('folders', '0');
   return request<StateDto>(`/api/state?${sp}`);
 }
-
-export const fetchBandeja = () => request<BandejaDto>('/api/bandeja');
 
 export const fetchObjetivos = () => request<ObjetivosDto>('/api/objetivos');
 

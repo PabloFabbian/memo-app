@@ -7,7 +7,7 @@ import type { FolderDto, HomeDto, NoteDto, StatsDto } from '@/lib/types';
 import { Composer } from './Composer';
 import { FolderIcon } from './folderIcon';
 import { GoalSection } from './GoalSection';
-import { IconInbox, IconLock, IconLogout, IconPalette, IconPlus, IconSync, IconUnlock, IconUpload } from './icons';
+import { IconFolder, IconLock, IconLogout, IconPalette, IconPlus, IconSync, IconUnlock, IconUpload } from './icons';
 
 const DRAFT = 'mn_draft';
 
@@ -34,8 +34,6 @@ export interface HomeProps {
   onLockAll: () => void;
   onLogout: () => void;
 }
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function BigInput({ onSubmit }: { onSubmit: (body: string) => void }) {
   const [value, setValue] = useState('');
@@ -100,18 +98,10 @@ export function Home(p: HomeProps) {
     return (
       <>
         <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto p-5 ${p.fade ? 'vfade' : ''}`}>
+          <h1 className="sr-only">Inicio</h1>
           <span className="text-[13px] text-muted">{date}</span>
           <div className="pt-3">{goalSection}</div>
           <div className="grid grid-cols-2 gap-3">
-            <button type="button" className="mc tint" style={{ ['--a' as string]: UNFILED_COLOR }} onClick={p.onUnfiled}>
-              <span className="flex items-start justify-between">
-                <span className="chip deep">
-                  <IconInbox width={20} height={20} />
-                </span>
-                <span className="ink pt-0.5 text-[13px] font-medium">{unfiled}</span>
-              </span>
-              <span className="hn ink">Bandeja</span>
-            </button>
             {roots.map((f) => (
               <button key={f.id} type="button" className="mc tint" style={{ ['--a' as string]: f.color }} onClick={() => p.onFolder(f)}>
                 <span className="flex items-start justify-between">
@@ -126,7 +116,18 @@ export function Home(p: HomeProps) {
                 <span className="hn ink">{f.name}</span>
               </button>
             ))}
-            <button type="button" className="mc newc" onClick={p.onNewFolder}>
+            {unfiled > 0 && (
+              <button type="button" className="mc tint" style={{ ['--a' as string]: UNFILED_COLOR }} onClick={p.onUnfiled}>
+                <span className="flex items-start justify-between">
+                  <span className="chip deep">
+                    <IconFolder width={20} height={20} />
+                  </span>
+                  <span className="ink pt-0.5 text-[13px] font-medium">{unfiled}</span>
+                </span>
+                <span className="hn ink">Sin carpeta</span>
+              </button>
+            )}
+            <button type="button" className={`mc newc ${(roots.length + (unfiled > 0 ? 1 : 0)) % 2 === 0 ? 'col-span-2' : ''}`} onClick={p.onNewFolder}>
               <span className="chip border border-line">
                 <IconPlus width={20} height={20} />
               </span>
@@ -167,23 +168,15 @@ export function Home(p: HomeProps) {
 
   return (
     <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto px-12 pt-9 pb-14 ${p.fade ? 'vfade' : ''}`}>
-      <div className="flex items-center justify-between gap-3 pb-5">
-        <span className="text-[13px] text-muted">{date}</span>
-        {unfiled > 0 ? (
-          <button type="button" className="text-[13px] text-muted underline underline-offset-2" onClick={p.onUnfiled}>
-            Hay {plural(unfiled, 'nota sin clasificar', 'notas sin clasificar')} en la Bandeja
-          </button>
-        ) : (
-          <span className="text-[13px] text-muted">La Bandeja está al día</span>
-        )}
-      </div>
+      <h1 className="sr-only">Inicio</h1>
+      <div className="pb-5 text-[13px] text-muted">{date}</div>
 
       {goalSection}
 
       <div className="pb-1.5">
         <BigInput onSubmit={p.onSubmit} />
       </div>
-      <div className="pt-2 text-[13px] text-muted">Se clasifica sola. Si no está segura, queda en la Bandeja.</div>
+      <div className="pt-2 text-[13px] text-muted">Se clasifica sola. Si no está segura, queda sin carpeta.</div>
     </div>
   );
 }

@@ -19,11 +19,11 @@ type Extra = Exclude<Section, 'ideas'>;
 const EXTRAS: readonly Extra[] = ['identidad', 'referentes', 'seguimiento', 'mejorar'];
 
 const HINTS: Record<Section, string> = {
-  ideas: 'Mandá “#instagram”, “#linkedin” o “#portfolio” al bot y la idea cae en su columna.',
-  identidad: 'Mandá “#identidad” al bot para sumar una nota.',
-  referentes: 'Mandá “#referente” con el link del perfil y se guarda con vista previa.',
-  seguimiento: 'Mandá “#seguimiento” al bot para sumar una observación. Los números se cargan acá.',
-  mejorar: 'Mandá “#mejorar” al bot y queda en la lista.',
+  ideas: 'Escribí una nota con “#instagram”, “#linkedin” o “#portfolio” y la idea cae en su columna.',
+  identidad: 'Escribí una nota con “#identidad” para sumarla acá.',
+  referentes: 'Escribí una nota con “#referente” y el link del perfil y se guarda con vista previa.',
+  seguimiento: 'Escribí una nota con “#seguimiento” para sumar una observación. Los números se cargan acá.',
+  mejorar: 'Escribí una nota con “#mejorar” y queda en la lista.',
 };
 
 const SUBTITLES: Record<Extra, string> = {
@@ -229,7 +229,7 @@ function Mejorar({ p, folder }: { p: FolderViewProps; folder: FolderDto }) {
             <SwipeRow onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
               <button type="button" role="checkbox" aria-checked={n.done} aria-label={stripMarks(firstLine(n.body))} className="gi" disabled={!p.online} onClick={() => p.onPatch(n, { done: !n.done })}>
                 <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
-                <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>
+                <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words transition-colors duration-200 ${n.done ? 'text-faint line-through' : ''}`}>
                   <Inline text={firstLine(n.body)} />
                 </span>
               </button>

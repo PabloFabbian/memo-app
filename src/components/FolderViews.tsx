@@ -207,7 +207,7 @@ function Turno({ note, now, onOpenKey, onPatch, online }: { note: NoteDto | null
       <div className="flex flex-wrap items-center gap-3">
         <span className="ink rounded-[var(--rc)] bg-bg px-3 py-1.5 text-[13px] font-medium">{untilLabel(at, now)}</span>
         <button type="button" className="btn-line bg-bg" onClick={() => onOpenKey('eventos')}>
-          Evento en el calendario →
+          Ver en el calendario
         </button>
         {editing ? (
           <form
@@ -376,7 +376,7 @@ export function MedicoView(p: FolderViewProps) {
                   <div className="text-[16px] leading-snug break-words">
                     <Rich text={n.body} />
                   </div>
-                  <span className="text-[13px] text-muted">{[shortWhen(new Date(n.createdAt), p.now), n.source === 'telegram' ? 'Telegram' : null].filter(Boolean).join(' · ')}</span>
+                  <span className="text-[13px] text-muted">{shortWhen(new Date(n.createdAt), p.now)}</span>
                 </div>
               </SwipeRow>
             ))}
@@ -395,7 +395,7 @@ export function MedicoView(p: FolderViewProps) {
                 <SwipeRow onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
                   <button type="button" role="checkbox" aria-checked={n.done} aria-label={stripMarks(firstLine(n.body))} className="gi" disabled={!p.online} onClick={() => p.onPatch(n, { done: !n.done })}>
                     <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
-                    <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>
+                    <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words transition-colors duration-200 ${n.done ? 'text-faint line-through' : ''}`}>
                       <Inline text={firstLine(n.body)} />
                     </span>
                   </button>
@@ -428,7 +428,7 @@ export function MedicoView(p: FolderViewProps) {
         </section>
       </div>
       <MoreButton p={p} />
-      <p className="pt-5 text-[13px] text-muted">Mandá “#medico” al bot y la nota cae en la disciplina que nombres.</p>
+      <p className="pt-5 text-[13px] text-muted">Escribí una nota con “#medico” y el nombre de la disciplina y cae en esa carpeta.</p>
     </Shell>
   );
 }
@@ -627,7 +627,7 @@ export function MusicaView(p: FolderViewProps) {
       icon={<IconMusic width={28} height={28} />}
       caption="Canciones"
       title={p.folder.name}
-      subtitle={`${songs.length} ${songs.length === 1 ? 'canción' : 'canciones'} · ${recorded} con audio · las notas de voz del bot caen acá`}
+      subtitle={`${songs.length} ${songs.length === 1 ? 'canción' : 'canciones'} · ${recorded} con audio`}
       action={
         <div className="flex flex-wrap items-center gap-2">
           {barras && (

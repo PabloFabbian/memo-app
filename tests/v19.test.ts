@@ -245,12 +245,14 @@ describe('several audios per song (pglite)', () => {
     await expect(repo.restoreNote(id, none)).rejects.toMatchObject({ code: 'not_found' });
   });
 
-  it('keeps a voice note that came from Telegram next to the audios added later', async () => {
-    const created = await repo.createNote({ clientId: 'v19-tg', body: 'nota de voz', source: 'telegram', audioFileId: 'AgAD-voz', audioSeconds: 12, unlocked: none });
+  it('keeps a voice note stored outside the app next to the audios added later', async () => {
+    const created = await repo.createNote({ clientId: 'v19-tg', body: 'nota de voz', source: 'web', unlocked: none });
     const id = created.note!.id;
-    expect(created.note?.audios).toEqual([{ id: 1, name: '', seconds: 12, size: null }]);
-    expect(created.note?.hasAudio).toBe(true);
-    expect(created.note?.audioSeconds).toBe(12);
+    await db.query(`UPDATE notes SET audios = $2::jsonb WHERE id = $1`, [id, JSON.stringify([{ id: 1, name: '', seconds: 12, size: 0, mime: 'audio/ogg', fileId: 'AgAD-voz' }])]);
+    const stored = (await repo.listNotes({ q: 'nota de voz', unlocked: none })).notes.find((n) => n.id === id)!;
+    expect(stored.audios).toEqual([{ id: 1, name: '', seconds: 12, size: null }]);
+    expect(stored.hasAudio).toBe(true);
+    expect(stored.audioSeconds).toBe(12);
     expect(await repo.getAudio(id, null, none)).toEqual({ kind: 'telegram', fileId: 'AgAD-voz' });
 
     const more = await repo.saveAudio(id, 'audio/ogg', filled(30, 5), 8, 'Mi toma', none);
@@ -284,7 +286,7 @@ describe('several audios per song (pglite)', () => {
       await db.query(`UPDATE notes SET audios = '[]'::jsonb, audio_local = true, audio_seconds = 33 WHERE id = $1`, [local]);
       await legacyBlob(local, [1, 2, 3, 4]);
 
-      const remote = (await repo.createNote({ clientId: 'v19-old-tg', body: 'voz vieja', source: 'telegram', unlocked: none })).note!.id;
+      const remote = (await repo.createNote({ clientId: 'v19-old-tg', body: 'voz vieja', source: 'web', unlocked: none })).note!.id;
       await db.query(`UPDATE notes SET audios = '[]'::jsonb, audio_file_id = 'tg-old', audio_seconds = 9 WHERE id = $1`, [remote]);
 
       const trashed = await song('Vieja en la papelera');

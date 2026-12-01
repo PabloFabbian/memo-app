@@ -3,7 +3,7 @@ import { audioBlobKind } from '@/lib/audios';
 import { asInt, fail, unlockedSet } from '@/lib/http';
 import { parseRange } from '@/lib/range';
 import { RepoError, getAudio, readBlobRange } from '@/lib/repo';
-import { openFile } from '@/lib/telegram';
+import { openVoice } from '@/lib/telegramVoice';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       return new NextResponse(new Uint8Array(chunk), { status: range ? 206 : 200, headers });
     }
 
-    const upstream = await openFile(source.fileId, req.headers.get('range'));
+    const upstream = await openVoice(source.fileId, req.headers.get('range'));
     if (!upstream || !upstream.body) throw new RepoError('not_found', 'audio');
     const headers = new Headers({ 'content-type': 'audio/ogg', 'cache-control': CACHE, 'accept-ranges': 'bytes' });
     for (const name of ['content-length', 'content-range']) {

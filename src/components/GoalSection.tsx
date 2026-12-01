@@ -66,7 +66,7 @@ function Body({
             <li key={n.id}>
               <button type="button" role="checkbox" aria-checked={n.done} className="gi" onClick={() => onToggle(n)}>
                 <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
-                <span className={`line-clamp-2 min-w-0 flex-1 text-[15px] leading-snug ${n.done ? 'text-faint line-through' : ''}`}>
+                <span className={`line-clamp-2 min-w-0 flex-1 text-[15px] leading-snug transition-colors duration-200 ${n.done ? 'text-faint line-through' : ''}`}>
                   <Inline text={firstLine(n.body)} />
                 </span>
               </button>

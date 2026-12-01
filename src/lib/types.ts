@@ -124,17 +124,6 @@ export interface StateDto {
   page: NotesPage | null;
 }
 
-export interface BandejaItem {
-  note: NoteDto;
-  suggestion: { folderId: number; confidence: number } | null;
-}
-
-export interface BandejaDto {
-  total: number;
-  items: BandejaItem[];
-  today: NoteDto[];
-}
-
 export interface GoalListDto {
   key: string;
   folderId: number;

@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Inline, Rich } from '@/components/Rich';
 import { classify, detectTask } from '@/lib/classify';
-import { withMarks } from '@/lib/entities';
 import { parseEvent } from '@/lib/events';
 import { eventTitle, signature, toInsert, toTextPatch } from '@/lib/gcal/map';
 import { suggest } from '@/lib/suggest';
@@ -76,43 +75,6 @@ describe('Google Calendar con formato', () => {
 
   it('cambiar solo el formato cambia la firma si cambia el texto enviado', () => {
     expect(signature('Dentista 3/12')).not.toBe(signature('*Dentista* 3/12'));
-  });
-});
-
-describe('formato que llega de Telegram', () => {
-  const e = (type: string, offset: number, length: number) => ({ type, offset, length });
-
-  it('convierte negrita, cursiva, tachado y código', () => {
-    expect(withMarks('hola mundo feliz y más', [e('bold', 5, 5), e('italic', 11, 5), e('strikethrough', 19, 3)])).toBe('hola *mundo* _feliz_ y ~más~');
-    expect(withMarks('usá npm i ya', [e('code', 4, 5)])).toBe('usá `npm i` ya');
-  });
-
-  it('deja los espacios de los bordes fuera de los símbolos', () => {
-    expect(withMarks('hola  mundo  feliz', [e('bold', 4, 8)])).toBe('hola  *mundo*  feliz');
-    expect(withMarks('   ', [e('bold', 0, 3)])).toBe('   ');
-  });
-
-  it('anida cuando se superponen del todo', () => {
-    expect(withMarks('hola mundo', [e('bold', 5, 5), e('italic', 5, 5)])).toBe('hola *_mundo_*');
-    expect(withMarks('un texto largo', [e('bold', 3, 11), e('italic', 9, 5)])).toBe('un *texto _largo_*');
-  });
-
-  it('ignora los cruces parciales y lo que no tiene equivalente', () => {
-    expect(withMarks('abcdefgh', [e('bold', 0, 5), e('italic', 3, 5)])).toBe('*abcde*fgh');
-    expect(withMarks('hola', [e('underline', 0, 4), e('mention', 0, 4)])).toBe('hola');
-    expect(withMarks('hola', undefined)).toBe('hola');
-    expect(withMarks('hola', [e('bold', 10, 3)])).toBe('hola');
-  });
-
-  it('bloques de código y citas', () => {
-    expect(withMarks('antes\ncodigo\nmas\ndespues', [e('pre', 6, 10)])).toBe('antes\n```\ncodigo\nmas\n```\ndespues');
-    expect(withMarks('x = 1', [e('pre', 0, 5)])).toBe('```x = 1```');
-    expect(withMarks('cita uno\ncita dos\nfin', [e('blockquote', 0, 17)])).toBe('> cita uno\n> cita dos\nfin');
-    expect(withMarks('cita negrita', [e('blockquote', 0, 12), e('bold', 5, 7)])).toBe('> cita *negrita*');
-  });
-
-  it('cuenta los emojis como Telegram (unidades UTF-16)', () => {
-    expect(withMarks('😀 hola', [e('bold', 3, 4)])).toBe('😀 *hola*');
   });
 });
 

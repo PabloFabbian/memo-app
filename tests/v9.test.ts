@@ -49,8 +49,8 @@ describe('internal notes of an exercise (pglite)', () => {
     const inFolder = await repo.listNotes({ folderId: ejercicios, unlocked: none });
     expect(inFolder.notes.map((n) => n.id)).toContain(note.id);
     expect(inFolder.notes.every((n) => !n.body.includes('interna'))).toBe(true);
-    const bandeja = await repo.bandeja(none);
-    expect([...bandeja.items.map((i) => i.note), ...bandeja.today].some((n) => n.body.includes('interna'))).toBe(false);
+    const unfiled = await repo.listNotes({ folderId: 'none', limit: 100, unlocked: none });
+    expect(unfiled.notes.some((n) => n.body.includes('interna'))).toBe(false);
   });
 
   it('lists the newest first, trims the text and rejects empty ones', async () => {

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { folderKind } from '@/components/FolderViews';
 import { classify, customClientId, customCollectionId, customDisciplineId } from '@/lib/classify';
 import { sidebarKids } from '@/lib/sidebar';
@@ -7,16 +7,6 @@ import type { FolderDto } from '@/lib/types';
 process.env.MN_DB = 'pglite';
 process.env.MN_PGLITE_DIR = 'memory://';
 process.env.SESSION_SECRET = 'test-secret-test-secret';
-process.env.TELEGRAM_ALLOWED_USER_ID = '42';
-
-vi.mock('@/lib/telegram', () => ({
-  sendMessage: async () => {},
-  editMessage: async () => {},
-  editKeyboard: async () => {},
-  answerCallback: async () => {},
-  call: async () => ({}),
-  openFile: async () => null,
-}));
 
 const none = new Set<number>();
 const now = new Date('2026-12-01T12:00:00-03:00');

@@ -5,7 +5,7 @@ import { UNFILED_COLOR } from '@/lib/seed';
 import { sidebarKids } from '@/lib/sidebar';
 import type { FolderDto, HomeDto, StatsDto } from '@/lib/types';
 import { FolderIcon } from './folderIcon';
-import { IconHome, IconInbox, IconLock, IconLogout, IconPalette, IconPlus, IconSync, IconUnlock, IconUpload } from './icons';
+import { IconFolder, IconHome, IconLock, IconLogout, IconPalette, IconPlus, IconSync, IconUnlock, IconUpload } from './icons';
 import { useTooltip } from './tooltip';
 
 export interface SidebarProps {
@@ -63,6 +63,7 @@ export function Sidebar(p: SidebarProps) {
   const kids = useMemo(() => sidebarKids(p.folders, activeRoot), [p.folders, activeRoot]);
 
   const goals = p.home?.goals;
+  const unfiledCount = p.stats?.unfiled ?? 0;
   const foot = 'ni !min-h-10 !text-[14px] text-muted';
 
   return (
@@ -74,14 +75,6 @@ export function Sidebar(p: SidebarProps) {
               <IconHome width={22} height={22} />
             </span>
             {!collapsed && <span className="truncate">Inicio</span>}
-          </Nav>
-          <Nav label="Bandeja" collapsed={collapsed} className="ni tinted" aria-current={p.unfiled} style={paint(UNFILED_COLOR)} onClick={p.onUnfiled}>
-            <span className={`${slot} deep`}>
-              <IconInbox width={22} height={22} />
-            </span>
-            {!collapsed && <span className="truncate">Bandeja</span>}
-            {!collapsed && p.stats && <span className="ct">{p.stats.unfiled}</span>}
-            {collapsed && p.stats && p.stats.unfiled > 0 && <span aria-hidden="true" className="absolute top-2 right-2.5 h-2 w-2 rounded-full" style={{ background: 'var(--a)' }} />}
           </Nav>
           {roots.map((f) => {
             const open = activeRoot === f.id && kids.length > 0;
@@ -124,6 +117,16 @@ export function Sidebar(p: SidebarProps) {
               </div>
             );
           })}
+          {(p.unfiled || unfiledCount > 0) && (
+            <Nav label="Sin carpeta" collapsed={collapsed} className="ni tinted" aria-current={p.unfiled} style={paint(UNFILED_COLOR)} onClick={p.onUnfiled}>
+              <span className={`${slot} deep`}>
+                <IconFolder width={22} height={22} />
+              </span>
+              {!collapsed && <span className="truncate">Sin carpeta</span>}
+              {!collapsed && <span className="ct">{unfiledCount}</span>}
+              {collapsed && unfiledCount > 0 && <span aria-hidden="true" className="absolute top-2 right-2.5 h-2 w-2 rounded-full" style={{ background: 'var(--a)' }} />}
+            </Nav>
+          )}
         </div>
         <Nav label="Nueva carpeta" collapsed={collapsed} className={`btn-dash ${collapsed ? 'sq' : ''}`} onClick={p.onNewFolder}>
           <IconPlus width={18} height={18} />

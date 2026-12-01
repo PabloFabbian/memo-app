@@ -198,12 +198,12 @@ export function ImportDialog({ folders, onClose, onDone }: { folders: FolderDto[
         </div>
       ) : (
         <div className="flex flex-col gap-3.5">
-          <p className="text-[13px] text-muted">Una sola vez, para dejar limpio tu grupo. Después escribís acá o por el bot.</p>
+          <p className="text-[13px] text-muted">Una sola vez, para dejar limpio tu grupo. Después escribís directo acá.</p>
           <ol className="grid gap-2 sm:grid-cols-3">
             {[
               ['Exportá el grupo', 'En WhatsApp: abrí el grupo, tocá el nombre, “Exportar chat” y elegí “Sin archivos”.'],
               ['Subí el archivo', 'Es un .txt (si llega un .zip, descomprimilo). Entran las notas con su fecha y hora originales.'],
-              ['Revisá y listo', 'Se ordenan solas. Lo dudoso queda en la Bandeja.'],
+              ['Revisá y listo', 'Se ordenan solas. Lo dudoso queda sin carpeta.'],
             ].map(([title, text], i) => (
               <li key={title} className="flex flex-col gap-1.5 rounded-xl border border-line p-3">
                 <span className="grid h-7 w-7 place-items-center rounded-full bg-btn text-[13px] font-bold text-btn-fg">{i + 1}</span>

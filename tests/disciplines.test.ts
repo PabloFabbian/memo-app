@@ -72,10 +72,10 @@ describe('adding a discipline (pglite)', () => {
 
   it('files bot notes in the new discipline', async () => {
     const folder = await discipline();
-    const tagged = await repo.createNote({ clientId: 'disc-1', body: '#medico cardiología pedir ecocardiograma', source: 'telegram', unlocked: none });
+    const tagged = await repo.createNote({ clientId: 'disc-1', body: '#medico cardiología pedir ecocardiograma', source: 'web', unlocked: none });
     expect(tagged.note!.folderId).toBe(folder.id);
     expect(tagged.note!.folderSource).toBe('tag');
-    const auto = await repo.createNote({ clientId: 'disc-2', body: 'turno cardiología el 4/12 a las 10hs', source: 'telegram', unlocked: none });
+    const auto = await repo.createNote({ clientId: 'disc-2', body: 'turno cardiología el 4/12 a las 10hs', source: 'web', unlocked: none });
     expect(auto.note!.folderId).toBe(folder.id);
     expect(auto.note!.folderSource).toBe('auto');
     expect(auto.note!.eventAt).not.toBeNull();
@@ -87,12 +87,12 @@ describe('adding a discipline (pglite)', () => {
     const manual = await repo.createNote({ clientId: 'disc-3', body: '#medico cardiología', source: 'web', folderId: trauma.id, unlocked: none });
     expect(manual.note!.folderId).toBe(trauma.id);
     expect(manual.note!.folderSource).toBe('manual');
-    const seeded = await repo.createNote({ clientId: 'disc-4', body: '#medico rodilla cardiología', source: 'telegram', unlocked: none });
+    const seeded = await repo.createNote({ clientId: 'disc-4', body: '#medico rodilla cardiología', source: 'web', unlocked: none });
     expect(seeded.note!.folderId).toBe(trauma.id);
   });
 
   it('leaves unrelated notes alone', async () => {
-    const note = await repo.createNote({ clientId: 'disc-5', body: 'me interesa la cardiología', source: 'telegram', unlocked: none });
+    const note = await repo.createNote({ clientId: 'disc-5', body: 'me interesa la cardiología', source: 'web', unlocked: none });
     expect(note.note!.folderId).toBeNull();
   });
 });

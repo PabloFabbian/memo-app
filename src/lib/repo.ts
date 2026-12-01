@@ -9,11 +9,10 @@ import { query, type Row } from './db';
 import { hashPassword, verifyPassword } from './session';
 import { clampText, escapeLike, extractUrls, normalize } from './text';
 import { AUDIO_DIRECT_MAX_BYTES, AUDIO_MAX_BYTES, AUDIO_MAX_PARTS, AUDIO_UPLOAD_ID, cleanSong, composeSong, isEmptySong, parseSong, type SongFields } from './song';
-import { suggest } from './suggest';
 import { cleanImageUrl, IMAGE_MAX_BYTES, IMAGE_TYPE, LINK_MAX, parseStoredLink, searchable, toPreview, type StoredLink } from './linkmeta';
 import { fetchPreview } from './preview';
 import { addDays, dayKey, DAYS_SHORT, startOfDay, toLocal } from './time';
-import type { BandejaDto, GoalListDto, ObjetivosDto, CreateResult, FolderDto, FolderSource, HomeDto, HomeList, ImportsDto, MetricDto, NoteDto, NoteFilter, NotesPage, Source } from './types';
+import type { GoalListDto, ObjetivosDto, CreateResult, FolderDto, FolderSource, HomeDto, HomeList, ImportsDto, MetricDto, NoteDto, NoteFilter, NotesPage, Source } from './types';
 
 export class RepoError extends Error {
   constructor(
@@ -330,8 +329,6 @@ export interface CreateParams {
   source: Source;
   createdAt?: Date;
   folderId?: number | null;
-  audioFileId?: string | null;
-  audioSeconds?: number | null;
   importBatch?: string | null;
   song?: SongFields | null;
   unlocked: ReadonlySet<number>;
@@ -378,7 +375,7 @@ export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Prom
   const task = aside || mode === 'plain' ? false : mode === 'task' || c.isTask || inGoals(folders, folderId);
   const rows = await query(
     `INSERT INTO notes (client_id, body, body_norm, folder_id, folder_source, source, is_task, event_at, event_has_time, audios, created_at, updated_at, import_batch, song)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$11,$12,$13::jsonb)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'[]'::jsonb,$10,$10,$11,$12::jsonb)
      ON CONFLICT (client_id) DO NOTHING RETURNING ${NOTE_COLUMNS}`,
     [
       p.clientId,
@@ -390,7 +387,6 @@ export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Prom
       task,
       aside ? null : c.eventAt,
       aside ? false : c.eventHasTime,
-      p.audioFileId ? JSON.stringify([{ id: 1, name: '', seconds: p.audioSeconds ?? null, size: 0, mime: 'audio/ogg', fileId: p.audioFileId }]) : '[]',
       when,
       p.importBatch ?? null,
       song ? JSON.stringify(song) : null,
@@ -1146,30 +1142,6 @@ export async function savePromptTemplate(value: unknown): Promise<PromptTemplate
   if (text.length > TEMPLATE_MAX) throw new RepoError('too_large', 'template');
   await setSetting(PROMPT_SETTING, text === DEFAULT_PROMPT.trim() ? '' : text);
   return getPromptTemplate();
-}
-
-const BANDEJA_LIMIT = 50;
-const TODAY_LIMIT = 30;
-
-export async function bandeja(unlocked: ReadonlySet<number>, now: Date = new Date()): Promise<BandejaDto> {
-  const folders = await loadFolders();
-  const locked = lockedIds(folders, unlocked);
-  const byKey = new Map(folders.filter((f) => f.key !== null && !locked.has(f.id)).map((f) => [f.key as string, f.id]));
-  const hide = locked.size > 0 ? ` AND NOT (folder_id = ANY($2::int[]))` : '';
-  const [open, count, today] = await Promise.all([
-    query(`SELECT ${NOTE_COLUMNS} FROM notes WHERE folder_id IS NULL ORDER BY created_at DESC, id DESC LIMIT ${BANDEJA_LIMIT}`),
-    query('SELECT count(*)::int AS n FROM notes WHERE folder_id IS NULL'),
-    query(
-      `SELECT ${NOTE_COLUMNS} FROM notes WHERE folder_source = 'auto' AND import_batch IS NULL AND folder_id IS NOT NULL AND created_at >= $1${hide} ORDER BY created_at DESC, id DESC LIMIT ${TODAY_LIMIT}`,
-      locked.size > 0 ? [startOfDay(now), [...locked]] : [startOfDay(now)],
-    ),
-  ]);
-  const items = open.map(toNote).map((note) => {
-    const s = suggest(note.body);
-    const folderId = s ? byKey.get(s.folderKey) : undefined;
-    return { note, suggestion: s && folderId !== undefined ? { folderId, confidence: s.confidence } : null };
-  });
-  return { total: Number(count[0].n), items, today: today.map(toNote) };
 }
 
 const GOAL_ORDER = ['diarios', 'semanales', 'mensuales', 'anuales', 'materiales', 'sociales', 'extras'];

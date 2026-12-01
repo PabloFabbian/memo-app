@@ -3,7 +3,7 @@ import { Workspace } from '@/components/Workspace';
 import { APP_NAME } from '@/lib/config';
 import { kickSync } from '@/lib/gcal/kick';
 import { unlockedSet } from '@/lib/http';
-import { loadState } from '@/lib/state';
+import { loadFolderView, loadState } from '@/lib/state';
 import type { StateDto } from '@/lib/types';
 import { parseView } from '@/lib/view';
 
@@ -20,12 +20,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   kickSync({ due: true });
 
   let initial: StateDto | null = null;
-  if (initialView.home) {
-    try {
-      initial = await loadState({ unlocked: await unlockedSet(), notes: false, folders: true });
-    } catch (e) {
-      console.error(e);
-    }
+  try {
+    if (initialView.home) initial = await loadState({ unlocked: await unlockedSet(), notes: false, folders: true });
+    else if (initialView.folderId !== null && !initialView.q) initial = await loadFolderView(await unlockedSet(), initialView.folderId, initialView.filter);
+  } catch (e) {
+    console.error(e);
   }
 
   return (

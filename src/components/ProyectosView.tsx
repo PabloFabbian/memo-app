@@ -236,7 +236,7 @@ function ProyectosList(p: FolderViewProps) {
           <AddLine label="Nueva reunión" placeholder="Título de la reunión" onSubmit={(b) => p.onAdd(p.folder.id, b)} />
         </section>
       )}
-      <p className="pt-5 text-[13px] text-muted">Mandá “#proyecto” al bot con el nombre del cliente y la nota cae en su carpeta.</p>
+      <p className="pt-5 text-[13px] text-muted">Escribí una nota con “#proyecto” y el nombre del cliente y cae en su carpeta.</p>
     </Shell>
   );
 }

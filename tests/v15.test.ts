@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { CHECKLIST_KEYS, folderMode, PLAIN_ROOTS, type FolderAccessRow } from '@/lib/access';
 import { classify } from '@/lib/classify';
 import { daysBetween, dayLabel, formatCount, formatDelta, isPlatform, METRIC_LIMIT, METRIC_MAX, niceTicks, parseMetricDay, parseMetricValue, PLATFORMS, seriesOf, summarize, unitOf, type MetricPoint } from '@/lib/redes';
@@ -10,19 +10,6 @@ import type { FolderDto } from '@/lib/types';
 process.env.MN_DB = 'pglite';
 process.env.MN_PGLITE_DIR = 'memory://';
 process.env.SESSION_SECRET = 'test-secret-test-secret';
-process.env.TELEGRAM_ALLOWED_USER_ID = '42';
-
-const sent: string[] = [];
-vi.mock('@/lib/telegram', () => ({
-  sendMessage: async (_chat: number, text: string) => {
-    sent.push(text);
-  },
-  editMessage: async () => {},
-  editKeyboard: async () => {},
-  answerCallback: async () => {},
-  call: async () => ({}),
-  openFile: async () => null,
-}));
 
 const none = new Set<number>();
 const now = new Date('2026-12-01T12:00:00-03:00');
@@ -360,38 +347,29 @@ describe('Redes folders and notes (pglite)', () => {
   });
 });
 
-describe('telegram', () => {
-  let bot: typeof import('@/lib/bot');
+describe('hashtags in a note', () => {
   let repo: typeof import('@/lib/repo');
-  const base = { date: Math.floor(now.getTime() / 1000), chat: { id: 1 }, from: { id: 42 } };
 
   beforeAll(async () => {
-    bot = await import('@/lib/bot');
     repo = await import('@/lib/repo');
   });
 
   it('saves #instagram into its folder', async () => {
-    sent.length = 0;
-    await bot.handleUpdate({ update_id: 1, message: { ...base, message_id: 201, text: '#instagram idea de reel con bastidores' } });
-    expect(sent[0]).toContain('Guardado · Redes › Instagram');
+    const saved = await repo.createNote({ clientId: 'tag-201', body: '#instagram idea de reel con bastidores', source: 'web', unlocked: none });
+    const folders = await repo.listFolders(none);
+    expect(folders.find((f) => f.id === saved.note?.folderId)?.key).toBe('redes.instagram');
     const page = await repo.listNotes({ q: 'bastidores', unlocked: none });
     expect(page.notes[0].body).toBe('idea de reel con bastidores');
     expect(page.notes[0].isTask).toBe(false);
   });
 
   it('saves #mejorar as a pending item', async () => {
-    sent.length = 0;
-    await bot.handleUpdate({ update_id: 2, message: { ...base, message_id: 202, text: '#mejorar escribir una bio más corta' } });
-    expect(sent[0]).toContain('Redes › Por mejorar');
+    const saved = await repo.createNote({ clientId: 'tag-202', body: '#mejorar escribir una bio más corta', source: 'web', unlocked: none });
+    const folders = await repo.listFolders(none);
+    expect(folders.find((f) => f.id === saved.note?.folderId)?.key).toBe('redes.mejorar');
     const page = await repo.listNotes({ q: 'bio mas corta', unlocked: none });
     expect(page.notes[0].isTask).toBe(true);
     expect(page.notes[0].done).toBe(false);
-  });
-
-  it('lists the tags in the help', async () => {
-    sent.length = 0;
-    await bot.handleUpdate({ update_id: 3, message: { ...base, message_id: 203, text: '/ayuda' } });
-    for (const tag of ['#instagram', '#linkedin', '#portfolio', '#identidad', '#referente', '#seguimiento', '#mejorar']) expect(sent[0]).toContain(tag);
   });
 });
 

@@ -114,7 +114,7 @@ export function FrasesView(p: FolderViewProps) {
       .filter((f): f is FolderDto => Boolean(f))
       .map((f) => ({ id: f.id as number | null, label: folderPath(f, p.folders), color: f.color, suggested: f.key === hint }))
       .sort((a, b) => Number(b.suggested) - Number(a.suggested));
-    if (moving.folderId !== null) main.push({ id: null, label: 'Bandeja', color: '#3B6FE0', suggested: false });
+    if (moving.folderId !== null) main.push({ id: null, label: 'Sin carpeta', color: '#3B6FE0', suggested: false });
     const used = new Set(main.map((m) => m.id));
     const rest = flatTree(open).filter(({ folder }) => !used.has(folder.id)).map(({ folder }) => ({ id: folder.id, label: folderPath(folder, p.folders), color: folder.color }));
     return { main, rest };
@@ -156,7 +156,6 @@ export function FrasesView(p: FolderViewProps) {
     return (
       <SwipeRow key={n.clientId} className="rounded-[var(--r)]" onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
         <article className={`nrise flex min-w-0 flex-col gap-4 rounded-[var(--r)] border p-5 md:p-6 ${isWriting || isMoving ? 'tint' : 'border-line'}`} style={isWriting || isMoving ? { borderColor: 'var(--a)' } : undefined}>
-          <span aria-hidden="true" className="h-[3px] w-6 rounded-sm" style={{ background: 'var(--a)' }} />
           <p className="m-0 text-[22px] leading-tight font-medium tracking-[-0.02em] break-words md:text-[24px]">
             “<Inline text={unquote(n.body)} />”
           </p>
@@ -174,10 +173,10 @@ export function FrasesView(p: FolderViewProps) {
           )}
           {isMoving && (
             <div className="flex flex-col gap-2.5 border-t border-line pt-3">
-              <span className="text-[13px] text-muted">Mover a →</span>
+              <span className="text-[13px] text-muted">Mover a</span>
               <div className="flex flex-wrap gap-2">
                 {options.main.map((o) => (
-                  <button key={o.id ?? 'bandeja'} type="button" className="btn-line gap-2" onClick={() => move(n, o.id)}>
+                  <button key={o.id ?? 'none'} type="button" className="btn-line gap-2" onClick={() => move(n, o.id)}>
                     <span className="kd" style={{ background: o.color }} />
                     {o.label}
                     {o.suggested && <span className="text-[12px] text-muted">sugerida</span>}
@@ -203,7 +202,7 @@ export function FrasesView(p: FolderViewProps) {
           )}
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
             <span className="text-[13px] text-muted">{shortWhen(new Date(n.createdAt), p.now)}</span>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid w-full grid-cols-2 gap-2 md:flex md:w-auto md:flex-wrap">
               <button
                 type="button"
                 className="btn-line"
@@ -228,7 +227,7 @@ export function FrasesView(p: FolderViewProps) {
               >
                 Mover a…
               </button>
-              <button type="button" className={n.reviewed ? 'btn-line' : 'btn-dark'} disabled={!p.online} onClick={() => toggleReviewed(n)}>
+              <button type="button" className={`${n.reviewed ? 'btn-line' : 'btn-dark'} col-span-2 md:col-auto`} disabled={!p.online} onClick={() => toggleReviewed(n)}>
                 {n.reviewed ? (
                   'Volver a por revisar'
                 ) : (
@@ -278,7 +277,7 @@ export function FrasesView(p: FolderViewProps) {
       icon={<IconQuote width={28} height={28} />}
       caption="Sueltas"
       title={p.folder.name}
-      subtitle={`${pending.length} por revisar · ${reviewed.length} ${reviewed.length === 1 ? 'revisada' : 'revisadas'} · mandá “#frase” al bot y llegan acá`}
+      subtitle={`${pending.length} por revisar · ${reviewed.length} ${reviewed.length === 1 ? 'revisada' : 'revisadas'}`}
       action={
         <button type="button" className="btn-dark gap-2" onClick={() => setAdding((v) => !v)}>
           <IconPlus width={16} height={16} />
@@ -300,7 +299,7 @@ export function FrasesView(p: FolderViewProps) {
         </button>
       </div>
       <div className="grid items-start gap-x-8 gap-y-6 md:grid-cols-2">
-        {pane('pending', 'Por revisar', pending, none ? 'Todavía no hay frases. Mandá “#frase” y lo que quieras guardar.' : 'No te quedan frases por revisar.')}
+        {pane('pending', 'Por revisar', pending, none ? 'Todavía no hay frases. Tocá “Nueva frase” para guardar la primera.' : 'No te quedan frases por revisar.')}
         {pane('reviewed', 'Revisadas', reviewed, 'Las frases que marques como revisadas aparecen acá.')}
       </div>
     </Shell>
@@ -442,7 +441,7 @@ export function PsicologaView(p: FolderViewProps) {
   );
 
   return (
-    <Shell {...p} icon={<IconChat width={28} height={28} />} caption="Salud mental" title={p.folder.name} subtitle="3 listas · se ordena sola desde el bot">
+    <Shell {...p} icon={<IconChat width={28} height={28} />} caption="Salud mental" title={p.folder.name} subtitle="3 listas">
       <section className="tint mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-[var(--r)] p-5 md:p-6">
         <div className="flex min-w-0 flex-col gap-1.5">
           <span className="ink text-[13px]">Próxima sesión</span>
@@ -712,11 +711,11 @@ export function EventosView(p: FolderViewProps) {
                     Hoy
                   </button>
                 )}
-                <button type="button" className="btn-line w-11 px-0 text-[20px]" aria-label="Mes anterior" onClick={() => step(-1)}>
-                  ‹
+                <button type="button" className="btn-line w-11 px-0" aria-label="Mes anterior" onClick={() => step(-1)}>
+                  <IconChevron width={18} height={18} className="rotate-180" />
                 </button>
-                <button type="button" className="btn-line w-11 px-0 text-[20px]" aria-label="Mes siguiente" onClick={() => step(1)}>
-                  ›
+                <button type="button" className="btn-line w-11 px-0" aria-label="Mes siguiente" onClick={() => step(1)}>
+                  <IconChevron width={18} height={18} />
                 </button>
               </div>
             </div>
@@ -885,7 +884,7 @@ export function EventosView(p: FolderViewProps) {
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="rounded-[var(--rc)] bg-surface px-3 py-1.5 text-[13px] font-medium text-muted">Detectado de una nota</span>
                               <button type="button" className="min-h-9 px-2 text-[14px] text-muted underline underline-offset-2" onClick={() => p.onOpenFolder(where)}>
-                                Ver {where.name} →
+                                Ver {where.name}
                               </button>
                             </div>
                           )}
@@ -904,7 +903,7 @@ export function EventosView(p: FolderViewProps) {
           </div>
         </div>
 
-        <span className="px-1 text-[13px] text-muted">Escribí “jueves 15:30 turno” en el bot y el evento se crea solo.</span>
+        <span className="px-1 text-[13px] text-muted">Escribí “jueves 15:30 turno” en una nota y el evento se crea solo.</span>
         <GcalStrip gcal={p.gcal} busy={p.gcalBusy} now={p.now} onSync={p.onGcalSync} onOpen={p.onGcalOpen} />
       </div>
       {dialog && (

@@ -9,6 +9,7 @@ interface TipState {
   x: number;
   y: number;
   side: TipSide | 'bottom';
+  start: boolean;
 }
 
 export function useTooltip(label: string, side: TipSide = 'top', enabled = true) {
@@ -22,9 +23,11 @@ export function useTooltip(label: string, side: TipSide = 'top', enabled = true)
   const show = (el: HTMLElement) => {
     if (!enabled) return;
     const r = el.getBoundingClientRect();
-    if (side === 'right') setTip({ x: r.right, y: r.top + r.height / 2, side: 'right' });
-    else if (r.top < 48) setTip({ x: r.left + r.width / 2, y: r.bottom, side: 'bottom' });
-    else setTip({ x: r.left + r.width / 2, y: r.top, side: 'top' });
+    if (side === 'right') return setTip({ x: r.right, y: r.top + r.height / 2, side: 'right', start: false });
+    const center = r.left + r.width / 2;
+    const start = center < 96;
+    const x = start ? Math.max(8, r.left) : center;
+    setTip({ x, y: r.top < 48 ? r.bottom : r.top, side: r.top < 48 ? 'bottom' : 'top', start });
   };
 
   const bind = {
@@ -41,7 +44,7 @@ export function useTooltip(label: string, side: TipSide = 'top', enabled = true)
   const node =
     tip && typeof document !== 'undefined'
       ? createPortal(
-          <span role="tooltip" className={`tip ${tip.side}`} style={{ left: tip.x, top: tip.y }}>
+          <span role="tooltip" className={`tip ${tip.side}${tip.start ? ' start' : ''}`} style={{ left: tip.x, top: tip.y }}>
             {label}
           </span>,
           document.body,

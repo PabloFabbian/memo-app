@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { isAside, scopeIds, subtreeIds, type FolderAccessRow } from '@/lib/access';
 import { classify } from '@/lib/classify';
 import { REFLECTION_MAX } from '@/lib/phrase';
@@ -9,22 +9,6 @@ import type { FolderDto } from '@/lib/types';
 process.env.MN_DB = 'pglite';
 process.env.MN_PGLITE_DIR = 'memory://';
 process.env.SESSION_SECRET = 'test-secret-test-secret';
-process.env.TELEGRAM_ALLOWED_USER_ID = '42';
-
-const sent: string[] = [];
-const keyboards: unknown[][] = [];
-vi.mock('@/lib/telegram', () => ({
-  sendMessage: async (_chat: number, text: string) => {
-    sent.push(text);
-  },
-  editMessage: async () => {},
-  editKeyboard: async (_chat: number, _id: number, keyboard: unknown[]) => {
-    keyboards.push(keyboard);
-  },
-  answerCallback: async () => {},
-  call: async () => ({}),
-  openFile: async () => null,
-}));
 
 const none = new Set<number>();
 const now = new Date('2026-12-01T12:00:00-03:00');
@@ -264,38 +248,19 @@ describe('reflection and review (pglite)', () => {
   });
 });
 
-describe('telegram', () => {
-  let bot: typeof import('@/lib/bot');
+describe('hashtags in a note', () => {
   let repo: typeof import('@/lib/repo');
-  const base = { date: Math.floor(now.getTime() / 1000), chat: { id: 1 }, from: { id: 42 } };
 
   beforeAll(async () => {
-    bot = await import('@/lib/bot');
     repo = await import('@/lib/repo');
   });
 
   it('saves #barra into the loose bars', async () => {
-    sent.length = 0;
-    await bot.handleUpdate({ update_id: 1, message: { ...base, message_id: 101, text: '#barra tengo el mundo en un frasco' } });
-    expect(sent[0]).toContain('Guardado · Música › Barras sueltas');
+    const saved = await repo.createNote({ clientId: 'tag-101', body: '#barra tengo el mundo en un frasco', source: 'web', unlocked: none });
+    const folders = await repo.listFolders(none);
+    expect(folders.find((f) => f.id === saved.note?.folderId)?.key).toBe('musica.barras');
     const page = await repo.listNotes({ q: 'un frasco', unlocked: none });
     expect(page.notes[0].body).toBe('tengo el mundo en un frasco');
-  });
-
-  it('keeps Música and Barras sueltas as destinations in the chooser', async () => {
-    sent.length = 0;
-    const saved = (await repo.listNotes({ q: 'un frasco', unlocked: none })).notes[0];
-    keyboards.length = 0;
-    await bot.handleUpdate({ update_id: 2, callback_query: { id: 'cb', from: { id: 42 }, data: `c:${saved.id}`, message: { message_id: 5, chat: { id: 1 } } } });
-    const labels = (keyboards[0] as { text: string }[][]).flat().map((b) => b.text);
-    expect(labels).toContain('Música');
-    expect(labels).toContain('Música › Barras sueltas');
-  });
-
-  it('lists the tag in the help', async () => {
-    sent.length = 0;
-    await bot.handleUpdate({ update_id: 3, message: { ...base, message_id: 102, text: '/ayuda' } });
-    expect(sent[0]).toContain('#barra');
   });
 });
 

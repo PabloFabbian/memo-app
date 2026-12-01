@@ -105,7 +105,7 @@ export function LinksView(p: FolderViewProps) {
       icon={<IconLink width={28} height={28} />}
       caption={inCollection ? `${root.name} · Colección` : 'Para después'}
       title={p.folder.name}
-      subtitle={inCollection ? `${pending.length} por ver · desde el bot: #link ${p.folder.name} y el link` : `${pending.length} por ver · mandá cualquier URL al bot y se guarda sola`}
+      subtitle={`${pending.length} por ver`}
       action={
         inCollection ? (
           <button type="button" className="btn-line gap-2" onClick={() => p.onEditFolder(p.folder)}>
@@ -168,7 +168,7 @@ export function LinksView(p: FolderViewProps) {
         </section>
       )}
       {!inCollection && collections.length > 0 && <h2 className="m-0 pb-3 text-[17px] leading-tight font-bold tracking-tight">Todo lo guardado</h2>}
-      <div className="flex gap-2 pb-3">
+      <div className="flex gap-2 pb-1">
         <button type="button" className="btn-line" aria-pressed={!seen} style={!seen ? { fontWeight: 700 } : undefined} onClick={() => setSeen(false)}>
           Por ver · {pending.length}
         </button>
@@ -176,7 +176,7 @@ export function LinksView(p: FolderViewProps) {
           Vistos · {done.length}
         </button>
       </div>
-      <section className="rounded-[var(--r)] border border-line px-4 py-1 md:px-6">
+      <section className="flex flex-col">
         {shown.length === 0 && <Empty loading={p.loading} text={seen ? 'Todavía no marcaste ningún link como visto.' : 'No tenés links por ver.'} />}
         {shown.map((n) => {
           const url = extractUrls(n.body)[0] ?? null;
@@ -185,28 +185,30 @@ export function LinksView(p: FolderViewProps) {
           const where = n.folderId !== null && n.folderId !== p.folder.id && n.folderId !== root.id ? (byId.get(n.folderId) ?? null) : null;
           return (
             <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
-              <div className="flex flex-col gap-3 py-4">
+              <div className="@container flex flex-col gap-3 py-4">
                 {own && n.link?.title && own !== n.link.title && (
                   <p className="m-0 text-[15px] leading-snug break-words">
                     <Inline text={own} />
                   </p>
                 )}
-                <LinkPreviewCard url={url} title={title} description={n.link?.description ?? ''} image={n.link?.image ?? null} caption={`guardado ${shortWhen(new Date(n.createdAt), p.now)}`} color={p.folder.color} />
-                <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" className="btn-line" disabled={!p.online} onClick={() => p.onPatch(n, { done: !n.done })}>
-                    {seen ? 'Volver a ver' : 'Ya lo vi'}
-                  </button>
-                  {canMove && (
-                    <button type="button" className="btn-line gap-2" disabled={!p.online} onClick={() => setMoving(n)}>
-                      <IconFolder width={16} height={16} />
-                      Mover
+                <div className="flex flex-col gap-3 @2xl:flex-row @2xl:items-center @2xl:gap-4">
+                  <LinkPreviewCard className="@2xl:flex-1" url={url} title={title} description={n.link?.description ?? ''} image={n.link?.image ?? null} caption={`guardado ${shortWhen(new Date(n.createdAt), p.now)}`} color={p.folder.color} />
+                  <div className="flex flex-wrap items-center gap-2 @2xl:flex-none">
+                    <button type="button" className="btn-line" disabled={!p.online} onClick={() => p.onPatch(n, { done: !n.done })}>
+                      {seen ? 'Volver a ver' : 'Ya lo vi'}
                     </button>
-                  )}
-                  {where && (
-                    <button type="button" className="min-h-9 px-2 text-[14px] text-muted underline underline-offset-2" onClick={() => p.onOpenFolder(where)}>
-                      En {where.name} →
-                    </button>
-                  )}
+                    {canMove && (
+                      <button type="button" className="btn-line" disabled={!p.online} onClick={() => setMoving(n)}>
+                        <IconFolder width={16} height={16} />
+                        Mover
+                      </button>
+                    )}
+                    {where && (
+                      <button type="button" className="min-h-9 px-2 text-[14px] text-muted underline underline-offset-2" onClick={() => p.onOpenFolder(where)}>
+                        En {where.name}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </SwipeRow>

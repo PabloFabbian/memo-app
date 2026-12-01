@@ -220,7 +220,7 @@ export function BarrasPanel({ folder, online, now, queued, onAdd, onToast, onCha
             </button>
           </li>
         )}
-        {empty && <li className="px-4 py-6 text-center text-[14px] leading-snug text-faint">Todavía no hay barras. Escribí una arriba o mandá “#barra” y el texto al bot.</li>}
+        {empty && <li className="px-4 py-6 text-center text-[14px] leading-snug text-faint">Todavía no hay barras. Escribí una arriba.</li>}
         {items?.map((n) => (
           <li key={n.id} className="flex flex-col gap-1.5 border-b border-line px-4 py-3.5 last:border-b-0">
             {editing?.id === n.id ? (
@@ -257,7 +257,7 @@ export function BarrasPanel({ folder, online, now, queued, onAdd, onToast, onCha
                   <Rich text={n.body} />
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 truncate text-[12px] text-muted">{[shortWhen(new Date(n.createdAt), now), n.source === 'telegram' ? 'Telegram' : null].filter(Boolean).join(' · ')}</span>
+                  <span className="min-w-0 truncate text-[12px] text-muted">{shortWhen(new Date(n.createdAt), now)}</span>
                   <span className="-mr-2 flex flex-none">
                     <Tool label={copied === n.id ? 'Copiada' : 'Copiar'} onClick={() => void copy(n)}>
                       {copied === n.id ? <IconCheck width={16} height={16} /> : <IconCopy width={16} height={16} />}

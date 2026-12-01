@@ -165,7 +165,7 @@ export function Objetivos(p: ObjetivosProps) {
                     <SwipeRow onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
                       <button type="button" role="checkbox" aria-checked={n.done} aria-label={stripMarks(firstLine(n.body))} className="gi" disabled={!p.online} onClick={() => p.onToggle(n)}>
                         <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
-                        <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words ${n.done ? 'text-faint line-through' : ''}`}>
+                        <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words transition-colors duration-200 ${n.done ? 'text-faint line-through' : ''}`}>
                           <Inline text={firstLine(n.body)} />
                         </span>
                       </button>
@@ -215,7 +215,6 @@ export function Objetivos(p: ObjetivosProps) {
                   Agregar a {active.name}
                 </button>
               )}
-              <span className="text-[13px] text-muted">Agregá objetivos desde acá o mandá “#obj” al bot.</span>
             </section>
 
             <div className="flex min-w-0 flex-col gap-5">
@@ -248,7 +247,7 @@ export function Objetivos(p: ObjetivosProps) {
                     {others.map((l) => (
                       <button key={l.key} type="button" onClick={() => p.onOpen(l.folderId)} className="flex flex-col gap-2.5 text-left" style={{ ['--a' as string]: l.color }}>
                         <span className="flex items-center justify-between gap-3">
-                          <span className="text-[17px] font-bold tracking-tight">{l.name}</span>
+                          <span className="text-[15px] font-semibold">{l.name}</span>
                           <span className="text-[13px] text-muted">
                             {l.done} de {l.total}
                           </span>

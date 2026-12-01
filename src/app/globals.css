@@ -243,6 +243,9 @@ dialog {
     color: var(--muted);
     font-weight: 400;
   }
+  .ni.tinted[aria-current='true'] .ct {
+    color: color-mix(in srgb, var(--fg) 82%, var(--bg));
+  }
   .kd {
     width: 8px;
     height: 8px;
@@ -583,17 +586,13 @@ dialog {
   }
 }
 
-.sec h2:not(dialog *) {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
 .sec h2:not(dialog *)::before {
   content: '';
-  flex: none;
+  display: inline-block;
   width: 4px;
   height: 1em;
+  margin-right: 10px;
+  vertical-align: -0.15em;
   border-radius: 2px;
   background: var(--a);
 }
@@ -655,6 +654,7 @@ dialog {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 8px;
     min-height: 44px;
     padding: 0 18px;
     background: var(--btn-bg);
@@ -795,20 +795,34 @@ dialog {
   color: inherit;
 }
 
-:is(.pill, .tab, .mc, .cb, .gi, .btn-dark, .btn-dash, .roundbtn, .more, .ft, .lkc):active:not(:disabled) {
+:is(.pill, .tab, .mc, .cb, .gi, .btn-dark, .btn-dash, .btn-line, .roundbtn, .more, .ft, .lkc, .ni):active:not(:disabled) {
   opacity: 0.72;
 }
 
+@keyframes tick {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  :is(.pill, .tab, .mc, .cb, .gi, .btn-dark, .btn-dash, .roundbtn, .more, .ft, .lkc) {
+  :is(.pill, .tab, .mc, .cb, .gi, .btn-dark, .btn-dash, .btn-line, .roundbtn, .more, .ft, .lkc, .ni) {
     transition:
       transform 0.14s ease-out,
       opacity 0.14s ease-out,
       background-color 0.14s,
       border-color 0.14s;
   }
-  :is(.pill, .tab, .cb, .btn-dark, .btn-dash, .roundbtn, .more, .ft):active:not(:disabled) {
+  :is(.pill, .tab, .cb, .btn-dark, .btn-dash, .btn-line, .roundbtn, .more, .ft):active:not(:disabled) {
     transform: scale(0.96);
+  }
+  .cb svg {
+    animation: tick 0.16s ease-out;
   }
   :is(.mc, .gi, .lkc):active:not(:disabled) {
     transform: scale(0.985);
@@ -916,6 +930,7 @@ dialog {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 8px;
     min-height: 44px;
     padding: 0 16px;
     border: 1px solid var(--line-strong);
@@ -1028,6 +1043,12 @@ dialog {
   }
   .tip.right {
     transform: translate(10px, -50%);
+  }
+  .tip.top.start {
+    transform: translateY(calc(-100% - 8px));
+  }
+  .tip.bottom.start {
+    transform: translateY(8px);
   }
 
   .monthbar {

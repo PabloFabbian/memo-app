@@ -11,10 +11,9 @@ import { reportText } from '@/lib/gcal/messages';
 import { SEED_FOLDERS, UNFILED_COLOR } from '@/lib/seed';
 import { normalize } from '@/lib/text';
 import { dayKey, dayLabel, formatTime } from '@/lib/time';
-import type { ObjetivosDto, BandejaDto, BandejaItem, FolderDto, GcalDto, GcalSyncReportDto, GcalTestDto, HomeDto, NoteDto, StateDto, StatsDto } from '@/lib/types';
+import type { ObjetivosDto, FolderDto, GcalDto, GcalSyncReportDto, GcalTestDto, HomeDto, NoteDto, StateDto, StatsDto } from '@/lib/types';
 import { EMPTY_VIEW, HOME_VIEW, itemOnly, parseView, sameBase, viewUrl, type View } from '@/lib/view';
 import { AudioImportDialog, type AudioImportResult } from './AudioImport';
-import { Bandeja } from './Bandeja';
 import { folderKind, MedicoView, MusicaView, type NotePatch } from './FolderViews';
 import { GoogleDialog } from './GoogleDialog';
 import { LinksView } from './LinksView';
@@ -34,7 +33,7 @@ import { NoteRow, type RowActions, type RowColors, type RowNote } from './NoteRo
 import { Sidebar } from './Sidebar';
 import { ThemePicker } from './ThemePicker';
 import { useTooltip } from './tooltip';
-import { IconBack, IconCalendar, IconCloudOff, IconHome, IconInbox, IconLock, IconMore, IconSearch, IconSidebar } from './icons';
+import { IconBack, IconCalendar, IconCloudOff, IconHome, IconLock, IconMore, IconSearch, IconSidebar } from './icons';
 
 type Status = 'loading' | 'ready' | 'offline' | 'locked' | 'error';
 
@@ -130,8 +129,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [online, setOnline] = useState(true);
-  const [bandeja, setBandeja] = useState<BandejaDto | null>(null);
-  const [bandejaTick, setBandejaTick] = useState(0);
+  const [goalsTick, setGoalsTick] = useState(0);
   const [goals, setGoals] = useState<ObjetivosDto | null>(null);
 
   const [themeOpen, setThemeOpen] = useState(false);
@@ -217,7 +215,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
         const state = await api.fetchState({ ...v, notes: false, folders: true }).catch(() => null);
         if (state && viewRef.current === v) {
           applyState(state, scopeOf(v) !== null);
-          if (v.unfiled || goalsView(v, foldersRef.current)) setBandejaTick((t) => t + 1);
+          if (goalsView(v, foldersRef.current)) setGoalsTick((t) => t + 1);
         }
       } while (refreshAgain.current);
     } finally {
@@ -232,7 +230,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       const id = ++reqId.current;
       const scoped = scopeOf(v) !== null;
       try {
-        const state = await api.fetchState({ ...v, limit: 40, notes: !v.home && !(v.unfiled && !v.q) && !searchOnly(v) && !goalsView(v, foldersRef.current), folders: true });
+        const state = await api.fetchState({ ...v, limit: 40, notes: !v.home && !searchOnly(v) && !goalsView(v, foldersRef.current), folders: true });
         if (id !== reqId.current) return;
         applyState(state, scoped);
         const page = state.page;
@@ -299,7 +297,9 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     if (initial) {
       if (fresh.current) {
         setSynced(new Date(initialNow));
-        saveSnapshot(viewKey(initialView), { folders: initial.folders ?? [], notes: [], next: null, stats: initial.stats, home: initial.home });
+        const first = initial.page;
+        saveSnapshot(viewKey(initialView), { folders: initial.folders ?? [], notes: first?.notes ?? [], next: first?.next ?? null, stats: initial.stats, scope: initial.scope ?? undefined, home: initial.home });
+        if (first) cache.current.set(viewKey(initialView), { notes: first.notes, next: first.next, scope: initial.scope });
       }
       return;
     }
@@ -619,7 +619,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const swapNote = useCallback((note: NoteDto) => {
     const same = (n: NoteDto) => (n.id === note.id ? note : n);
     setNotes((prev) => prev.map(same));
-    setBandeja((prev) => (prev ? { ...prev, items: prev.items.map((i) => (i.note.id === note.id ? { ...i, note } : i)), today: prev.today.map(same) } : prev));
     setGoals((prev) => (prev ? { ...prev, lists: prev.lists.map((l) => ({ ...l, items: l.items.map(same) })) } : prev));
     setHome((prev) =>
       prev
@@ -653,11 +652,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       return items.length === l.items.length ? l : { ...l, items, total: Math.max(0, l.total - 1), done: Math.max(0, l.done - (note.done ? 1 : 0)) };
     };
     setNotes((prev) => prev.filter(keep));
-    setBandeja((prev) => {
-      if (!prev) return prev;
-      const items = prev.items.filter((i) => keep(i.note));
-      return { ...prev, items, total: Math.max(0, prev.total - (prev.items.length - items.length)), today: prev.today.filter(keep) };
-    });
     setGoals((prev) => (prev ? { ...prev, lists: prev.lists.map(shrink) } : prev));
     setHome((prev) =>
       prev ? { ...prev, session: prev.session?.id === note.id ? null : prev.session, lists: prev.lists.map(shrink) } : prev,
@@ -909,7 +903,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     clearSnapshots();
     touch();
     void clearPageCache();
-    setBandeja(null);
     setGoals(null);
     setNotes([]);
     setQInput('');
@@ -920,7 +913,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     clearSnapshots();
     touch();
     await clearPageCache();
-    setBandeja(null);
     setGoals(null);
     try {
       await api.logout();
@@ -954,7 +946,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
   const scopeFolder = !view.home && !view.q && !view.filter && !view.unfiled && view.folderId !== null ? (byId.get(view.folderId) ?? null) : null;
   const lockedGate = scopeFolder && (scopeFolder.locked || status === 'locked') ? lockGateFor(scopeFolder) : null;
-  const showBandeja = view.unfiled && !view.q && !view.home;
   const showGoals = goalsView(view, folders) && !lockedGate;
 
   useEffect(() => {
@@ -967,7 +958,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     return () => {
       live = false;
     };
-  }, [showGoals, bandejaTick]);
+  }, [showGoals, goalsTick]);
 
   const toggleGoalView = (note: NoteDto) =>
     mutate(async () => {
@@ -993,53 +984,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
         throw e;
       }
     });
-
-  useEffect(() => {
-    if (!showBandeja) return;
-    let live = true;
-    api
-      .fetchBandeja()
-      .then((d) => live && setBandeja(d))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [showBandeja, bandejaTick]);
-
-  const dropFromBandeja = (ids: Set<number>) =>
-    setBandeja((prev) => {
-      if (!prev) return prev;
-      const items = prev.items.filter((i) => !ids.has(i.note.id));
-      return { ...prev, items, total: Math.max(0, prev.total - (prev.items.length - items.length)) };
-    });
-
-  const sendBack = (notes: NoteDto[], message: string) =>
-    mutate(async () => {
-      await Promise.all(notes.map((n) => api.patchNote(n.id, { folderId: null })));
-      showToast(message);
-      void refresh();
-    });
-
-  const bandejaMove = (moves: { note: NoteDto; folderId: number }[]) =>
-    mutate(async () => {
-      await Promise.all(moves.map((m) => api.patchNote(m.note.id, { folderId: m.folderId })));
-      dropFromBandeja(new Set(moves.map((m) => m.note.id)));
-      const first = byId.get(moves[0].folderId);
-      const message = moves.length === 1 ? `Movida a «${first?.name ?? 'carpeta'}».` : `${moves.length} notas clasificadas.`;
-      showToast(message, () => void sendBack(moves.map((m) => m.note), moves.length === 1 ? 'Vuelta a la Bandeja.' : 'Vueltas a la Bandeja.'));
-      void refresh();
-    });
-
-  const bandejaUndo = (note: NoteDto) =>
-    mutate(async () => {
-      await api.patchNote(note.id, { folderId: null });
-      setBandeja((prev) => (prev ? { ...prev, today: prev.today.filter((n) => n.id !== note.id) } : prev));
-      showToast('Vuelta a la Bandeja.');
-      void refresh();
-    });
-
-  const bandejaAcceptAll = (items: BandejaItem[]) =>
-    void bandejaMove(items.flatMap((i) => (i.suggestion ? [{ note: i.note, folderId: i.suggestion.folderId }] : [])));
 
   const kindFolder = lockedGate ? null : scopeFolder;
   const kind = folderKind(kindFolder, folders);
@@ -1111,8 +1055,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       setNotes((prev) => (stays ? prev.map((n) => (n.id === note.id ? { ...n, folderId } : n)) : prev.filter((n) => n.id !== note.id)));
       void refresh();
       const target = folderId === null ? null : byId.get(folderId);
-      const label = target ? folderPath(target, foldersRef.current) : 'Bandeja';
-      showToast(`Movida → ${label}`, () =>
+      const label = target ? folderPath(target, foldersRef.current) : 'Sin carpeta';
+      showToast(`Movida a ${label}`, () =>
         void mutate(async () => {
           await api.patchNote(note.id, { folderId: from });
           void loadFirst(viewRef.current, 'silent');
@@ -1176,7 +1120,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     else groups.push({ key, label: dayLabel(d, now), items: [n] });
   }
 
-  const title = view.q ? 'Resultados' : view.unfiled ? 'Bandeja' : currentFolder ? currentFolder.name : 'Buscar';
+  const title = view.q ? 'Resultados' : view.unfiled ? 'Sin carpeta' : currentFolder ? currentFolder.name : 'Buscar';
   const titleColor = view.unfiled ? UNFILED_COLOR : currentFolder?.color;
   const parentName = currentFolder?.parentId != null ? (byId.get(currentFolder.parentId)?.name ?? null) : null;
   const pillParent = currentFolder
@@ -1193,10 +1137,10 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     : view.filter === 'tasks'
       ? 'No hay tareas pendientes.'
       : view.unfiled
-        ? 'La Bandeja está al día.'
+        ? 'No hay notas sin carpeta.'
         : currentFolder
           ? 'Esta carpeta está vacía.'
-          : 'Todavía no hay notas. Escribí abajo o mandalas por Telegram.';
+          : 'Todavía no hay notas. Escribí abajo.';
   const placeholder = !online ? 'Escribí igual, se guarda acá' : currentFolder ? `Escribir en ${currentFolder.name}…` : 'Escribí una nota…';
 
   const stamp = synced ? formatTime(synced) : null;
@@ -1227,28 +1171,30 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
-      <header className="hidden h-16 flex-none items-center gap-6 border-b border-line px-6 md:flex">
-        <div className="flex w-[240px] flex-none items-center gap-1">
-          <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} />
-          <button type="button" onClick={openHome} className="min-w-0 flex-1 truncate text-left text-[20px] leading-none font-bold tracking-tight">
-            {appName}
-          </button>
+      <header className="hidden flex-none md:block">
+        <div className="flex h-16 items-center gap-6 border-b border-line px-6">
+          <div className="flex w-[240px] flex-none items-center gap-1">
+            <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} />
+            <button type="button" onClick={openHome} className="min-w-0 flex-1 truncate text-left text-[20px] leading-none font-bold tracking-tight">
+              {appName}
+            </button>
+          </div>
+          <div className="max-w-[460px] flex-1">
+            <SearchField value={qInput} onChange={setQInput} placeholder="Buscar en todo" />
+          </div>
+          <div className="ml-auto flex items-center gap-5">
+            <span className="hidden text-[13px] text-muted lg:inline">{monthSummary(now)}</span>
+            <span role="status" className="flex items-center gap-2 text-[13px] text-muted" title={online ? undefined : 'Sin conexión'}>
+              {syncMark}
+              {syncText}
+            </span>
+            <button type="button" className="btn-dark" onClick={focusComposer}>
+              Nueva nota
+            </button>
+          </div>
         </div>
-        <div className="max-w-[460px] flex-1">
-          <SearchField value={qInput} onChange={setQInput} placeholder="Buscar en todo" />
-        </div>
-        <div className="ml-auto flex items-center gap-5">
-          <span className="hidden text-[13px] text-muted lg:inline">{monthSummary(now)}</span>
-          <span role="status" className="flex items-center gap-2 text-[13px] text-muted" title={online ? undefined : 'Sin conexión'}>
-            {syncMark}
-            {syncText}
-          </span>
-          <button type="button" className="btn-dark" onClick={focusComposer}>
-            Nueva nota
-          </button>
-        </div>
+        <MonthBar now={now} />
       </header>
-      <MonthBar now={now} className="hidden md:block" />
 
       <div className="flex min-h-0 flex-1">
         <aside id="sidebar" className={`hidden flex-none overflow-hidden border-r border-line md:block ${collapsed ? 'w-[76px]' : 'w-[264px]'}`}>
@@ -1394,22 +1340,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                   return <MedicoView {...props} />;
               }
             })()
-          ) : showBandeja ? (
-            <Bandeja
-              data={bandeja}
-              folders={folders}
-              now={now}
-              fade={navigated}
-              online={online}
-              onSubmit={submit}
-              onAccept={bandejaAcceptAll}
-              onMove={(note, folderId) => void bandejaMove([{ note, folderId }])}
-              onUndo={(note) => void bandejaUndo(note)}
-              onEdit={openEditor}
-              onDelete={(n) => void deleteNote(n)}
-              onHome={openHome}
-              onSearch={openSearch}
-            />
           ) : (
             <>
               <header className="flex-none border-b border-line pt-[env(safe-area-inset-top)] md:border-0">
@@ -1532,10 +1462,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
               <IconHome width={24} height={24} />
               Inicio
             </button>
-            <button type="button" className="tab" aria-current={view.unfiled} onClick={openUnfiled}>
-              <IconInbox width={24} height={24} />
-              Bandeja
-            </button>
             <button type="button" className="tab" aria-current={Boolean(eventsFolder && view.folderId === eventsFolder.id)} onClick={() => openKey('eventos')}>
               <IconCalendar width={24} height={24} />
               Eventos
@@ -1569,11 +1495,16 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
       {themeOpen && <ThemePicker onClose={() => setThemeOpen(false)} />}
       {googleOpen && <GoogleDialog gcal={gcal} busy={gcalBusy} now={now} onSave={saveGcal} onSync={syncGcal} onTest={testGcal} onClose={() => setGoogleOpen(false)} />}
-      {importOpen && <ImportDialog folders={folders} onClose={() => setImportOpen(false)} onDone={() => {
+      {importOpen && (
+        <ImportDialog
+          folders={folders}
+          onClose={() => setImportOpen(false)}
+          onDone={() => {
             touch();
             void loadFirst(viewRef.current);
           }}
-        />}
+        />
+      )}
       {audioFiles && <AudioImportDialog appName={appName} files={audioFiles} folderId={folders.find((f) => f.key === 'musica')?.id ?? null} online={online} onClose={() => setAudioFiles(null)} onDone={audioDone} />}
       {folderDialog && (
         <FolderDialog
