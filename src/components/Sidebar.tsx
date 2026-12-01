@@ -1,9 +1,8 @@
 'use client';
 
 import { useMemo, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { isAside } from '@/lib/access';
-import { inkOn } from '@/lib/color';
 import { UNFILED_COLOR } from '@/lib/seed';
+import { sidebarKids } from '@/lib/sidebar';
 import type { FolderDto, HomeDto, StatsDto } from '@/lib/types';
 import { FolderIcon } from './folderIcon';
 import { IconHome, IconInbox, IconLock, IconLogout, IconPalette, IconPlus, IconSync, IconUnlock, IconUpload } from './icons';
@@ -32,9 +31,8 @@ export interface SidebarProps {
 }
 
 const slot = 'flex w-[22px] flex-none items-center justify-center';
-const FLAT_ROOTS: readonly string[] = ['objetivos'];
 
-const paint = (color: string) => ({ ['--a' as string]: color, ['--a-fg' as string]: inkOn(color) });
+const paint = (color: string) => ({ ['--a' as string]: color });
 
 interface NavProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
   label: string;
@@ -62,12 +60,7 @@ export function Sidebar(p: SidebarProps) {
     while (cursor && cursor.parentId !== null) cursor = p.folders.find((f) => f.id === cursor?.parentId);
     return cursor?.id ?? null;
   }, [p.folders, p.folderId]);
-  const kids = useMemo(() => {
-    const root = p.folders.find((f) => f.id === activeRoot);
-    if (!root) return [];
-    const hideBuiltIn = root.key !== null && FLAT_ROOTS.includes(root.key);
-    return p.folders.filter((f) => f.parentId === root.id && !isAside(f.key) && !(hideBuiltIn && f.key !== null)).sort((a, b) => a.position - b.position);
-  }, [p.folders, activeRoot]);
+  const kids = useMemo(() => sidebarKids(p.folders, activeRoot), [p.folders, activeRoot]);
 
   const goals = p.home?.goals;
   const foot = 'ni !min-h-10 !text-[14px] text-muted';

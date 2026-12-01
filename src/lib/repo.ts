@@ -1,5 +1,5 @@
 import { folderMode, isAside, lockedIds, scopeIds, subtreeIds, type FolderAccessRow } from './access';
-import { classify, customClientId, customDisciplineId, type Classified } from './classify';
+import { classify, customClientId, customCollectionId, customDisciplineId, type Classified } from './classify';
 import { parseEvent } from './events';
 import { REFLECTION_MAX } from './phrase';
 import { BRIEF_MAX, DEFAULT_PROMPT, normalizeDocText, parseHeldOn, PROMPT_SETTING, TEMPLATE_MAX, TRANSCRIPT_MAX, type DocBrief, type DocDto, type DocSummary, type PromptTemplateDto } from './proyectos';
@@ -128,12 +128,22 @@ export async function listFolders(unlocked: ReadonlySet<number>): Promise<Folder
   const folders = await loadFolders();
   const byId = new Map(folders.map((f) => [f.id, f]));
   const locked = lockedIds(folders, unlocked);
-  const [counts, dated] = await Promise.all([
+  const collections = folders.filter((f) => f.key === null && f.parentId !== null && byId.get(f.parentId)?.key === 'links' && !locked.has(f.id)).map((f) => f.id);
+  const [counts, dated, covers] = await Promise.all([
     query('SELECT folder_id, count(*)::int AS n FROM notes WHERE folder_id IS NOT NULL GROUP BY folder_id'),
     query('SELECT folder_id, count(*)::int AS n FROM notes WHERE event_at IS NOT NULL GROUP BY folder_id'),
+    collections.length === 0
+      ? Promise.resolve([] as Row[])
+      : query(
+          `SELECT DISTINCT ON (folder_id) id, folder_id, link, updated_at FROM notes
+           WHERE folder_id = ANY($1::int[]) AND link->>'image' <> ''
+           ORDER BY folder_id, created_at DESC, id DESC`,
+          [collections],
+        ),
     purgeTrash().catch(() => {}),
   ]);
   const direct = new Map(counts.map((r) => [Number(r.folder_id), Number(r.n)]));
+  const cover = new Map(covers.map((r) => [Number(r.folder_id), toPreview(parseStoredLink(r.link), Number(r.id), Date.parse(iso(r.updated_at)))?.image ?? null]));
   const datedElsewhere = (own: Set<number>): number =>
     dated.reduce((sum, r) => {
       const id = r.folder_id === null ? null : Number(r.folder_id);
@@ -152,6 +162,7 @@ export async function listFolders(unlocked: ReadonlySet<number>): Promise<Folder
       color: effectiveColor(byId, f.id),
       position: f.position,
       count: total,
+      cover: cover.get(f.id) ?? null,
       hasPassword: f.hasPassword,
       locked: isLocked,
     };
@@ -349,7 +360,7 @@ export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Prom
     folderId = target.id;
     source = 'manual';
   } else {
-    const custom = song ? null : (customDisciplineId(c, folders) ?? customClientId(c, folders));
+    const custom = song ? null : (customDisciplineId(c, folders) ?? customClientId(c, folders) ?? customCollectionId(c, folders));
     if (custom !== null) {
       folderId = custom;
       if (source === 'none') source = 'auto';
@@ -794,8 +805,14 @@ export async function updateFolder(id: number, p: UpdateFolderParams): Promise<v
 
 export async function deleteFolder(id: number, unlocked: ReadonlySet<number>): Promise<void> {
   const folders = await loadFolders();
-  if (!folders.some((f) => f.id === id)) throw new RepoError('not_found', 'folder');
+  const target = folders.find((f) => f.id === id);
+  if (!target) throw new RepoError('not_found', 'folder');
   if (lockedIds(folders, unlocked).has(id)) throw new RepoError('locked', 'folder is locked');
+  const parent = target.key === null && target.parentId !== null ? folders.find((f) => f.id === target.parentId) : undefined;
+  if (parent?.key === 'links') {
+    const open = subtreeIds(folders, id).filter((fid) => !folders.find((f) => f.id === fid)?.hasPassword);
+    await query('UPDATE notes SET folder_id = $1 WHERE folder_id = ANY($2::int[])', [parent.id, open]);
+  }
   await query('DELETE FROM folders WHERE id = $1', [id]);
 }
 

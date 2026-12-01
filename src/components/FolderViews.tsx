@@ -5,12 +5,10 @@ import { inkOn } from '@/lib/color';
 import { stripMarks } from '@/lib/format';
 import { AUDIO_ACCEPT } from '@/lib/audioFile';
 import { chordRows, songOfNote, songTitle, type SongFields } from '@/lib/song';
-import { extractUrls, stripUrls } from '@/lib/text';
 import { eventWhen, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
 import type { FolderDto, GcalDto, NoteDto } from '@/lib/types';
 import { BarrasPanel } from './Barras';
-import { IconBack, IconBriefcase, IconCheck, IconLines, IconLink, IconMusic, IconPencil, IconPlus, IconSearch, IconUpload } from './icons';
-import { LinkPreviewCard } from './LinkPreviewCard';
+import { IconBack, IconBriefcase, IconCheck, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconUpload } from './icons';
 import { Inline, Rich } from './Rich';
 import { PlayBar, PlayButton, useSongPlayer } from './SongPlayer';
 import { SwipeRow } from './SwipeRow';
@@ -31,6 +29,7 @@ export function folderKind(folder: FolderDto | null | undefined, folders: Folder
   const key = folder?.key ?? '';
   if (folder && key === '' && underProyectos(folder, folders)) return 'proyectos';
   if (folder && key === '' && folder.parentId !== null && folders.some((f) => f.id === folder.parentId && f.key === 'medico')) return 'medico';
+  if (folder && key === '' && folder.parentId !== null && folders.some((f) => f.id === folder.parentId && f.key === 'links')) return 'links';
   if (key === 'links') return 'links';
   if (key === 'musica') return 'musica';
   if (key === 'frases') return 'frases';
@@ -75,7 +74,7 @@ export interface FolderViewProps {
   itemId: number | null;
   onOpenItem: (id: number | null) => void;
   onToast: (message: string, undo?: () => void) => void;
-  onAddFolder: (parentId: number, name: string, noun?: 'cliente') => Promise<boolean>;
+  onAddFolder: (parentId: number, name: string, noun?: 'cliente' | 'colección') => Promise<boolean>;
   onEditFolder: (folder: FolderDto) => void;
   onHome: () => void;
   onSearch: () => void;
@@ -171,90 +170,6 @@ export function AddLine({ label, placeholder, onSubmit, disabled }: { label: str
         Agregar
       </button>
     </form>
-  );
-}
-
-const hasUrl = (note: NoteDto) => extractUrls(note.body).length > 0;
-
-export function LinksView(p: FolderViewProps) {
-  const [seen, setSeen] = useState(false);
-  const [value, setValue] = useState('');
-  const pending = useMemo(() => p.notes.filter((n) => !n.done), [p.notes]);
-  const done = useMemo(() => p.notes.filter((n) => n.done), [p.notes]);
-  const shown = seen ? done : pending;
-
-  useEffect(() => {
-    for (const n of shown) if (!n.link && hasUrl(n)) p.onPreview(n);
-  }, [shown]);
-
-  const save = () => {
-    const body = value.trim();
-    if (!body) return;
-    p.onAdd(p.folder.id, body);
-    setValue('');
-  };
-
-  return (
-    <Shell {...p} icon={<IconLink width={28} height={28} />} caption="Para después" title={p.folder.name} subtitle={`${pending.length} por ver · mandá cualquier URL al bot y se guarda sola`}>
-      <form
-        className="flex gap-3 pb-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save();
-        }}
-      >
-        <input
-          type="text"
-          inputMode="url"
-          autoCapitalize="none"
-          autoCorrect="off"
-          aria-label="Nuevo link"
-          data-plain
-          placeholder="Pegá un link…"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          className="pillinput min-h-12 min-w-0 flex-1 px-4 text-[16px]"
-          style={{ borderRadius: 'var(--rc)' }}
-        />
-        <button type="submit" disabled={!value.trim()} className="btn-dark px-6">
-          Guardar
-        </button>
-      </form>
-      <div className="flex gap-2 pb-3">
-        <button type="button" className="btn-line" aria-pressed={!seen} style={!seen ? { fontWeight: 700 } : undefined} onClick={() => setSeen(false)}>
-          Por ver · {pending.length}
-        </button>
-        <button type="button" className="btn-line" aria-pressed={seen} style={seen ? { fontWeight: 700 } : undefined} onClick={() => setSeen(true)}>
-          Vistos · {done.length}
-        </button>
-      </div>
-      <section className="rounded-[var(--r)] border border-line px-4 py-1 md:px-6">
-        {shown.length === 0 && <Empty loading={p.loading} text={seen ? 'Todavía no marcaste ningún link como visto.' : 'No tenés links por ver.'} />}
-        {shown.map((n) => {
-          const url = extractUrls(n.body)[0] ?? null;
-          const own = firstLine(stripUrls(n.body)).trim();
-          const title = n.link?.title || own;
-          return (
-            <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
-              <div className="flex flex-col gap-3 py-4">
-                {own && n.link?.title && own !== n.link.title && (
-                  <p className="m-0 text-[15px] leading-snug break-words">
-                    <Inline text={own} />
-                  </p>
-                )}
-                <LinkPreviewCard url={url} title={title} description={n.link?.description ?? ''} image={n.link?.image ?? null} caption={`guardado ${shortWhen(new Date(n.createdAt), p.now)}`} color={p.folder.color} />
-                <div className="flex gap-2">
-                  <button type="button" className="btn-line" disabled={!p.online} onClick={() => p.onPatch(n, { done: !n.done })}>
-                    {seen ? 'Volver a ver' : 'Ya lo vi'}
-                  </button>
-                </div>
-              </div>
-            </SwipeRow>
-          );
-        })}
-      </section>
-      <MoreButton p={p} />
-    </Shell>
   );
 }
 

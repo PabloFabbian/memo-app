@@ -209,6 +209,13 @@ export function customClientId(c: Classified, folders: DisciplineFolder[]): numb
   return childByName(folders, root.id, normalize(stripMarks(c.body)), 2);
 }
 
+export function customCollectionId(c: Classified, folders: DisciplineFolder[]): number | null {
+  if (c.folderKey !== 'links' || c.folderSource !== 'tag') return null;
+  const root = folders.find((f) => f.key === 'links');
+  if (!root) return null;
+  return childByName(folders, root.id, normalize(stripMarks(stripUrls(c.body))), 2);
+}
+
 function psychSub(n: string): string {
   if (PSYCH_MESSAGE_START.test(n) || PSYCH_MESSAGE.test(n)) return 'psicologa.mensajes';
   if (/\bejercicios?\b/.test(n)) return 'psicologa.ejercicios';

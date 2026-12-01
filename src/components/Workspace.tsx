@@ -15,8 +15,9 @@ import type { ObjetivosDto, BandejaDto, BandejaItem, FolderDto, GcalDto, GcalSyn
 import { EMPTY_VIEW, HOME_VIEW, itemOnly, parseView, sameBase, viewUrl, type View } from '@/lib/view';
 import { AudioImportDialog, type AudioImportResult } from './AudioImport';
 import { Bandeja } from './Bandeja';
-import { folderKind, LinksView, MedicoView, MusicaView, type NotePatch } from './FolderViews';
+import { folderKind, MedicoView, MusicaView, type NotePatch } from './FolderViews';
 import { GoogleDialog } from './GoogleDialog';
+import { LinksView } from './LinksView';
 import { LockedScreen } from './LockedScreen';
 import { ProyectosView } from './ProyectosView';
 import { RedesView } from './RedesView';
@@ -180,7 +181,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     return { links: of('links'), music: of('musica'), events: of('eventos') };
   }, [folders]);
 
-  const exerciseFolderId = useMemo(() => folders.find((f) => f.key === 'psicologa.ejercicios')?.id ?? null, [folders]);
+  const checklistFolderIds = useMemo(() => new Set(folders.filter((f) => f.key === 'psicologa.ejercicios' || f.key === 'psicologa.temas').map((f) => f.id)), [folders]);
 
   const queued = useMemo(() => {
     const map: Record<number, string[]> = {};
@@ -754,7 +755,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
   function openEditor(note: NoteDto) {
     const folder = note.folderId !== null ? byId.get(note.folderId) : undefined;
-    setEditor({ note, kind: editorKind(note, folder?.key ?? null), folderId: note.folderId });
+    const section = folder && folderKind(folder, folders) === 'links' ? 'links' : (folder?.key ?? null);
+    setEditor({ note, kind: editorKind(note, section), folderId: note.folderId });
   }
 
   function openNewSong() {
@@ -841,11 +843,14 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     },
     remove: async (id: number) => {
       try {
+        const removed = foldersRef.current.find((f) => f.id === id);
+        const parent = removed?.key === null ? foldersRef.current.find((f) => f.id === removed.parentId) : undefined;
         setFolders(await api.deleteFolder(id));
         touch();
         setFolderDialog(null);
         const gone = viewRef.current.folderId !== null && subtreeIds(foldersRef.current, id).includes(viewRef.current.folderId);
-        if (gone) setView(HOME_VIEW);
+        if (gone && parent?.key === 'links') openFolder(parent);
+        else if (gone) setView(HOME_VIEW);
         else void loadFirst(viewRef.current, 'silent');
         return null;
       } catch (e) {
@@ -854,7 +859,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     },
   };
 
-  const addDiscipline = async (parentId: number, rawName: string, noun?: 'cliente'): Promise<boolean> => {
+  const addDiscipline = async (parentId: number, rawName: string, noun?: 'cliente' | 'colección'): Promise<boolean> => {
     const name = rawName.trim().slice(0, 60);
     if (!name) return false;
     const twin = foldersRef.current.find((f) => f.parentId === parentId && normalize(f.name) === normalize(name));
@@ -869,7 +874,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       touch();
       const created = list.filter((f) => f.parentId === parentId && f.name === name).sort((a, b) => b.id - a.id)[0];
       if (created) openFolder(created);
-      showToast(noun === 'cliente' ? `Cliente «${name}» agregado.` : `Disciplina «${name}» agregada.`);
+      showToast(noun === 'cliente' ? `Cliente «${name}» agregado.` : noun === 'colección' ? `Colección «${name}» creada.` : `Disciplina «${name}» agregada.`);
       return true;
     } catch (e) {
       showToast(errorText(e));
@@ -1101,7 +1106,9 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     mutate(async () => {
       const from = note.folderId;
       await api.patchNote(note.id, { folderId });
-      setNotes((prev) => prev.filter((n) => n.id !== note.id));
+      const here = viewRef.current.folderId;
+      const stays = folderId !== null && here !== null && subtreeIds(foldersRef.current, here).includes(folderId);
+      setNotes((prev) => (stays ? prev.map((n) => (n.id === note.id ? { ...n, folderId } : n)) : prev.filter((n) => n.id !== note.id)));
       void refresh();
       const target = folderId === null ? null : byId.get(folderId);
       const label = target ? folderPath(target, foldersRef.current) : 'Bandeja';
@@ -1369,7 +1376,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
               };
               switch (kind) {
                 case 'links':
-                  return <LinksView {...props} />;
+                  return <LinksView key={kindFolder.id} {...props} />;
                 case 'musica':
                   return <MusicaView {...props} />;
                 case 'frases':
@@ -1505,7 +1512,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                               colors={colors}
                               actions={actions}
                               query={view.q}
-                              plainDone={n.folderId !== null && n.folderId === exerciseFolderId}
+                              plainDone={n.folderId !== null && checklistFolderIds.has(n.folderId)}
                             />
                           ))}
                         </section>

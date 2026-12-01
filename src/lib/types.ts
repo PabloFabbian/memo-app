@@ -13,6 +13,7 @@ export interface FolderDto {
   color: string;
   position: number;
   count: number;
+  cover: string | null;
   hasPassword: boolean;
   locked: boolean;
 }

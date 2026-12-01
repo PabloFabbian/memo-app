@@ -32,6 +32,7 @@
   --btn-fg: #ffffff;
   --ink-base: #111111;
   --tint-pct: 10%;
+  --sel-pct: 22%;
   --ink-pct: 45%;
   --row-line: #f0f0f0;
 }
@@ -50,6 +51,7 @@
   --btn-fg: #f1f4ec;
   --ink-base: #1c2a21;
   --tint-pct: 10%;
+  --sel-pct: 22%;
   --ink-pct: 45%;
   --row-line: #e2e8da;
 }
@@ -68,6 +70,7 @@
   --btn-fg: #fbf3ec;
   --ink-base: #35211a;
   --tint-pct: 9%;
+  --sel-pct: 22%;
   --ink-pct: 45%;
   --row-line: #f0e1d5;
 }
@@ -86,6 +89,7 @@
   --btn-fg: #0f1b16;
   --ink-base: #ffffff;
   --tint-pct: 19%;
+  --sel-pct: 30%;
   --ink-pct: 62%;
   --row-line: #192a21;
 }
@@ -104,6 +108,7 @@
   --btn-fg: #1a1221;
   --ink-base: #ffffff;
   --tint-pct: 21%;
+  --sel-pct: 30%;
   --ink-pct: 62%;
   --row-line: #271b30;
 }
@@ -122,6 +127,7 @@
   --btn-fg: #1a1411;
   --ink-base: #ffffff;
   --tint-pct: 19%;
+  --sel-pct: 30%;
   --ink-pct: 60%;
   --row-line: #291f18;
 }
@@ -229,8 +235,7 @@ dialog {
     background: var(--surface-2);
   }
   .ni.tinted[aria-current='true'] {
-    background: var(--a);
-    color: var(--a-fg);
+    background: color-mix(in srgb, var(--a) var(--sel-pct), transparent);
   }
   .ct {
     margin-left: auto;
@@ -558,15 +563,6 @@ dialog {
 
 .deep {
   color: color-mix(in srgb, var(--a) 78%, var(--deep-base));
-}
-
-.ni.tinted[aria-current='true'] .deep,
-.ni.tinted[aria-current='true'] .ct {
-  color: inherit;
-}
-
-.ni.tinted[aria-current='true'] .kd {
-  background: var(--a-fg);
 }
 
 .sec-top,

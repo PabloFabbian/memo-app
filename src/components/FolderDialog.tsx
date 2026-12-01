@@ -50,6 +50,8 @@ export function FolderDialog({ folders, editing, defaultParent, onClose, onCreat
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const collection = editing !== null && editing.key === null && folders.some((f) => f.id === editing.parentId && f.key === 'links');
+  const noun = collection ? 'colección' : 'carpeta';
   const excluded = editing ? new Set(subtreeIds(folders, editing.id)) : new Set<number>();
   const options = flatTree(folders.filter((f) => !f.locked), excluded);
   const roots = options.filter((o) => o.depth === 0).map((o) => o.folder);
@@ -74,7 +76,7 @@ export function FolderDialog({ folders, editing, defaultParent, onClose, onCreat
   const label = 'text-[14px] font-semibold';
 
   return (
-    <Dialog title={editing ? 'Editar carpeta' : 'Nueva carpeta'} onClose={onClose} wide>
+    <Dialog title={editing ? `Editar ${noun}` : 'Nueva carpeta'} onClose={onClose} wide>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <label className={`flex flex-col gap-2 ${label}`}>
           Nombre
@@ -184,7 +186,7 @@ export function FolderDialog({ folders, editing, defaultParent, onClose, onCreat
           <div className="border-t border-line pt-3">
             {confirmDelete ? (
               <div className="flex flex-col gap-2">
-                <p className="text-[13px] text-muted">Se elimina la carpeta y sus subcarpetas. Las notas no se borran: quedan sin carpeta.</p>
+                <p className="text-[13px] text-muted">{collection ? 'Se elimina la colección. Los links no se borran: vuelven a Links.' : 'Se elimina la carpeta y sus subcarpetas. Las notas no se borran: quedan sin carpeta.'}</p>
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -197,7 +199,7 @@ export function FolderDialog({ folders, editing, defaultParent, onClose, onCreat
                     }}
                     className={`${primaryButton} flex-1`}
                   >
-                    Eliminar carpeta
+                    Eliminar {noun}
                   </button>
                   <button type="button" onClick={() => setConfirmDelete(false)} className={quietButton}>
                     No
@@ -206,7 +208,7 @@ export function FolderDialog({ folders, editing, defaultParent, onClose, onCreat
               </div>
             ) : (
               <button type="button" onClick={() => setConfirmDelete(true)} className="text-[13px] font-medium text-muted underline underline-offset-2">
-                Eliminar carpeta…
+                Eliminar {noun}…
               </button>
             )}
           </div>

@@ -326,10 +326,33 @@ function EntryCard({ entry, now, color, onEdit, onDelete, onZoom }: { entry: Ent
   );
 }
 
+export type ExerciseNoun = 'ejercicio' | 'tema';
+
+const WORDS: Record<ExerciseNoun, { header: string; back: string; crumb: (folder: string) => string; eyebrow: (folder: string) => string; mark: string; done: string; edit: string }> = {
+  ejercicio: {
+    header: 'Ejercicio',
+    back: 'Volver a los ejercicios',
+    crumb: (folder) => `Ejercicios de ${folder}`,
+    eyebrow: (folder) => `Ejercicio · ${folder}`,
+    mark: 'Marcar como hecho',
+    done: 'Hecho',
+    edit: 'Editar ejercicio',
+  },
+  tema: {
+    header: 'Tema a charlar',
+    back: 'Volver a los temas',
+    crumb: () => 'Temas a charlar',
+    eyebrow: (folder) => `Tema a charlar · ${folder}`,
+    mark: 'Marcar como charlado',
+    done: 'Charlado',
+    edit: 'Editar tema',
+  },
+};
+
 export interface ExerciseProps {
   id: number;
   listed: NoteDto | null;
-  accept: (note: NoteDto) => boolean;
+  kindOf: (note: NoteDto) => ExerciseNoun | null;
   folder: FolderDto;
   now: Date;
   online: boolean;
@@ -368,7 +391,7 @@ export function ExerciseDetail(p: ExerciseProps) {
     try {
       const r = await api.fetchEntries(id);
       if (!alive.current) return;
-      if (!latest.current.accept(r.note)) {
+      if (latest.current.kindOf(r.note) === null) {
         latest.current.onGone();
         return;
       }
@@ -459,6 +482,7 @@ export function ExerciseDetail(p: ExerciseProps) {
     }
   };
 
+  const words = WORDS[(note && p.kindOf(note)) || 'ejercicio'];
   const title = note ? note.body.split('\n')[0] : 'Cargando…';
   const description = note ? note.body.split('\n').slice(1).join('\n').trim() : '';
   const count = entries.length;
@@ -473,10 +497,10 @@ export function ExerciseDetail(p: ExerciseProps) {
   return (
     <div className="scroll-thin vfade min-h-0 flex-1 overflow-y-auto" style={{ ['--a' as string]: p.folder.color }}>
       <header className="flex items-center gap-2 border-b border-line px-3 pt-[env(safe-area-inset-top)] md:hidden" style={{ minHeight: 56 }}>
-        <button type="button" onClick={p.onBack} aria-label="Volver a los ejercicios" className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface">
+        <button type="button" onClick={p.onBack} aria-label={words.back} className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface">
           <IconBack />
         </button>
-        <h1 className="min-w-0 flex-1 truncate text-[20px] font-bold tracking-tight">Ejercicio</h1>
+        <h1 className="min-w-0 flex-1 truncate text-[20px] font-bold tracking-tight">{words.header}</h1>
         <button type="button" onClick={p.onSearch} aria-label="Buscar" className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface">
           <IconSearch />
         </button>
@@ -487,9 +511,9 @@ export function ExerciseDetail(p: ExerciseProps) {
           <div className="flex flex-col gap-3">
             <button type="button" onClick={p.onBack} className="-ml-2 hidden w-fit items-center gap-1.5 rounded-[var(--rc)] px-2 py-1.5 text-[14px] text-muted hover:bg-surface hover:text-fg md:inline-flex">
               <IconBack width={16} height={16} />
-              Ejercicios de {p.folder.name}
+              {words.crumb(p.folder.name)}
             </button>
-            <span className="ink text-[13px]">Ejercicio · {p.folder.name}</span>
+            <span className="ink text-[13px]">{words.eyebrow(p.folder.name)}</span>
             <h2 className="m-0 text-[28px] leading-tight font-bold tracking-[-0.03em] break-words md:text-[36px]">
               <Inline text={title} />
             </h2>
@@ -511,11 +535,11 @@ export function ExerciseDetail(p: ExerciseProps) {
                 <span className={`grid h-5 w-5 place-items-center rounded-md border-[1.5px] ${done ? 'tint' : 'border-line-strong bg-bg'}`} style={done ? { borderColor: 'var(--a)' } : undefined}>
                   {done && <IconCheck width={12} height={12} />}
                 </span>
-                {done ? 'Hecho' : 'Marcar como hecho'}
+                {done ? words.done : words.mark}
               </button>
               <button type="button" className="btn-line gap-2" disabled={!p.online || !note} onClick={() => note && p.onEditTitle(note)}>
                 <IconPencil width={16} height={16} />
-                Editar ejercicio
+                {words.edit}
               </button>
             </div>
           </div>
