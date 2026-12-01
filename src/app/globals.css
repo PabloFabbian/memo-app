@@ -860,6 +860,52 @@ dialog {
 }
 
 @layer components {
+  .seek {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 24px;
+    background: transparent;
+  }
+  .seek::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(to right, var(--a, var(--fg)) var(--p, 0%), var(--line-strong) var(--p, 0%));
+  }
+  .seek::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border: 2px solid var(--bg);
+    border-radius: 999px;
+    background: var(--a, var(--fg));
+    box-shadow: 0 0 0 1px var(--a, var(--fg));
+  }
+  .seek::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--line-strong);
+  }
+  .seek::-moz-range-progress {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--a, var(--fg));
+  }
+  .seek::-moz-range-thumb {
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--bg);
+    border-radius: 999px;
+    background: var(--a, var(--fg));
+    box-shadow: 0 0 0 1px var(--a, var(--fg));
+  }
+  .seek:disabled {
+    opacity: 0.5;
+  }
+}
+
+@layer components {
   .btn-line {
     display: inline-flex;
     align-items: center;

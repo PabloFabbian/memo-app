@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { IconClose } from './icons';
 
-export function Dialog({ title, onClose, children, wide, top, lockBackdrop }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; top?: boolean; lockBackdrop?: boolean }) {
+export function Dialog({ title, onClose, children, wide, top, lockBackdrop, busy }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; top?: boolean; lockBackdrop?: boolean; busy?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -18,8 +18,9 @@ export function Dialog({ title, onClose, children, wide, top, lockBackdrop }: { 
       ref={ref}
       aria-labelledby={titleId}
       onClose={onClose}
+      onCancel={busy ? (e) => e.preventDefault() : undefined}
       onClick={(e) => {
-        if (!lockBackdrop && e.target === ref.current) onClose();
+        if (!lockBackdrop && !busy && e.target === ref.current) onClose();
       }}
       className={`${top ? 'mx-auto mt-[6dvh] mb-auto' : 'm-auto'} max-h-[88dvh] w-[calc(100%-24px)] ${wide ? 'max-w-lg' : 'max-w-sm'} overflow-visible rounded-2xl border border-line-strong bg-bg p-0 shadow-2xl`}
     >
@@ -28,7 +29,7 @@ export function Dialog({ title, onClose, children, wide, top, lockBackdrop }: { 
           <h2 id={titleId} className="text-[15px] font-semibold">
             {title}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="-mr-2 grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface">
+          <button type="button" onClick={onClose} disabled={busy} aria-label="Cerrar" className="-mr-2 grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface disabled:opacity-40">
             <IconClose />
           </button>
         </div>

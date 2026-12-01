@@ -5,7 +5,7 @@ import { REFLECTION_MAX } from './phrase';
 import { query, type Row } from './db';
 import { hashPassword, verifyPassword } from './session';
 import { clampText, escapeLike, extractUrls, normalize } from './text';
-import { AUDIO_MAX_BYTES, cleanSong, composeSong, isEmptySong, parseSong, type SongFields } from './song';
+import { AUDIO_DIRECT_MAX_BYTES, AUDIO_MAX_BYTES, AUDIO_MAX_PARTS, AUDIO_UPLOAD_ID, cleanSong, composeSong, isEmptySong, parseSong, type SongFields } from './song';
 import { suggest } from './suggest';
 import { cleanImageUrl, IMAGE_MAX_BYTES, IMAGE_TYPE, LINK_MAX, parseStoredLink, searchable, toPreview, type StoredLink } from './linkmeta';
 import { fetchPreview } from './preview';
@@ -594,12 +594,67 @@ export async function saveAudio(id: number, mime: string, data: Buffer, seconds:
   const type = mime.split(';')[0].trim().toLowerCase();
   if (!AUDIO_TYPE.test(type)) throw new RepoError('invalid', 'audio type');
   if (data.length === 0) throw new RepoError('invalid', 'empty audio');
-  if (data.length > AUDIO_MAX_BYTES) throw new RepoError('too_large', 'audio too large');
+  if (data.length > AUDIO_DIRECT_MAX_BYTES) throw new RepoError('too_large', 'audio too large');
   await assertNoteAccess(id, unlocked, await loadFolders());
   await putBlob(id, 'audio', type, data);
+  return markAudio(id, seconds);
+}
+
+async function markAudio(id: number, seconds: number | null): Promise<NoteDto> {
   const length = seconds !== null && Number.isFinite(seconds) ? Math.min(Math.max(Math.round(seconds), 0), 86400) : null;
   const rows = await query(`UPDATE notes SET audio_local = true, audio_file_id = NULL, audio_seconds = $2, updated_at = now() WHERE id = $1 RETURNING ${NOTE_COLUMNS}`, [id, length]);
   return toNote(rows[0]);
+}
+
+const STALE_PARTS = '6 hours';
+
+export async function saveAudioPart(id: number, upload: string, part: number, data: Buffer, unlocked: ReadonlySet<number>): Promise<void> {
+  if (!AUDIO_UPLOAD_ID.test(upload)) throw new RepoError('invalid', 'upload id');
+  if (!Number.isInteger(part) || part < 0 || part >= AUDIO_MAX_PARTS) throw new RepoError('invalid', 'part number');
+  if (data.length === 0) throw new RepoError('invalid', 'empty part');
+  if (data.length > AUDIO_DIRECT_MAX_BYTES) throw new RepoError('too_large', 'part too large');
+  await assertNoteAccess(id, unlocked, await loadFolders());
+  await query(`DELETE FROM audio_parts WHERE created_at < now() - interval '${STALE_PARTS}'`);
+  await query(
+    `INSERT INTO audio_parts (upload_id, part, note_id, data) VALUES ($1, $2, $3, decode($4, 'base64'))
+     ON CONFLICT (upload_id, part) DO UPDATE SET note_id = EXCLUDED.note_id, data = EXCLUDED.data, created_at = now()`,
+    [upload, part, id, data.toString('base64')],
+  );
+}
+
+export interface FinishAudio {
+  upload: string;
+  parts: number;
+  size: number;
+  mime: string;
+  seconds: number | null;
+}
+
+export async function finishAudio(id: number, f: FinishAudio, unlocked: ReadonlySet<number>): Promise<NoteDto> {
+  const type = f.mime.split(';')[0].trim().toLowerCase();
+  if (!AUDIO_UPLOAD_ID.test(f.upload)) throw new RepoError('invalid', 'upload id');
+  if (!AUDIO_TYPE.test(type)) throw new RepoError('invalid', 'audio type');
+  if (!Number.isInteger(f.parts) || f.parts < 1 || f.parts > AUDIO_MAX_PARTS) throw new RepoError('invalid', 'part count');
+  if (!Number.isInteger(f.size) || f.size < 1) throw new RepoError('invalid', 'empty audio');
+  if (f.size > AUDIO_MAX_BYTES) throw new RepoError('too_large', 'audio too large');
+  await assertNoteAccess(id, unlocked, await loadFolders());
+  const found = await query(
+    `SELECT count(*)::int AS n, coalesce(sum(length(data)), 0)::bigint AS size, coalesce(min(part), -1)::int AS first, coalesce(max(part), -1)::int AS last
+     FROM audio_parts WHERE upload_id = $1 AND note_id = $2`,
+    [f.upload, id],
+  );
+  const have = found[0];
+  if (!have || Number(have.n) !== f.parts || Number(have.first) !== 0 || Number(have.last) !== f.parts - 1 || Number(have.size) !== f.size) throw new RepoError('invalid', 'incomplete upload');
+  const stored = await query(
+    `INSERT INTO note_blobs (note_id, kind, mime, size, data)
+     SELECT $2::int, 'audio', $3::text, $4::int, string_agg(data, ''::bytea ORDER BY part) FROM audio_parts WHERE upload_id = $1 AND note_id = $2::int
+     ON CONFLICT (note_id, kind) DO UPDATE SET mime = EXCLUDED.mime, size = EXCLUDED.size, data = EXCLUDED.data, created_at = now()
+     RETURNING size`,
+    [f.upload, id, type, f.size],
+  );
+  if (!stored[0]) throw new RepoError('invalid', 'incomplete upload');
+  await query('DELETE FROM audio_parts WHERE upload_id = $1', [f.upload]);
+  return markAudio(id, f.seconds);
 }
 
 export async function removeAudio(id: number, unlocked: ReadonlySet<number>): Promise<NoteDto> {

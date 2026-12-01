@@ -16,8 +16,57 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+const SHARE_PATH = '/share-target';
+const SHARE_DB = 'mn-share';
+const SHARE_STORE = 'files';
+
+function openShareDb() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(SHARE_DB, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(SHARE_STORE)) request.result.createObjectStore(SHARE_STORE, { autoIncrement: true });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function stashShared(files) {
+  const db = await openShareDb();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(SHARE_STORE, 'readwrite');
+      const store = tx.objectStore(SHARE_STORE);
+      store.clear();
+      for (const file of files) store.add({ name: file.name, type: file.type, blob: file });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function receiveShare(request) {
+  const back = (flag) => Response.redirect(new URL(`/?share=${flag}`, self.location.origin).href, 303);
+  try {
+    const form = await request.formData();
+    const files = form.getAll('audio').filter((entry) => typeof entry !== 'string' && entry.size > 0);
+    if (files.length === 0) return back(0);
+    await stashShared(files);
+    return back(1);
+  } catch {
+    return back(0);
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
+  if (req.method === 'POST' && new URL(req.url).pathname === SHARE_PATH) {
+    event.respondWith(receiveShare(req));
+    return;
+  }
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
@@ -25,7 +74,7 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     const key = url.pathname + url.search;
-    const keep = !url.searchParams.has('q') && !url.searchParams.has('n');
+    const keep = !url.searchParams.has('q') && !url.searchParams.has('n') && !url.searchParams.has('share');
     const network = fetch(req).then((res) => {
       if (keep && res.ok && !res.redirected) {
         const copy = res.clone();

@@ -1,4 +1,5 @@
 import { leadingChords } from './chords';
+import { stripMarks } from './format';
 
 export interface SongFields {
   title: string;
@@ -7,8 +8,12 @@ export interface SongFields {
 }
 
 export const SONG_MAX = { title: 120, chords: 2000, lyrics: 16000 } as const;
-export const AUDIO_MAX_BYTES = 4 * 1024 * 1024;
-export const AUDIO_MAX_LABEL = '4 MB';
+export const AUDIO_DIRECT_MAX_BYTES = 4 * 1024 * 1024;
+export const AUDIO_PART_BYTES = 3 * 1024 * 1024;
+export const AUDIO_MAX_BYTES = 20 * 1024 * 1024;
+export const AUDIO_MAX_LABEL = '20 MB';
+export const AUDIO_MAX_PARTS = Math.ceil(AUDIO_MAX_BYTES / AUDIO_PART_BYTES) + 1;
+export const AUDIO_UPLOAD_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
 const TITLE_GUESS_MAX = 80;
 const unixLines = (text: string) => text.replace(/\r\n?/g, '\n');
@@ -64,6 +69,12 @@ export function chordRows(text: string): string[][] {
     .split('\n')
     .map((line) => line.split(/[\s,;]+/).filter((token) => token && !/^[-–|/]+$/.test(token)))
     .filter((row) => row.length > 0);
+}
+
+export function songTitle(fields: SongFields, index: number): string {
+  const lyric = stripMarks(fields.lyrics.split('\n')[0]).trim();
+  const chords = chordRows(fields.chords).flat();
+  return fields.title || (lyric.length > 44 ? `${lyric.slice(0, 43)}…` : lyric) || chords.slice(0, 4).join(' ') || `Sin nombre ${index + 1}`;
 }
 
 export function parseSong(value: unknown): SongFields | null {

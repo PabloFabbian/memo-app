@@ -203,6 +203,17 @@ export const IconStop = (p: SVGProps<SVGSVGElement>) => (
     <rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" />
   </Svg>
 );
+export const IconPlay = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M8.2 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.7 4.74a1 1 0 0 0-1.5.86z" fill="currentColor" />
+  </Svg>
+);
+export const IconPause = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <rect x="6.5" y="5" width="3.8" height="14" rx="1.2" fill="currentColor" />
+    <rect x="13.7" y="5" width="3.8" height="14" rx="1.2" fill="currentColor" />
+  </Svg>
+);
 export const IconImage = (p: SVGProps<SVGSVGElement>) => (
   <Svg {...p}>
     <rect x="3.5" y="5" width="17" height="14" rx="2.5" />

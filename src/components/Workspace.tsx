@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { lockedIds, scopeIds, subtreeIds } from '@/lib/access';
 import * as api from '@/lib/client/api';
 import { ApiError, NetworkError } from '@/lib/client/api';
+import { takeSharedFiles } from '@/lib/client/share';
 import { clearPageCache, clearSnapshots, newClientId, readOutbox, readSnapshot, saveSnapshot, writeOutbox, type OutboxItem } from '@/lib/client/storage';
 import { editorKind } from '@/lib/editor';
 import { reportText } from '@/lib/gcal/messages';
@@ -12,6 +13,7 @@ import { normalize } from '@/lib/text';
 import { dayKey, dayLabel, formatTime } from '@/lib/time';
 import type { ObjetivosDto, BandejaDto, BandejaItem, FolderDto, GcalDto, GcalSyncReportDto, GcalTestDto, HomeDto, NoteDto, StateDto, StatsDto } from '@/lib/types';
 import { EMPTY_VIEW, HOME_VIEW, itemOnly, parseView, sameBase, viewUrl, type View } from '@/lib/view';
+import { AudioImportDialog, type AudioImportResult } from './AudioImport';
 import { Bandeja } from './Bandeja';
 import { folderKind, LinksView, MedicoView, MusicaView, type NotePatch } from './FolderViews';
 import { GoogleDialog } from './GoogleDialog';
@@ -131,6 +133,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
   const [themeOpen, setThemeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [audioFiles, setAudioFiles] = useState<File[] | null>(null);
+  const [shared, setShared] = useState<File[] | null>(null);
   const [googleOpen, setGoogleOpen] = useState(false);
   const [gcal, setGcal] = useState<GcalDto | null>(null);
   const [gcalBusy, setGcalBusy] = useState(false);
@@ -335,6 +339,34 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+
+  const shareChecked = useRef(false);
+
+  useEffect(() => {
+    if (shareChecked.current) return;
+    shareChecked.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const flagged = params.has('share');
+    if (flagged) {
+      params.delete('share');
+      const rest = params.toString();
+      window.history.replaceState(window.history.state, '', rest ? `/?${rest}` : '/');
+    }
+    void takeSharedFiles().then((files) => {
+      if (files.length > 0) setShared(files);
+      else if (flagged) showToast('No llegó ningún audio. Probá de nuevo o usá «Subir audios» en Música.');
+    });
+  }, [showToast]);
+
+  useEffect(() => {
+    if (!shared) return;
+    const music = folders.find((f) => f.key === 'musica');
+    if (!music) return;
+    setShared(null);
+    setQInput('');
+    setView({ ...EMPTY_VIEW, folderId: music.id });
+    setAudioFiles(shared);
+  }, [shared, folders]);
 
   useEffect(() => {
     const tick = () => setClock(new Date());
@@ -592,6 +624,24 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
         : prev,
     );
   }, []);
+
+  const audioDone = useCallback(
+    (result: AudioImportResult) => {
+      touch();
+      for (const note of result.created) {
+        insertCreated(note);
+        swapNote(note);
+      }
+      for (const note of result.updated) swapNote(note);
+      void refresh();
+      const parts = [
+        result.created.length > 0 ? `${result.created.length} ${result.created.length === 1 ? 'canción nueva' : 'canciones nuevas'}` : null,
+        result.updated.length > 0 ? `${result.updated.length} ${result.updated.length === 1 ? 'audio agregado' : 'audios agregados'}` : null,
+      ].filter((part): part is string => part !== null);
+      if (parts.length > 0) showToast(`${parts.join(' · ')}.`);
+    },
+    [insertCreated, swapNote, refresh, showToast, touch],
+  );
 
   const dropEverywhere = useCallback((note: NoteDto) => {
     const keep = (n: NoteDto) => n.id !== note.id;
@@ -1295,6 +1345,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                 onEdit: openEditor,
                 onDelete: (n: NoteDto) => void deleteNote(n),
                 onNewSong: openNewSong,
+                onImportAudio: setAudioFiles,
                 onPreview: requestPreview,
                 session: home?.session ?? null,
                 itemId: view.item,
@@ -1509,6 +1560,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
             void loadFirst(viewRef.current);
           }}
         />}
+      {audioFiles && <AudioImportDialog appName={appName} files={audioFiles} folderId={folders.find((f) => f.key === 'musica')?.id ?? null} online={online} onClose={() => setAudioFiles(null)} onDone={audioDone} />}
       {folderDialog && (
         <FolderDialog
           folders={folders}

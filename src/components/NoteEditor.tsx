@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AUDIO_ACCEPT, audioTypeOf } from '@/lib/audioFile';
 import * as api from '@/lib/client/api';
 import { ApiError, NetworkError } from '@/lib/client/api';
+import { durationOf, megabytes } from '@/lib/client/audio';
 import { newClientId } from '@/lib/client/storage';
 import { prepareImage } from '@/lib/client/image';
 import type { EditorKind } from '@/lib/editor';
@@ -47,8 +49,6 @@ function failure(e: unknown, fallback: string, tooLarge = `El audio supera ${AUD
   }
   return fallback;
 }
-
-const megabytes = (bytes: number) => (bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toLocaleString('es-AR', { maximumFractionDigits: 1 })} MB`);
 
 function PlainEditor({ note, online, onClose, onSaved }: { note: NoteDto } & Pick<EditorProps, 'online' | 'onClose' | 'onSaved'>) {
   const [text, setText] = useState(note.body);
@@ -113,41 +113,6 @@ function PlainEditor({ note, online, onClose, onSaved }: { note: NoteDto } & Pic
 
 type AudioChoice = { kind: 'keep' } | { kind: 'remove' } | { kind: 'new'; blob: Blob; seconds: number | null; url: string };
 
-const EXTENSIONS: Record<string, string> = {
-  mp3: 'audio/mpeg',
-  m4a: 'audio/mp4',
-  aac: 'audio/aac',
-  wav: 'audio/wav',
-  ogg: 'audio/ogg',
-  oga: 'audio/ogg',
-  opus: 'audio/ogg',
-  webm: 'audio/webm',
-  flac: 'audio/flac',
-  '3gp': 'audio/3gpp',
-};
-
-function audioType(file: File): string | null {
-  const declared = file.type.toLowerCase();
-  if (declared.startsWith('audio/') || declared === 'video/webm' || declared === 'video/mp4') return declared;
-  return EXTENSIONS[file.name.split('.').pop()?.toLowerCase() ?? ''] ?? null;
-}
-
-function durationOf(url: string): Promise<number | null> {
-  return new Promise((resolve) => {
-    const probe = new Audio();
-    const finish = (value: number | null) => {
-      clearTimeout(timer);
-      probe.removeAttribute('src');
-      resolve(value);
-    };
-    const timer = setTimeout(() => finish(null), 3000);
-    probe.preload = 'metadata';
-    probe.onloadedmetadata = () => finish(Number.isFinite(probe.duration) && probe.duration > 0 ? Math.round(probe.duration) : null);
-    probe.onerror = () => finish(null);
-    probe.src = url;
-  });
-}
-
 function AudioField({ note, value, onChange, disabled }: { note: NoteDto | null; value: AudioChoice; onChange: (next: AudioChoice) => void; disabled: boolean }) {
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -177,7 +142,7 @@ function AudioField({ note, value, onChange, disabled }: { note: NoteDto | null;
   const pick = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
-    const type = audioType(file);
+    const type = audioTypeOf(file);
     if (!type) return setError('Elegí un archivo de audio (mp3, m4a, wav, ogg…).');
     if (file.size > AUDIO_MAX_BYTES) return setError(`El archivo pesa ${megabytes(file.size)} y el máximo es ${AUDIO_MAX_LABEL}.`);
     const blob = file.slice(0, file.size, type);
@@ -261,7 +226,7 @@ function AudioField({ note, value, onChange, disabled }: { note: NoteDto | null;
         ref={picker}
         type="file"
         hidden
-        accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.webm"
+        accept={AUDIO_ACCEPT}
         aria-label="Archivo de audio"
         onChange={(e) => {
           void pick(e.target.files?.[0]);
@@ -309,6 +274,7 @@ function AudioField({ note, value, onChange, disabled }: { note: NoteDto | null;
         </p>
       )}
       <span className="text-[12px] text-faint">Hasta {AUDIO_MAX_LABEL} por canción. Los audios quedan guardados en tu base de datos.</span>
+      <span className="hidden text-[12px] text-faint pointer-coarse:block">En el celular, al elegir un archivo buscá «Audio» o «Archivos». «Grabadora» solo sirve para grabar de nuevo.</span>
     </div>
   );
 }
@@ -321,6 +287,7 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
   const [chords, setChords] = useState(initial.chords);
   const [audio, setAudio] = useState<AudioChoice>({ kind: 'keep' });
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const draft = cleanSong({ title, lyrics, chords });
@@ -347,7 +314,7 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
     }
     const created = !note;
     try {
-      if (audio.kind === 'new') saved = await api.putAudio(saved.id, audio.blob, audio.seconds);
+      if (audio.kind === 'new') saved = await api.putAudio(saved.id, audio.blob, audio.seconds, setSent);
       else if (audio.kind === 'remove' && saved.hasAudio) saved = await api.deleteAudio(saved.id);
     } catch (e) {
       onSaved(saved, { created, warning: `Se guardó la canción, pero el audio no: ${failure(e, 'falló la subida.').replace(/\.$/, '')}.` });
@@ -406,7 +373,7 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
         )}
         <div className="flex gap-2">
           <button type="submit" disabled={!ready} className={`${primaryButton} flex-1`}>
-            {busy ? (audio.kind === 'new' ? 'Subiendo…' : 'Guardando…') : note ? 'Guardar' : 'Crear canción'}
+            {busy ? (audio.kind === 'new' ? `Subiendo…${sent > 0 && sent < 1 ? ` ${Math.round(sent * 100)} %` : ''}` : 'Guardando…') : note ? 'Guardar' : 'Crear canción'}
           </button>
           <button type="button" onClick={onClose} className={quietButton}>
             Cancelar

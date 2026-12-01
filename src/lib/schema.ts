@@ -179,4 +179,15 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE notes_trash ADD COLUMN IF NOT EXISTS reflection text NOT NULL DEFAULT ''`,
     `ALTER TABLE notes_trash ADD COLUMN IF NOT EXISTS reviewed boolean NOT NULL DEFAULT false`,
   ],
+  [
+    `CREATE TABLE IF NOT EXISTS audio_parts (
+      upload_id text NOT NULL,
+      part integer NOT NULL,
+      note_id integer NOT NULL,
+      data bytea NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (upload_id, part)
+    )`,
+    `CREATE INDEX IF NOT EXISTS audio_parts_created_idx ON audio_parts (created_at)`,
+  ],
 ];

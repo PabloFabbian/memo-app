@@ -1,4 +1,4 @@
-import type { SongFields } from '../song';
+import { AUDIO_DIRECT_MAX_BYTES, AUDIO_PART_BYTES, type SongFields } from '../song';
 import type { BandejaDto, CreateResult, EntriesDto, EntryDto, GcalDto, GcalSyncDto, GcalTestDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto } from '../types';
 
 export class ApiError extends Error {
@@ -86,7 +86,11 @@ export const postSong = (item: { clientId: string; folderId: number | null; crea
 
 export const patchSong = (id: number, song: SongFields) => patchNote(id, { song });
 
-export async function putAudio(id: number, blob: Blob, seconds: number | null): Promise<NoteDto> {
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+const uploadId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`).replace(/[^A-Za-z0-9_-]/g, '');
+
+async function putAudioDirect(id: number, blob: Blob, seconds: number | null): Promise<NoteDto> {
   let res: Response;
   try {
     res = await fetch(`/api/notes/${id}/audio${seconds !== null ? `?seconds=${Math.round(seconds)}` : ''}`, {
@@ -105,6 +109,52 @@ export async function putAudio(id: number, blob: Blob, seconds: number | null): 
   if (res.status === 413) throw new ApiError(413, 'too_large');
   if (!res.ok || !data.note) throw new ApiError(res.status, typeof data.error === 'string' ? data.error : 'error');
   return data.note;
+}
+
+async function putAudioPart(id: number, upload: string, index: number, chunk: Blob): Promise<void> {
+  let last: Error = new NetworkError('network');
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (attempt > 0) await pause(700 * attempt);
+    let res: Response;
+    try {
+      res = await fetch(`/api/notes/${id}/audio/parts?upload=${upload}&part=${index}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: chunk });
+    } catch {
+      last = new NetworkError('network');
+      continue;
+    }
+    if (res.ok) return;
+    if (res.status === 401) {
+      window.location.href = '/login';
+      throw new ApiError(401, 'unauthorized');
+    }
+    if (res.status === 413) throw new ApiError(413, 'too_large');
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    last = new ApiError(res.status, typeof data.error === 'string' ? data.error : 'error');
+    if (res.status < 500) throw last;
+  }
+  throw last;
+}
+
+export async function putAudio(id: number, blob: Blob, seconds: number | null, onProgress?: (fraction: number) => void): Promise<NoteDto> {
+  const mime = blob.type || 'audio/webm';
+  if (blob.size <= AUDIO_DIRECT_MAX_BYTES) {
+    const note = await putAudioDirect(id, blob, seconds);
+    onProgress?.(1);
+    return note;
+  }
+  const upload = uploadId();
+  const parts = Math.ceil(blob.size / AUDIO_PART_BYTES);
+  onProgress?.(0);
+  for (let index = 0; index < parts; index += 1) {
+    await putAudioPart(id, upload, index, blob.slice(index * AUDIO_PART_BYTES, (index + 1) * AUDIO_PART_BYTES, mime));
+    onProgress?.((index + 1) / (parts + 1));
+  }
+  const done = await request<{ note: NoteDto }>(`/api/notes/${id}/audio/parts`, {
+    method: 'POST',
+    body: JSON.stringify({ upload, parts, size: blob.size, mime, seconds: seconds !== null ? Math.round(seconds) : null }),
+  });
+  onProgress?.(1);
+  return done.note;
 }
 
 export const fetchPreview = (id: number, force = false) =>

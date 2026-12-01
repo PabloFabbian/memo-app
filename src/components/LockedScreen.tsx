@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { UNLOCK_HOURS } from '@/lib/access';
+import { APP_NAME } from '@/lib/config';
 import type { FolderDto } from '@/lib/types';
 import { fieldClass } from './Dialog';
 import { IconLock } from './icons';
@@ -43,7 +44,7 @@ export function LockedScreen({ gate, path, fade, onUnlock, onBack }: Props) {
           <span className="text-[13px] text-muted">{path}</span>
           <h1 className="ink text-[34px] leading-none font-bold tracking-[-0.045em] md:text-[44px]">Carpeta protegida</h1>
         </div>
-        <p className="m-0 text-[16px] leading-snug text-muted">Esta carpeta pide contraseña. El resto de Mis notas abre directo.</p>
+        <p className="m-0 text-[16px] leading-snug text-muted">Esta carpeta pide contraseña. El resto de {APP_NAME} abre directo.</p>
         <label className="flex w-full flex-col gap-2 text-[14px] font-semibold">
           Contraseña
           <input
