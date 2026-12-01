@@ -54,7 +54,8 @@ function Nav({ label, collapsed, className = '', children, ...rest }: NavProps) 
 
 export function Sidebar(p: SidebarProps) {
   const { collapsed } = p;
-  const roots = useMemo(() => p.folders.filter((f) => f.parentId === null).sort((a, b) => a.position - b.position), [p.folders]);
+  const roots = useMemo(() => p.folders.filter((f) => f.parentId === null && f.key !== 'objetivos').sort((a, b) => a.position - b.position), [p.folders]);
+  const goalsRoot = p.folders.find((f) => f.key === 'objetivos');
   const activeRoot = useMemo(() => {
     let cursor = p.folders.find((f) => f.id === p.folderId);
     while (cursor && cursor.parentId !== null) cursor = p.folders.find((f) => f.id === cursor?.parentId);
@@ -62,7 +63,22 @@ export function Sidebar(p: SidebarProps) {
   }, [p.folders, p.folderId]);
   const kids = useMemo(() => sidebarKids(p.folders, activeRoot), [p.folders, activeRoot]);
 
-  const goals = p.home?.goals;
+  const inGoals = goalsRoot !== undefined && activeRoot === goalsRoot.id;
+  const kidNav = (k: FolderDto, color: string) => (
+    <Nav
+      key={k.id}
+      label={k.name}
+      collapsed={collapsed}
+      className="ni tinted"
+      aria-current={p.folderId === k.id}
+      style={{ ...paint(color), ...(collapsed ? {} : { paddingLeft: 46 }) }}
+      onClick={() => p.onFolder(k)}
+    >
+      <span className="kd" />
+      {!collapsed && <span className="truncate">{k.name}</span>}
+      {!collapsed && !k.locked && <span className="ct">{k.count > 0 ? k.count : ''}</span>}
+    </Nav>
+  );
   const unfiledCount = p.stats?.unfiled ?? 0;
   const foot = 'ni !min-h-10 !text-[14px] text-muted';
 
@@ -70,12 +86,13 @@ export function Sidebar(p: SidebarProps) {
     <nav aria-label="Principal" data-collapsed={collapsed} className="flex h-full min-h-0 flex-col gap-3 px-3.5 pt-5 pb-5">
       <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto">
         <div className="flex flex-col gap-0.5">
-          <Nav label="Inicio" collapsed={collapsed} className="ni" aria-current={p.atHome} onClick={p.onHome}>
+          <Nav label="Inicio" collapsed={collapsed} className="ni" aria-current={p.atHome || (inGoals && !p.unfiled && !kids.some((k) => k.id === p.folderId))} onClick={p.onHome}>
             <span className={slot}>
               <IconHome width={22} height={22} />
             </span>
             {!collapsed && <span className="truncate">Inicio</span>}
           </Nav>
+          {inGoals && goalsRoot && kids.map((k) => kidNav(k, goalsRoot.color))}
           {roots.map((f) => {
             const open = activeRoot === f.id && kids.length > 0;
             const rootCurrent = activeRoot === f.id && !p.unfiled && !kids.some((k) => k.id === p.folderId);
@@ -89,7 +106,7 @@ export function Sidebar(p: SidebarProps) {
                   {!collapsed && f.hasPassword && (f.locked ? <IconLock width={14} height={14} className="ml-auto flex-none" /> : <IconUnlock width={14} height={14} className="ml-auto flex-none" />)}
                   {!collapsed && !f.locked && (
                     <span className={`ct ${f.hasPassword ? 'ml-0' : ''}`}>
-                      {f.key === 'objetivos' && goals && goals.total > 0 ? `${goals.done}/${goals.total}` : f.count}
+                      {f.count}
                     </span>
                   )}
                   {collapsed && f.hasPassword && (
@@ -98,22 +115,7 @@ export function Sidebar(p: SidebarProps) {
                     </span>
                   )}
                 </Nav>
-                {open &&
-                  kids.map((k) => (
-                    <Nav
-                      key={k.id}
-                      label={k.name}
-                      collapsed={collapsed}
-                      className="ni tinted"
-                      aria-current={p.folderId === k.id}
-                      style={{ ...paint(f.color), ...(collapsed ? {} : { paddingLeft: 46 }) }}
-                      onClick={() => p.onFolder(k)}
-                    >
-                      <span className="kd" />
-                      {!collapsed && <span className="truncate">{k.name}</span>}
-                      {!collapsed && !k.locked && <span className="ct">{k.count > 0 ? k.count : ''}</span>}
-                    </Nav>
-                  ))}
+                {open && kids.map((k) => kidNav(k, f.color))}
               </div>
             );
           })}

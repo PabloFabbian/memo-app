@@ -118,6 +118,7 @@ export function GoalSection(p: GoalSectionProps) {
   const byId = new Map(p.folders.map((f) => [f.id, f]));
   const others = OTHER_KEYS.map((key) => p.folders.find((f) => f.key === key)).filter((f): f is FolderDto => f !== undefined && !f.locked);
   if (p.lists.length === 0 && others.length === 0) return null;
+  const accent = p.folders.find((f) => f.key === 'objetivos')?.color;
 
   const openList = (list: HomeList) => {
     const folder = byId.get(list.folderId);
@@ -125,7 +126,7 @@ export function GoalSection(p: GoalSectionProps) {
   };
 
   const otherTerms = others.length > 0 && (
-    <div className="gcard">
+    <div className="gcard" style={{ ['--a' as string]: accent }}>
       <h3 className="pb-2.5 text-[17px] font-bold tracking-tight">Otros plazos</h3>
       <div className="flex flex-wrap gap-2">
         {others.map((f) => (
@@ -143,7 +144,12 @@ export function GoalSection(p: GoalSectionProps) {
     const quiet = p.lists.filter((l) => !shown.includes(l));
     return (
       <section aria-label="Objetivos" className="pb-5">
-        <h2 className="pb-2 text-[13px] font-medium text-muted">Objetivos</h2>
+        <div className="flex items-baseline justify-between gap-3 pb-2">
+          <h2 className="text-[17px] font-bold tracking-tight">Objetivos</h2>
+          <button type="button" className="text-[13px] text-muted underline underline-offset-2" onClick={() => p.onOpenKey('objetivos')}>
+            Ver todos
+          </button>
+        </div>
         <div className="flex flex-col gap-2.5">
           {shown.map((list) => {
             const isOpen = open[list.key] === true;
@@ -174,7 +180,7 @@ export function GoalSection(p: GoalSectionProps) {
             );
           })}
           {quiet.length > 0 && (
-            <div className="gcard">
+            <div className="gcard" style={{ ['--a' as string]: accent }}>
               <h3 className="pb-2.5 text-[15px] font-bold tracking-tight">Sin objetivos todavía</h3>
               <div className="flex flex-wrap gap-2">
                 {quiet.map((list) => (

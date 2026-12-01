@@ -71,11 +71,26 @@ function BigInput({ onSubmit }: { onSubmit: (body: string) => void }) {
 }
 
 export function Home(p: HomeProps) {
-  const roots = p.folders.filter((f) => f.parentId === null).sort((a, b) => a.position - b.position);
+  const roots = p.folders.filter((f) => f.parentId === null && f.key !== 'objetivos').sort((a, b) => a.position - b.position);
+  const accent = p.folders.find((f) => f.key === 'objetivos')?.color ?? '#2FA866';
   const unfiled = p.stats?.unfiled ?? 0;
   const goals = p.home?.goals ?? { done: 0, total: 0 };
   const lists = p.home?.lists ?? [];
   const date = longDate(p.now);
+  const summary =
+    goals.total === 0
+      ? null
+      : goals.done === goals.total
+        ? goals.total === 1
+          ? 'Completaste tu objetivo de hoy.'
+          : `Completaste los ${goals.total} objetivos de hoy.`
+        : `${goals.done} de ${goals.total} objetivos de hoy`;
+  const hero = (size: string) => (
+    <div style={{ ['--a' as string]: accent }}>
+      <p className={`ink font-bold tracking-tight ${size}`}>{date}</p>
+      {summary && <p className="pt-1 text-[14px] text-muted">{summary}</p>}
+    </div>
+  );
 
   const lockIcon = (f: FolderDto, size: number) =>
     f.hasPassword ? f.locked ? <IconLock width={size} height={size} /> : <IconUnlock width={size} height={size} /> : null;
@@ -99,8 +114,8 @@ export function Home(p: HomeProps) {
       <>
         <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto p-5 ${p.fade ? 'vfade' : ''}`}>
           <h1 className="sr-only">Inicio</h1>
-          <span className="text-[13px] text-muted">{date}</span>
-          <div className="pt-3">{goalSection}</div>
+          {hero('text-[26px] leading-tight')}
+          <div className="pt-5">{goalSection}</div>
           <div className="grid grid-cols-2 gap-3">
             {roots.map((f) => (
               <button key={f.id} type="button" className="mc tint" style={{ ['--a' as string]: f.color }} onClick={() => p.onFolder(f)}>
@@ -110,7 +125,7 @@ export function Home(p: HomeProps) {
                   </span>
                   <span className="ink flex items-center gap-1.5 pt-0.5 text-[13px] font-medium">
                     {lockIcon(f, 13)}
-                    {f.locked ? null : f.key === 'objetivos' && goals.total > 0 ? `${goals.done}/${goals.total}` : f.count}
+                    {f.locked ? null : f.count}
                   </span>
                 </span>
                 <span className="hn ink">{f.name}</span>
@@ -169,7 +184,7 @@ export function Home(p: HomeProps) {
   return (
     <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto px-12 pt-9 pb-14 ${p.fade ? 'vfade' : ''}`}>
       <h1 className="sr-only">Inicio</h1>
-      <div className="pb-5 text-[13px] text-muted">{date}</div>
+      <div className="pb-7">{hero('text-[32px] leading-tight')}</div>
 
       {goalSection}
 

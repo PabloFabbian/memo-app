@@ -687,8 +687,8 @@ dialog {
     flex-direction: column;
     min-width: 0;
     padding: 14px 16px;
-    background: var(--bg);
-    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--a, var(--bg)) calc(var(--tint-pct) * 0.55), var(--bg));
+    border: 1px solid color-mix(in srgb, var(--a, var(--line)) 24%, var(--line));
     border-radius: var(--r);
   }
   @media (min-width: 768px) {
@@ -721,7 +721,7 @@ dialog {
     border-radius: var(--rc);
   }
   button.gi:hover {
-    background: var(--surface);
+    background: color-mix(in srgb, var(--a, var(--fg)) 9%, transparent);
   }
   .gi[aria-checked='true'] .cb {
     background: var(--btn-bg);
