@@ -84,7 +84,7 @@ export function Sidebar(p: SidebarProps) {
 
   return (
     <nav aria-label="Principal" data-collapsed={collapsed} className="flex h-full min-h-0 flex-col gap-3 px-3.5 pt-5 pb-5">
-      <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto">
+      <div className="scroll-hidden flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto">
         <div className="flex flex-col gap-0.5">
           <Nav label="Inicio" collapsed={collapsed} className="ni" aria-current={p.atHome || (inGoals && !p.unfiled && !kids.some((k) => k.id === p.folderId))} onClick={p.onHome}>
             <span className={slot}>
