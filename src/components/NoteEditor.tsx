@@ -39,7 +39,8 @@ interface EditorProps {
   onChanged: (note: NoteDto) => void;
 }
 
-const MAX_RECORD_SECONDS = 480;
+const MAX_RECORD_SECONDS = 1800;
+const RECORD_BITS_PER_SECOND = 510000;
 
 function failure(e: unknown, fallback: string, tooLarge = `El audio supera ${AUDIO_MAX_LABEL}.`): string {
   if (e instanceof NetworkError) return 'Sin conexión. Probá de nuevo cuando vuelva.';
@@ -294,14 +295,14 @@ function AudioField({
     if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) return setError('Este navegador no permite grabar. Podés subir un archivo.');
     let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 2, sampleRate: 48000, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     } catch {
       return setError('No se pudo usar el micrófono. Revisá el permiso del navegador.');
     }
     if (!alive.current) return stream.getTracks().forEach((t) => t.stop());
     const name = `Grabación ${kept + 1}`;
     const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm'].find((m) => MediaRecorder.isTypeSupported(m));
-    const recorder = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 48000 });
+    const recorder = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: RECORD_BITS_PER_SECOND });
     const chunks: Blob[] = [];
     const started = Date.now();
     let size = 0;

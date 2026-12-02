@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { audioBlobKind } from '@/lib/audios';
+import { AUDIO_READ_BYTES } from '@/lib/song';
 import { asInt, fail, unlockedSet } from '@/lib/http';
 import { parseRange } from '@/lib/range';
 import { RepoError, getAudio, readBlobRange } from '@/lib/repo';
@@ -20,12 +21,14 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       const range = parseRange(req.headers.get('range'), source.size);
       const base = { 'content-type': source.mime, 'cache-control': CACHE, 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff' };
       if (range === 'unsatisfiable') return new NextResponse(null, { status: 416, headers: { ...base, 'content-range': `bytes */${source.size}` } });
-      const [start, end] = range ?? [0, source.size - 1];
+      const [start, wanted] = range ?? [0, source.size - 1];
+      const end = Math.min(wanted, start + AUDIO_READ_BYTES - 1);
+      const partial = range !== null || end < source.size - 1;
       const chunk = await readBlobRange(id, audioBlobKind(source.audioId), start, end);
       if (!chunk) throw new RepoError('not_found', 'audio');
       const headers = new Headers({ ...base, 'content-length': String(chunk.length) });
-      if (range) headers.set('content-range', `bytes ${start}-${end}/${source.size}`);
-      return new NextResponse(new Uint8Array(chunk), { status: range ? 206 : 200, headers });
+      if (partial) headers.set('content-range', `bytes ${start}-${end}/${source.size}`);
+      return new NextResponse(new Uint8Array(chunk), { status: partial ? 206 : 200, headers });
     }
 
     const upstream = await openVoice(source.fileId, req.headers.get('range'));

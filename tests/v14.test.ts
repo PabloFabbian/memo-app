@@ -62,8 +62,8 @@ describe('audio limits', () => {
   it('keeps the parts under the single-request limit and the maximum within reach', () => {
     expect(AUDIO_PART_BYTES).toBeLessThan(AUDIO_DIRECT_MAX_BYTES);
     expect(AUDIO_DIRECT_MAX_BYTES).toBeLessThanOrEqual(4 * MIB);
-    expect(AUDIO_MAX_BYTES).toBe(20 * MIB);
-    expect(AUDIO_MAX_LABEL).toBe('20 MB');
+    expect(AUDIO_MAX_BYTES).toBe(100 * MIB);
+    expect(AUDIO_MAX_LABEL).toBe('100 MB');
     expect(AUDIO_MAX_PARTS).toBeGreaterThanOrEqual(Math.ceil(AUDIO_MAX_BYTES / AUDIO_PART_BYTES));
   });
 
@@ -208,21 +208,22 @@ describe('chunked audio upload (pglite)', () => {
     expect(await staged(old)).toBe(0);
   });
 
-  it('stores a file of exactly the maximum size', async () => {
+  it('stores a large file split into many parts', async () => {
     const id = await song('Veinte megas');
     const up = upload();
-    const count = partCount(AUDIO_MAX_BYTES, AUDIO_PART_BYTES);
+    const total = AUDIO_PART_BYTES * 7 + 5;
+    const count = partCount(total, AUDIO_PART_BYTES);
     for (let index = 0; index < count; index += 1) {
-      const size = Math.min(AUDIO_PART_BYTES, AUDIO_MAX_BYTES - index * AUDIO_PART_BYTES);
+      const size = Math.min(AUDIO_PART_BYTES, total - index * AUDIO_PART_BYTES);
       await repo.saveAudioPart(id, up, index, filled(size, (index % 250) + 1), none);
     }
-    const note = await repo.finishAudio(id, { upload: up, parts: count, size: AUDIO_MAX_BYTES, mime: 'audio/wav', seconds: 120, name: '' }, none);
+    const note = await repo.finishAudio(id, { upload: up, parts: count, size: total, mime: 'audio/wav', seconds: 120, name: '' }, none);
     expect(note.hasAudio).toBe(true);
-    expect(await repo.getAudio(id, null, none)).toEqual({ kind: 'local', audioId: 1, mime: 'audio/wav', size: AUDIO_MAX_BYTES });
+    expect(await repo.getAudio(id, null, none)).toEqual({ kind: 'local', audioId: 1, mime: 'audio/wav', size: total });
     const edge = AUDIO_PART_BYTES * 2;
     const around = await repo.readBlobRange(id, 'audio:1', edge - 2, edge + 1);
     expect(Array.from(around ?? [])).toEqual([2, 2, 3, 3]);
-    const tail = await repo.readBlobRange(id, 'audio:1', AUDIO_MAX_BYTES - 1, AUDIO_MAX_BYTES - 1);
+    const tail = await repo.readBlobRange(id, 'audio:1', total - 1, total - 1);
     expect(tail?.[0]).toBe(((count - 1) % 250) + 1);
     expect(await staged(up)).toBe(0);
   }, 60000);

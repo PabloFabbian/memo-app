@@ -10,8 +10,9 @@ export interface SongFields {
 export const SONG_MAX = { title: 120, chords: 2000, lyrics: 16000 } as const;
 export const AUDIO_DIRECT_MAX_BYTES = 4 * 1024 * 1024;
 export const AUDIO_PART_BYTES = 3 * 1024 * 1024;
-export const AUDIO_MAX_BYTES = 20 * 1024 * 1024;
-export const AUDIO_MAX_LABEL = '20 MB';
+export const AUDIO_MAX_BYTES = 100 * 1024 * 1024;
+export const AUDIO_MAX_LABEL = '100 MB';
+export const AUDIO_READ_BYTES = 3 * 1024 * 1024;
 export const AUDIO_MAX_PARTS = Math.ceil(AUDIO_MAX_BYTES / AUDIO_PART_BYTES) + 1;
 export const AUDIO_UPLOAD_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
