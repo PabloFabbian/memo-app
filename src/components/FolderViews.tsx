@@ -14,7 +14,7 @@ import { Inline, Rich } from './Rich';
 import { PlayBar, PlayButton, useSongPlayer } from './SongPlayer';
 import { SwipeRow } from './SwipeRow';
 
-export type FolderKind = 'links' | 'musica' | 'medico' | 'frases' | 'psicologa' | 'eventos' | 'redes' | 'proyectos';
+export type FolderKind = 'links' | 'musica' | 'medico' | 'frases' | 'psicologa' | 'eventos' | 'redes' | 'proyectos' | 'gastos';
 
 function underProyectos(folder: FolderDto, folders: FolderDto[]): boolean {
   let cursor: FolderDto | undefined = folder;
@@ -39,6 +39,7 @@ export function folderKind(folder: FolderDto | null | undefined, folders: Folder
   if (key === 'medico' || key.startsWith('medico.')) return 'medico';
   if (key === 'redes' || key.startsWith('redes.')) return 'redes';
   if (key === 'proyectos') return 'proyectos';
+  if (key === 'gastos') return 'gastos';
   return null;
 }
 

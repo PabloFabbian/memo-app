@@ -20,6 +20,7 @@ import { folderKind, MedicoView, MusicaView, type NotePatch } from './FolderView
 import { GoogleDialog } from './GoogleDialog';
 import { LinksView } from './LinksView';
 import { LockedScreen } from './LockedScreen';
+import { GastosView } from './GastosView';
 import { ProyectosView } from './ProyectosView';
 import { RedesView } from './RedesView';
 import { EventosView, folderPath, FrasesView, PsicologaView } from './SectionViews';
@@ -1413,6 +1414,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                   return <RedesView {...props} />;
                 case 'proyectos':
                   return <ProyectosView {...props} />;
+                case 'gastos':
+                  return <GastosView {...props} />;
                 default:
                   return <MedicoView {...props} />;
               }

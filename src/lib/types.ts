@@ -228,3 +228,5 @@ export interface GcalTestDto {
   calendarName: string | null;
   access: GcalAccess | null;
 }
+
+export type { ExpenseDto, GastosDto } from './gastos';

@@ -344,7 +344,7 @@ describe('schema and seed', () => {
   });
 
   it('seeds the section last, with its accent', () => {
-    const last = SEED_FOLDERS[SEED_FOLDERS.length - 1];
+    const last = SEED_FOLDERS[SEED_FOLDERS.length - 2];
     expect(last).toMatchObject({ key: 'proyectos', name: 'Proyectos', color: '#7BAF1E' });
     expect(last.parent).toBeUndefined();
     expect(new Set(SEED_FOLDERS.map((f) => f.key)).size).toBe(SEED_FOLDERS.length);
@@ -389,7 +389,7 @@ describe('Proyectos (pglite)', () => {
     expect(folders.filter((f) => f.key === 'proyectos')).toHaveLength(1);
     expect(root.color).toBe('#7BAF1E');
     const roots = folders.filter((f) => f.parentId === null).sort((a, b) => a.position - b.position || a.id - b.id);
-    expect(roots[roots.length - 1].id).toBe(root.id);
+    expect(roots[roots.length - 2].id).toBe(root.id);
   });
 
   it('creates clients that take the section accent', () => {
@@ -675,7 +675,7 @@ describe('upgrade of an existing database (pglite)', () => {
     expect(roots).toHaveLength(1);
     expect(roots[0]).toMatchObject({ parentId: null, color: '#7BAF1E', name: 'Proyectos' });
     const top = folders.filter((f) => f.parentId === null).sort((a, b) => a.position - b.position || a.id - b.id);
-    expect(top.slice(-2).map((f) => f.key)).toEqual(['redes', 'proyectos']);
+    expect(top.slice(-3).map((f) => f.key)).toEqual(['redes', 'proyectos', 'gastos']);
     expect(Number((await query('SELECT count(*)::int AS n FROM note_docs'))[0].n)).toBe(0);
   });
 

@@ -801,7 +801,7 @@ dialog {
   color: inherit;
 }
 
-:is(.pill, .tab, .mc, .cb, .gi, .btn-dark, .btn-dash, .btn-line, .roundbtn, .more, .ft, .lkc, .ni):active:not(:disabled) {
+:is(.pill, .tab, .mc, .cb, .gi, .btn-dark, .btn-dash, .btn-line, .roundbtn, .more, .ft, .lkc, .ni, .gxm):active:not(:disabled) {
   opacity: 0.72;
 }
 
@@ -1483,5 +1483,91 @@ dialog {
       opacity 0.12s,
       background-color 0.12s,
       border-color 0.12s;
+  }
+}
+
+@layer components {
+  .gxt {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 68px;
+    border-radius: var(--r);
+    color: var(--fg);
+  }
+  .gxp {
+    background: var(--surface);
+    border: 1px dashed var(--line-strong);
+  }
+  .gxm {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+    padding: 10px 40px 10px 12px;
+    text-align: left;
+    border-radius: inherit;
+  }
+  .gxe {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    color: var(--muted);
+  }
+  .gxe:hover {
+    background: var(--bg);
+    color: var(--fg);
+  }
+  .gxn {
+    align-items: center;
+    justify-content: center;
+    flex-direction: row;
+    gap: 8px;
+    border: 2px dashed var(--line-strong);
+    font-size: 14px;
+    font-weight: 500;
+    transition: border-color 0.2s;
+  }
+  .gxn:hover:not(:disabled),
+  .gxn:focus-visible {
+    border-color: var(--fg);
+  }
+  .gxn:disabled {
+    opacity: 0.4;
+  }
+  .gxcur {
+    padding: 0 14px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .gxcur[aria-checked='true'] {
+    background: var(--btn-bg);
+    color: var(--btn-fg);
+  }
+  .gxsw {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 0 1px var(--line-strong);
+  }
+  .gxsw[data-on='true'] {
+    box-shadow: 0 0 0 2px var(--fg);
+  }
+  .gxerr {
+    font-size: 13px;
+    color: var(--danger);
+  }
+  .gxdel {
+    color: var(--danger);
+    border-color: var(--danger);
   }
 }

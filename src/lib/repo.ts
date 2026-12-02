@@ -2,6 +2,7 @@ import { folderMode, isAside, lockedIds, scopeIds, subtreeIds, type FolderAccess
 import { AUDIO_MAX_COUNT, audioBlobKind, cleanAudioName, parseAudios, publicAudio } from './audios';
 import { classify, customClientId, customCollectionId, customDisciplineId, type Classified } from './classify';
 import { parseEvent } from './events';
+import { cleanColor, cleanPayUrl, EXPENSE_LIMIT, EXPENSE_NAME_MAX, INCOME_SETTING, isCurrency, parseAmount, parseDay, type ExpenseDto, type ExpenseInput, type GastosDto } from './gastos';
 import { REFLECTION_MAX } from './phrase';
 import { BRIEF_MAX, DEFAULT_PROMPT, normalizeDocText, parseHeldOn, PROMPT_SETTING, TEMPLATE_MAX, TRANSCRIPT_MAX, type DocBrief, type DocDto, type DocSummary, type PromptTemplateDto } from './proyectos';
 import { isPlatform, METRIC_LIMIT, parseMetricDay, parseMetricValue } from './redes';
@@ -1288,4 +1289,91 @@ export async function objetivos(unlocked: ReadonlySet<number>, now: Date = new D
       return { ...d, label: dayLabel(fromLocal(y, m, dd), now), complete: d.done === d.total };
     });
   return { lists, week, streak, today: picks, history, completed: history.filter((d) => d.complete).length };
+}
+
+function toExpense(r: Row): ExpenseDto {
+  return {
+    id: Number(r.id),
+    name: String(r.name),
+    amount: Number(r.amount),
+    currency: isCurrency(r.currency) ? r.currency : 'ARS',
+    day: r.day === null ? null : Number(r.day),
+    url: String(r.url),
+    color: String(r.color),
+    paused: Boolean(r.paused),
+  };
+}
+
+async function assertGastos(unlocked: ReadonlySet<number>): Promise<void> {
+  const folders = await loadFolders();
+  const folder = folders.find((f) => f.key === 'gastos');
+  if (!folder) throw new RepoError('not_found', 'folder');
+  if (lockedIds(folders, unlocked).has(folder.id)) throw new RepoError('locked', 'folder is locked');
+}
+
+async function readGastos(): Promise<GastosDto> {
+  const rows = await query('SELECT id, name, amount, currency, day, url, color, paused FROM expenses ORDER BY id ASC');
+  const stored = await getSetting(INCOME_SETTING);
+  const income = stored === null ? null : parseAmount(stored);
+  return { expenses: rows.map(toExpense), income: income !== null && income > 0 ? income : null };
+}
+
+export async function listGastos(unlocked: ReadonlySet<number>): Promise<GastosDto> {
+  await assertGastos(unlocked);
+  return readGastos();
+}
+
+function expenseInput(raw: Record<string, unknown>, base: ExpenseInput | null): ExpenseInput {
+  const name = raw.name === undefined && base ? base.name : typeof raw.name === 'string' ? raw.name.trim().replace(/\s+/g, ' ') : '';
+  if (name === '' || name.length > EXPENSE_NAME_MAX) throw new RepoError('invalid', 'name');
+  const amount = raw.amount === undefined && base ? base.amount : parseAmount(raw.amount);
+  if (amount === null) throw new RepoError('invalid', 'amount');
+  const currency = raw.currency === undefined && base ? base.currency : raw.currency;
+  if (!isCurrency(currency)) throw new RepoError('invalid', 'currency');
+  const day = raw.day === undefined && base ? base.day : parseDay(raw.day);
+  if (day === undefined) throw new RepoError('invalid', 'day');
+  const url = raw.url === undefined && base ? base.url : cleanPayUrl(raw.url);
+  if (url === null) throw new RepoError('invalid', 'url');
+  const color = raw.color === undefined && base ? base.color : cleanColor(raw.color);
+  if (color === null) throw new RepoError('invalid', 'color');
+  const paused = raw.paused === undefined && base ? base.paused : raw.paused === true;
+  return { name, amount, currency, day, url, color, paused };
+}
+
+export async function createExpense(raw: Record<string, unknown>, unlocked: ReadonlySet<number>): Promise<GastosDto> {
+  await assertGastos(unlocked);
+  const input = expenseInput(raw, null);
+  const count = await query('SELECT count(*)::int AS n FROM expenses');
+  if (Number(count[0].n) >= EXPENSE_LIMIT) throw new RepoError('too_large', 'too many expenses');
+  await query('INSERT INTO expenses (name, amount, currency, day, url, color, paused) VALUES ($1, $2, $3, $4, $5, $6, $7)', [input.name, input.amount, input.currency, input.day, input.url, input.color, input.paused]);
+  return readGastos();
+}
+
+export async function updateExpense(id: number, raw: Record<string, unknown>, unlocked: ReadonlySet<number>): Promise<GastosDto> {
+  await assertGastos(unlocked);
+  const found = await query('SELECT id, name, amount, currency, day, url, color, paused FROM expenses WHERE id = $1', [id]);
+  if (!found[0]) throw new RepoError('not_found', 'expense');
+  const { id: _id, ...base } = toExpense(found[0]);
+  const input = expenseInput(raw, base);
+  await query('UPDATE expenses SET name = $1, amount = $2, currency = $3, day = $4, url = $5, color = $6, paused = $7 WHERE id = $8', [input.name, input.amount, input.currency, input.day, input.url, input.color, input.paused, id]);
+  return readGastos();
+}
+
+export async function deleteExpense(id: number, unlocked: ReadonlySet<number>): Promise<GastosDto> {
+  await assertGastos(unlocked);
+  const rows = await query('DELETE FROM expenses WHERE id = $1 RETURNING id', [id]);
+  if (!rows[0]) throw new RepoError('not_found', 'expense');
+  return readGastos();
+}
+
+export async function setIncome(value: unknown, unlocked: ReadonlySet<number>): Promise<GastosDto> {
+  await assertGastos(unlocked);
+  if (value === null || value === '' || value === 0) {
+    await query('DELETE FROM settings WHERE key = $1', [INCOME_SETTING]);
+    return readGastos();
+  }
+  const amount = parseAmount(value);
+  if (amount === null) throw new RepoError('invalid', 'income');
+  await setSetting(INCOME_SETTING, String(amount));
+  return readGastos();
 }

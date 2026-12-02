@@ -1,4 +1,5 @@
 import { AUDIO_DIRECT_MAX_BYTES, AUDIO_PART_BYTES, type SongFields } from '../song';
+import type { ExpenseInput, GastosDto } from '../gastos';
 import type { DocBrief, DocDto, DocPatch, DocSummary, PromptTemplateDto } from '../proyectos';
 import type { CreateResult, EntriesDto, EntryDto, GcalDto, GcalSyncDto, GcalTestDto, MetricDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto, TodayDto } from '../types';
 
@@ -280,3 +281,9 @@ export const fetchBriefs = (folderId: number) => request<{ docs: DocBrief[] }>(`
 export const fetchPromptTemplate = () => request<PromptTemplateDto>('/api/proyectos/prompt');
 
 export const savePromptTemplate = (template: string) => request<PromptTemplateDto>('/api/proyectos/prompt', { method: 'PUT', body: JSON.stringify({ template }) });
+
+export const getGastos = () => request<GastosDto>('/api/gastos');
+export const addExpense = (input: Partial<ExpenseInput>) => request<GastosDto>('/api/gastos', { method: 'POST', body: JSON.stringify(input) });
+export const saveExpense = (id: number, input: Partial<ExpenseInput>) => request<GastosDto>(`/api/gastos/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
+export const removeExpense = (id: number) => request<GastosDto>(`/api/gastos/${id}`, { method: 'DELETE' });
+export const saveIncome = (income: number | null) => request<GastosDto>('/api/gastos/income', { method: 'PUT', body: JSON.stringify({ income }) });

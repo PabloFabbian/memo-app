@@ -1,5 +1,5 @@
 import type { SVGProps } from 'react';
-import { IconBriefcase, IconCalendar, IconChat, IconClipboard, IconFolder, IconLink, IconMusic, IconQuote, IconShare, IconTarget } from './icons';
+import { IconBriefcase, IconCalendar, IconChat, IconClipboard, IconFolder, IconLink, IconMusic, IconQuote, IconShare, IconTarget, IconWallet } from './icons';
 
 const MAP: Record<string, (p: SVGProps<SVGSVGElement>) => React.JSX.Element> = {
   psicologa: IconChat,
@@ -11,6 +11,7 @@ const MAP: Record<string, (p: SVGProps<SVGSVGElement>) => React.JSX.Element> = {
   medico: IconBriefcase,
   redes: IconShare,
   proyectos: IconClipboard,
+  gastos: IconWallet,
 };
 
 export function FolderIcon({ folderKey, ...rest }: { folderKey: string | null } & SVGProps<SVGSVGElement>) {

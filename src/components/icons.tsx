@@ -253,3 +253,10 @@ export const IconTrash = (p: SVGProps<SVGSVGElement>) => (
     <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5" />
   </Svg>
 );
+export const IconWallet = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18a1 1 0 0 1 1 1v2" />
+    <path d="M4 7.5V17a2 2 0 0 0 2 2h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 1 4 7.5z" />
+    <circle cx="15.5" cy="13.5" r="1.2" />
+  </Svg>
+);

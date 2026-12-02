@@ -263,4 +263,21 @@ export const MIGRATIONS: string[][] = [
     )`,
     `CREATE INDEX IF NOT EXISTS goal_picks_day_idx ON goal_picks (day DESC)`,
   ],
+  [
+    `INSERT INTO folders (parent_id, key, name, color, position)
+     SELECT NULL, 'gastos', 'Gastos', '#E8833A', 1
+     WHERE EXISTS (SELECT 1 FROM settings WHERE key = 'seeded')
+     ON CONFLICT (key) DO NOTHING`,
+    `CREATE TABLE IF NOT EXISTS expenses (
+      id serial PRIMARY KEY,
+      name text NOT NULL,
+      amount numeric(16,2) NOT NULL DEFAULT 0,
+      currency text NOT NULL DEFAULT 'ARS',
+      day integer,
+      url text NOT NULL DEFAULT '',
+      color text NOT NULL DEFAULT '',
+      paused boolean NOT NULL DEFAULT false,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`,
+  ],
 ];
