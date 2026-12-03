@@ -5,13 +5,15 @@ import { inkOn } from '@/lib/color';
 import { stripMarks } from '@/lib/format';
 import { AUDIO_ACCEPT } from '@/lib/audioFile';
 import { audioCount, audioLabel, audioUrl } from '@/lib/audios';
-import { chordRows, songOfNote, songTitle, type SongFields } from '@/lib/song';
+import { chordCells, chordRows, songOfNote, songTitle, type SongFields } from '@/lib/song';
+import { normalize } from '@/lib/text';
 import { eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
 import type { FolderDto, GcalDto, NoteDto } from '@/lib/types';
 import { BarrasPanel } from './Barras';
 import { IconBack, IconBriefcase, IconCheck, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconUpload } from './icons';
 import { Inline, Rich } from './Rich';
 import { PlayBar, PlayButton, useSongPlayer } from './SongPlayer';
+import { Stars } from './Stars';
 import { SwipeRow } from './SwipeRow';
 
 export type FolderKind = 'links' | 'musica' | 'medico' | 'frases' | 'psicologa' | 'eventos' | 'redes' | 'proyectos' | 'gastos';
@@ -44,6 +46,7 @@ export function folderKind(folder: FolderDto | null | undefined, folders: Folder
 }
 
 export type NotePatch = {
+  song?: SongFields;
   done?: boolean;
   body?: string;
   eventAt?: string;
@@ -91,7 +94,39 @@ export interface FolderViewProps {
 const firstLine = (text: string) => text.split('\n')[0];
 export const rowBorder = 'border-b border-line last:border-b-0';
 
-export function Shell(p: { fade: boolean; folder: FolderDto; icon: ReactNode; caption: string; title: string; subtitle: string; action?: ReactNode; onHome: () => void; onSearch: () => void; children: ReactNode }) {
+const OWN_NAVIGATION: readonly FolderKind[] = ['medico', 'links', 'proyectos', 'redes'];
+
+function Subfolders({ folder, folders, onOpen }: { folder: FolderDto; folders: FolderDto[]; onOpen: (folder: FolderDto) => void }) {
+  const kind = folderKind(folder, folders);
+  if (kind && OWN_NAVIGATION.includes(kind)) return null;
+  const own = folders.filter((f) => f.parentId === folder.id && f.key === null).sort((a, b) => a.position - b.position);
+  if (own.length === 0) return null;
+  return (
+    <nav aria-label={`Carpetas de ${folder.name}`} className="scroll-thin -mx-5 mb-5 flex gap-2 overflow-x-auto px-5 md:mx-0 md:flex-wrap md:px-0">
+      {own.map((f) => (
+        <button key={f.id} type="button" className="btn-line flex-none gap-2" onClick={() => onOpen(f)}>
+          {f.name}
+          {!f.locked && <span className="text-[13px] opacity-70">{f.count}</span>}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+export function Shell(p: {
+  fade: boolean;
+  folder: FolderDto;
+  folders?: FolderDto[];
+  icon: ReactNode;
+  caption: string;
+  title: string;
+  subtitle: string;
+  action?: ReactNode;
+  onHome: () => void;
+  onSearch: () => void;
+  onOpenFolder?: (folder: FolderDto) => void;
+  children: ReactNode;
+}) {
   return (
     <div className={`sec scroll-thin min-h-0 flex-1 overflow-y-auto ${p.fade ? 'vfade' : ''}`} style={{ ['--a' as string]: p.folder.color, ['--a-fg' as string]: inkOn(p.folder.color) }}>
       <header className="sec-top flex items-center gap-2 px-3 pt-[env(safe-area-inset-top)] md:hidden" style={{ minHeight: 56 }}>
@@ -116,7 +151,10 @@ export function Shell(p: { fade: boolean; folder: FolderDto; icon: ReactNode; ca
           {p.action}
         </div>
       </div>
-      <div className="px-5 pb-10 md:px-12 md:pt-8 md:pb-14">{p.children}</div>
+      <div className="px-5 pb-10 md:px-12 md:pt-8 md:pb-14">
+        {p.folders && p.onOpenFolder && <Subfolders folder={p.folder} folders={p.folders} onOpen={p.onOpenFolder} />}
+        {p.children}
+      </div>
     </div>
   );
 }
@@ -439,6 +477,7 @@ interface Song {
   fields: SongFields;
   title: string;
   caption: string;
+  rating: number;
 }
 
 function songOf(note: NoteDto, index: number): Song {
@@ -447,7 +486,17 @@ function songOf(note: NoteDto, index: number): Song {
   const chords = chordRows(fields.chords).flat();
   const title = songTitle(fields, index);
   const parts = [chords.length > 0 ? chords.slice(0, 5).join(' ') : lyric ? 'solo letra' : '', note.audios.length > 1 ? audioCount(note.audios.length) : note.hasAudio ? 'con audio' : ''].filter(Boolean);
-  return { note, fields, title, caption: parts.join(' · ') || 'canción' };
+  return { note, fields, title, caption: parts.join(' · ') || 'canción', rating: fields.rating ?? 0 };
+}
+
+const SNIPPET_MAX = 64;
+
+function lyricHit(song: Song, needle: string): string | null {
+  if (normalize(song.title).includes(needle)) return null;
+  const line = song.fields.lyrics.split('\n').find((l) => normalize(l).includes(needle));
+  if (!line) return null;
+  const text = stripMarks(line).trim();
+  return text.length > SNIPPET_MAX ? `${text.slice(0, SNIPPET_MAX - 1)}…` : text;
 }
 
 const heading = 'text-[17px] leading-tight font-bold tracking-tight';
@@ -471,7 +520,7 @@ function useRoom(): [RefObject<HTMLDivElement | null>, number] {
 
 const CHORD_COLUMNS = 'grid-cols-[minmax(0,1fr)_6rem] @md/song:grid-cols-[minmax(0,1fr)_9.5rem] @xl/song:grid-cols-[minmax(0,1fr)_13rem] @2xl/song:grid-cols-[minmax(0,1fr)_16rem]';
 
-function SongDetail({ song, onEdit }: { song: Song; onEdit: () => void }) {
+function SongDetail({ song, online, onEdit, onRate }: { song: Song; online: boolean; onEdit: () => void; onRate: (rating: number) => void }) {
   const { note, fields } = song;
   const { audios } = note;
   const [picked, setPicked] = useState<number | null>(null);
@@ -491,12 +540,13 @@ function SongDetail({ song, onEdit }: { song: Song; onEdit: () => void }) {
     autoplay.current = true;
     setPicked(id);
   };
-  const rows = chordRows(fields.chords);
+  const rows = chordCells(fields.chords);
   const hasChords = rows.length > 0;
+  const tonic = chordRows(fields.chords)[0]?.[0];
   const text = `${fields.title}\n${fields.chords}\n${fields.lyrics}`;
   const capo = text.match(/\bcapo\s*(?:en\s*)?(\d{1,2})/i)?.[1];
   const bpm = text.match(/\b(\d{2,3})\s*bpm\b/i)?.[1];
-  const tags = [rows[0]?.[0] ? `Tono ${rows[0][0]}` : null, capo ? `Capo ${capo}` : null, bpm ? `${bpm} bpm` : null].filter((t): t is string => t !== null);
+  const tags = [tonic ? `Tono ${tonic}` : null, fields.fret ? `Traste ${fields.fret}` : capo ? `Capo ${capo}` : null, bpm ? `${bpm} bpm` : null].filter((t): t is string => t !== null);
 
   return (
     <div ref={root} className="@container/song flex min-w-0 flex-col gap-5" style={room > 0 ? { ['--room' as string]: `${room}px` } : undefined}>
@@ -505,15 +555,18 @@ function SongDetail({ song, onEdit }: { song: Song; onEdit: () => void }) {
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className="text-[13px] text-muted">Nombre</span>
             <h2 className={`min-w-0 text-[24px] leading-tight font-bold tracking-[-0.03em] break-words md:text-[28px] ${fields.title ? '' : 'text-faint'}`}>{fields.title || 'Sin nombre'}</h2>
-            {tags.length > 0 && (
-              <div className="flex flex-wrap gap-2 pt-1">
-                {tags.map((t) => (
-                  <span key={t} className="tint ink rounded-[var(--rc)] px-3 py-1.5 text-[13px] font-medium">
-                    {t}
-                  </span>
-                ))}
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
+              <Stars value={song.rating} onChange={onRate} disabled={!online} />
+              {tags.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {tags.map((t) => (
+                    <span key={t} className="tint ink rounded-[var(--rc)] px-3 py-1.5 text-[13px] font-medium">
+                      {t}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
           <div className="flex flex-none items-center gap-2">
             {active && <PlayButton player={player} seconds={active.seconds} label={audios.length > 1 ? audioLabel(active, audios.indexOf(active)) : undefined} />}
@@ -568,12 +621,19 @@ function SongDetail({ song, onEdit }: { song: Song; onEdit: () => void }) {
               <h2 className="text-[14px] leading-tight font-bold tracking-tight @2xl/song:text-[17px]">Acordes</h2>
               <div className="flex flex-col gap-3 @md/song:gap-2.5 @2xl/song:gap-2">
                 {rows.map((row, r) => (
-                  <div key={r} className="flex flex-wrap gap-1 @md/song:gap-1.5">
-                    {row.map((c, i) => (
-                      <span key={i} className="tint ink flex min-w-8 items-center justify-center rounded-[var(--rc)] px-1 py-1.5 text-[15px] font-bold @md/song:min-w-9 @md/song:px-1.5 @2xl/song:min-w-10 @2xl/song:px-2 @2xl/song:py-2 @2xl/song:text-[17px]">
-                        {c}
-                      </span>
-                    ))}
+                  <div key={r} className="flex flex-wrap items-center gap-1 @md/song:gap-1.5">
+                    {row.map((c, i) =>
+                      c.kind === 'chord' ? (
+                        <span key={i} className="tint ink flex min-w-8 items-center justify-center rounded-[var(--rc)] px-1 py-1.5 text-[15px] font-bold @md/song:min-w-9 @md/song:px-1.5 @2xl/song:min-w-10 @2xl/song:px-2 @2xl/song:py-2 @2xl/song:text-[17px]">
+                          {c.text}
+                        </span>
+                      ) : (
+                        <span key={i} className="rep ink">
+                          <span aria-hidden="true">×{c.times}</span>
+                          <span className="sr-only">se repite {c.times} veces</span>
+                        </span>
+                      ),
+                    )}
                   </div>
                 ))}
               </div>
@@ -587,6 +647,9 @@ function SongDetail({ song, onEdit }: { song: Song; onEdit: () => void }) {
 
 export function MusicaView(p: FolderViewProps) {
   const songs = useMemo(() => p.notes.map(songOf), [p.notes]);
+  const [query, setQuery] = useState('');
+  const needle = normalize(query.trim());
+  const visible = useMemo(() => (needle ? songs.filter((s) => normalize(`${s.title}\n${s.fields.lyrics}`).includes(needle)) : songs), [songs, needle]);
   const barras = useMemo(() => p.folders.find((f) => f.key === 'musica.barras') ?? null, [p.folders]);
   const [panel, setPanel] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
@@ -607,6 +670,10 @@ export function MusicaView(p: FolderViewProps) {
       localStorage.setItem(BARRAS_KEY, next ? '1' : '0');
     } catch {}
   };
+
+  useEffect(() => {
+    if (needle && p.hasMore && !p.loadingMore) p.onMore();
+  }, [needle, p.hasMore, p.loadingMore, p.notes.length]);
 
   useEffect(() => {
     if (previousTop.current !== topId) {
@@ -666,14 +733,31 @@ export function MusicaView(p: FolderViewProps) {
         <div className={`grid items-start gap-5 ${panel && barras ? '@4xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
           <div className={`grid min-w-0 items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)] ${panel && barras ? '@4xl:grid-cols-[240px_minmax(0,1fr)]' : ''}`}>
             <nav aria-label="Canciones" className="flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-[var(--r)] border border-line p-3 lg:max-h-[70vh]">
+              {songs.length > 0 && (
+                <label className="relative mb-1.5 block">
+                  <span className="sr-only">Buscar canciones</span>
+                  <IconSearch width={16} height={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint" />
+                  <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por título o letra" autoComplete="off" className="pillinput h-10 pr-3 pl-10 text-[14px] placeholder:text-faint" />
+                </label>
+              )}
               {songs.length === 0 && <Empty loading={p.loading} text="Todavía no hay canciones." />}
-              {songs.map((s) => {
+              {songs.length > 0 && visible.length === 0 && <p className="px-3.5 py-3 text-[14px] text-faint">{p.hasMore ? 'Buscando…' : 'Ninguna canción coincide.'}</p>}
+              {visible.map((s) => {
                 const on = s.note.id === active?.note.id;
+                const hit = needle ? lyricHit(s, needle) : null;
                 return (
                   <SwipeRow key={s.note.clientId} onEdit={() => p.onEdit(s.note)} onDelete={() => p.onDelete(s.note)}>
                     <button type="button" aria-current={on} onClick={() => setSelected(s.note.id)} className={`flex w-full flex-col gap-0.5 rounded-[var(--rc)] px-3.5 py-3 text-left ${on ? 'tint' : 'hover:bg-surface'}`}>
-                      <span className={`truncate text-[16px] ${on ? 'font-bold' : 'font-medium'}`}>{s.title}</span>
-                      <span className="truncate text-[13px] text-muted">{s.caption}</span>
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className={`min-w-0 truncate text-[16px] ${on ? 'font-bold' : 'font-medium'}`}>{s.title}</span>
+                        {s.rating > 0 && (
+                          <span className="ink flex-none text-[12px] font-bold tabular-nums">
+                            <span aria-hidden="true">★ {s.rating}</span>
+                            <span className="sr-only">calificación {s.rating} de 5</span>
+                          </span>
+                        )}
+                      </span>
+                      <span className="truncate text-[13px] text-muted">{hit ?? s.caption}</span>
                     </button>
                   </SwipeRow>
                 );
@@ -681,7 +765,11 @@ export function MusicaView(p: FolderViewProps) {
               <MoreButton p={p} />
             </nav>
 
-            {active ? <SongDetail key={active.note.id} song={active} onEdit={() => p.onEdit(active.note)} /> : <Empty loading={p.loading} text="Elegí o creá una canción." />}
+            {active ? (
+              <SongDetail key={active.note.id} song={active} online={p.online} onEdit={() => p.onEdit(active.note)} onRate={(rating) => p.onPatch(active.note, { song: { ...active.fields, rating } })} />
+            ) : (
+              <Empty loading={p.loading} text="Elegí o creá una canción." />
+            )}
           </div>
           {panel && barras && (
             <div className="sticky bottom-3 z-10 @4xl:top-6 @4xl:bottom-auto">

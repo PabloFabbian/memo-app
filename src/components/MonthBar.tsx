@@ -22,6 +22,7 @@ export function MonthBar({ now, className = '' }: { now: Date; className?: strin
       aria-valuetext={text}
       title={text}
       className={`monthbar ${className}`}
+      style={{ ['--days' as string]: p.days }}
     >
       <span style={{ width: `${p.fraction * 100}%` }} />
     </div>

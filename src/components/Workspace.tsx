@@ -10,6 +10,7 @@ import { clearPageCache, clearSnapshots, newClientId, readOutbox, readSnapshot, 
 import { editorKind } from '@/lib/editor';
 import { reportText } from '@/lib/gcal/messages';
 import { SEED_FOLDERS, UNFILED_COLOR } from '@/lib/seed';
+import { cleanSong } from '@/lib/song';
 import { normalize } from '@/lib/text';
 import { dayKey, dayLabel, formatTime } from '@/lib/time';
 import type { ObjetivosDto, FolderDto, GcalDto, GcalSyncReportDto, GcalTestDto, HomeDto, NoteDto, PickDto, StateDto, StatsDto } from '@/lib/types';
@@ -28,10 +29,10 @@ import { Objetivos } from './Objetivos';
 import { Composer } from './Composer';
 import { FolderDialog } from './FolderDialog';
 import { Home } from './Home';
-import { ImportDialog } from './ImportDialog';
 import { MonthBar, monthSummary } from './MonthBar';
 import { MoveDialog } from './MoveDialog';
 import { NoteEditor, type EditorTarget, type SavedInfo } from './NoteEditor';
+import { QuickNote } from './QuickNote';
 import { NoteRow, type RowActions, type RowColors, type RowNote } from './NoteRow';
 import { Sidebar } from './Sidebar';
 import { ThemePicker } from './ThemePicker';
@@ -145,7 +146,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const burstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [themeOpen, setThemeOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
   const [audioFiles, setAudioFiles] = useState<File[] | null>(null);
   const [shared, setShared] = useState<File[] | null>(null);
   const [googleOpen, setGoogleOpen] = useState(false);
@@ -965,7 +966,11 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     setSearchOpen(true);
   };
 
-  const focusComposer = () => document.querySelector<HTMLElement>('[aria-label="Nueva nota"]')?.focus();
+  const newNote = () => {
+    const field = document.querySelector<HTMLElement>('[aria-label="Nueva nota"]');
+    if (field) field.focus();
+    else setQuickOpen(true);
+  };
 
   const scopeFolder = !view.home && !view.q && !view.filter && !view.unfiled && view.folderId !== null ? (byId.get(view.folderId) ?? null) : null;
   const lockedGate = scopeFolder && (scopeFolder.locked || status === 'locked') ? lockGateFor(scopeFolder) : null;
@@ -1140,9 +1145,10 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
   const patchNote = (note: NoteDto, patch: NotePatch) =>
     mutate(async () => {
-      if (patch.done !== undefined || patch.reviewed !== undefined || patch.reflection !== undefined) {
+      if (patch.song !== undefined || patch.done !== undefined || patch.reviewed !== undefined || patch.reflection !== undefined) {
         replaceNote({
           ...note,
+          ...(patch.song !== undefined ? { song: cleanSong(patch.song) } : {}),
           ...(patch.done !== undefined ? { done: patch.done } : {}),
           ...(patch.reviewed !== undefined ? { reviewed: patch.reviewed } : {}),
           ...(patch.reflection !== undefined ? { reflection: patch.reflection.trim() } : {}),
@@ -1236,8 +1242,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     onFolder: openFolder,
     onNewFolder: () => setFolderDialog({ editing: null, parent: null }),
     onTheme: () => setThemeOpen(true),
-    onImport: () => setImportOpen(true),
-    onGoogle: () => setGoogleOpen(true),
     onLockAll: lockEverything,
     onLogout: logout,
   };
@@ -1261,7 +1265,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
               {syncMark}
               {syncText}
             </span>
-            <button type="button" className="btn-dark" onClick={focusComposer}>
+            <button type="button" className="btn-dark" onClick={newNote}>
               Nueva nota
             </button>
           </div>
@@ -1321,8 +1325,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                 onKey={openKey}
                 onNewFolder={sidebarProps.onNewFolder}
                 onTheme={sidebarProps.onTheme}
-                onImport={sidebarProps.onImport}
-                onGoogle={sidebarProps.onGoogle}
                 onLockAll={lockEverything}
                 onLogout={logout}
               />
@@ -1577,16 +1579,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
       {themeOpen && <ThemePicker onClose={() => setThemeOpen(false)} />}
       {googleOpen && <GoogleDialog gcal={gcal} busy={gcalBusy} now={now} onSave={saveGcal} onSync={syncGcal} onTest={testGcal} onClose={() => setGoogleOpen(false)} />}
-      {importOpen && (
-        <ImportDialog
-          folders={folders}
-          onClose={() => setImportOpen(false)}
-          onDone={() => {
-            touch();
-            void loadFirst(viewRef.current);
-          }}
-        />
-      )}
+      {quickOpen && <QuickNote onClose={() => setQuickOpen(false)} onSubmit={submit} />}
       {audioFiles && <AudioImportDialog appName={appName} files={audioFiles} folderId={folders.find((f) => f.key === 'musica')?.id ?? null} online={online} onClose={() => setAudioFiles(null)} onDone={audioDone} />}
       {folderDialog && (
         <FolderDialog

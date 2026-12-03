@@ -1,7 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { folderKind } from '@/components/FolderViews';
 import { classify, customClientId, customCollectionId, customDisciplineId } from '@/lib/classify';
-import { sidebarKids } from '@/lib/sidebar';
 import type { FolderDto } from '@/lib/types';
 
 process.env.MN_DB = 'pglite';
@@ -43,33 +42,6 @@ const tree: FolderDto[] = [
   folder({ id: 16, key: null, parentId: 15, name: 'Otra' }),
   folder({ id: 17, key: null, parentId: 11, name: 'Dentro de una colección' }),
 ];
-
-describe('sidebar sub-entries', () => {
-  const names = (rootId: number | null) => sidebarKids(tree, rootId).map((f) => f.id);
-
-  it('does not unfold Médico Clínico, neither its built-in nor its own disciplines', () => {
-    expect(names(7)).toEqual([]);
-  });
-
-  it('still hides only the built-in kinds of Objetivos', () => {
-    expect(names(4)).toEqual([6]);
-  });
-
-  it('keeps unfolding the other sections in their own order', () => {
-    expect(names(1)).toEqual([2, 3]);
-    expect(names(10)).toEqual([12, 11]);
-    expect(names(15)).toEqual([16]);
-  });
-
-  it('leaves out the side panel of Música', () => {
-    expect(names(13)).toEqual([]);
-  });
-
-  it('returns nothing without an active section', () => {
-    expect(names(null)).toEqual([]);
-    expect(names(999)).toEqual([]);
-  });
-});
 
 describe('which view a folder gets', () => {
   const kind = (id: number) => folderKind(tree.find((f) => f.id === id), tree);

@@ -10,7 +10,7 @@ import { newClientId } from '@/lib/client/storage';
 import { prepareImage } from '@/lib/client/image';
 import type { EditorKind } from '@/lib/editor';
 import { LINK_MAX } from '@/lib/linkmeta';
-import { AUDIO_MAX_BYTES, AUDIO_MAX_LABEL, cleanSong, isEmptySong, songOfNote } from '@/lib/song';
+import { AUDIO_MAX_BYTES, AUDIO_MAX_LABEL, SONG_FRET_MAX, cleanSong, isEmptySong, songOfNote } from '@/lib/song';
 import { extractUrls } from '@/lib/text';
 import { formatDuration } from '@/lib/time';
 import type { NoteDto } from '@/lib/types';
@@ -18,6 +18,7 @@ import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
 import { IconMic, IconStop, IconTrash, IconUpload } from './icons';
 import { LinkPreviewCard } from './LinkPreviewCard';
 import { PlayBar, PlayButton, useSongPlayer } from './SongPlayer';
+import { Stars } from './Stars';
 
 export interface EditorTarget {
   note: NoteDto | null;
@@ -428,6 +429,8 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
   const [title, setTitle] = useState(initial.title);
   const [lyrics, setLyrics] = useState(initial.lyrics);
   const [chords, setChords] = useState(initial.chords);
+  const [rating, setRating] = useState(initial.rating ?? 0);
+  const [fret, setFret] = useState(initial.fret ? String(initial.fret) : '');
   const [audios, setAudios] = useState<AudioItem[]>(() => savedItems(note));
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(0);
@@ -443,9 +446,9 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
     [],
   );
 
-  const draft = cleanSong({ title, lyrics, chords });
+  const draft = cleanSong({ title, lyrics, chords, rating, fret });
   const audioChanged = audios.some((item) => item.kind === 'new' || item.removed || renamed(item));
-  const fieldsChanged = !note || draft.title !== initial.title || draft.lyrics !== initial.lyrics || draft.chords !== initial.chords;
+  const fieldsChanged = !note || draft.title !== initial.title || draft.lyrics !== initial.lyrics || draft.chords !== initial.chords || (draft.rating ?? 0) !== (initial.rating ?? 0) || (draft.fret ?? 0) !== (initial.fret ?? 0);
   const changed = fieldsChanged || audioChanged;
   const ready = online && !busy && !isEmptySong(draft) && changed;
 
@@ -529,8 +532,30 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
             autoCorrect="off"
             spellCheck={false}
           />
-          <span className="text-[12px] font-normal text-faint">Separalos con espacios. Una línea por parte si querés.</span>
+          <span className="text-[12px] font-normal text-faint">Separalos con espacios. Una línea por parte si querés. Con (x2) o (x3) marcás cuántas veces se repite.</span>
         </label>
+        <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
+          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
+            Traste
+            <input
+              data-plain
+              value={fret}
+              inputMode="numeric"
+              maxLength={2}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, '').slice(0, 2);
+                setFret(digits !== '' && Number(digits) > SONG_FRET_MAX ? String(SONG_FRET_MAX) : digits.replace(/^0+/, ''));
+              }}
+              className={`${fieldClass} w-28`}
+              placeholder="Al aire"
+              autoComplete="off"
+            />
+          </label>
+          <div className="flex flex-col gap-1">
+            <span className="text-[13px] font-medium text-muted">Calificación</span>
+            <Stars value={rating} onChange={setRating} />
+          </div>
+        </div>
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium text-muted">Audios</span>
           <AudioField note={note} items={audios} disabled={busy} onAdd={addAudios} onRename={renameAudio} onRemove={removeAudio} onRestore={restoreAudio} />

@@ -260,3 +260,8 @@ export const IconWallet = (p: SVGProps<SVGSVGElement>) => (
     <circle cx="15.5" cy="13.5" r="1.2" />
   </Svg>
 );
+export const IconStar = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8L12 3.6z" />
+  </Svg>
+);

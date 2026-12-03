@@ -5,9 +5,13 @@ export interface SongFields {
   title: string;
   lyrics: string;
   chords: string;
+  rating?: number;
+  fret?: number;
 }
 
 export const SONG_MAX = { title: 120, chords: 2000, lyrics: 16000 } as const;
+export const SONG_RATING_MAX = 5;
+export const SONG_FRET_MAX = 24;
 export const AUDIO_DIRECT_MAX_BYTES = 4 * 1024 * 1024;
 export const AUDIO_PART_BYTES = 3 * 1024 * 1024;
 export const AUDIO_MAX_BYTES = 100 * 1024 * 1024;
@@ -19,12 +23,24 @@ export const AUDIO_UPLOAD_ID = /^[A-Za-z0-9_-]{8,64}$/;
 const TITLE_GUESS_MAX = 80;
 const unixLines = (text: string) => text.replace(/\r\n?/g, '\n');
 
-export function cleanSong(input: { title?: unknown; lyrics?: unknown; chords?: unknown }): SongFields {
+function boundedInt(value: unknown, max: number): number {
+  const n = typeof value === 'string' && value.trim() !== '' ? Number(value.trim()) : value;
+  return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= max ? n : 0;
+}
+
+export const cleanRating = (value: unknown): number => boundedInt(value, SONG_RATING_MAX);
+export const cleanFret = (value: unknown): number => boundedInt(value, SONG_FRET_MAX);
+
+export function cleanSong(input: { title?: unknown; lyrics?: unknown; chords?: unknown; rating?: unknown; fret?: unknown }): SongFields {
   const text = (value: unknown, max: number) => (typeof value === 'string' ? unixLines(value).trim().slice(0, max) : '');
+  const rating = cleanRating(input.rating);
+  const fret = cleanFret(input.fret);
   return {
     title: text(input.title, SONG_MAX.title).replace(/\s*\n\s*/g, ' '),
     chords: text(input.chords, SONG_MAX.chords),
     lyrics: text(input.lyrics, SONG_MAX.lyrics),
+    ...(rating > 0 ? { rating } : {}),
+    ...(fret > 0 ? { fret } : {}),
   };
 }
 
@@ -65,10 +81,36 @@ export function songOfNote(note: { body: string; song: SongFields | null }): Son
   return note.song ?? songFromBody(note.body);
 }
 
-export function chordRows(text: string): string[][] {
+export type ChordCell = { kind: 'chord'; text: string } | { kind: 'repeat'; times: number };
+
+const REPEAT = /^\(?(?:[xX×](\d{1,2})|(\d{1,2})[xX×])\)?$/;
+
+export function repeatOf(token: string): number | null {
+  const m = token.match(REPEAT);
+  const times = m ? Number(m[1] ?? m[2]) : 0;
+  return times >= 2 ? times : null;
+}
+
+const tightRepeats = (line: string) => line.replace(/\(\s*(?:[xX×]\s*(\d{1,2})|(\d{1,2})\s*[xX×])\s*\)/g, (_all, a, b) => `(x${a ?? b})`);
+
+export function chordCells(text: string): ChordCell[][] {
   return unixLines(text)
     .split('\n')
-    .map((line) => line.split(/[\s,;]+/).filter((token) => token && !/^[-–|/]+$/.test(token)))
+    .map((line) =>
+      tightRepeats(line)
+        .split(/[\s,;]+/)
+        .filter((token) => token && !/^[-–|/]+$/.test(token))
+        .map((token): ChordCell => {
+          const times = repeatOf(token);
+          return times === null ? { kind: 'chord', text: token } : { kind: 'repeat', times };
+        }),
+    )
+    .filter((row) => row.length > 0);
+}
+
+export function chordRows(text: string): string[][] {
+  return chordCells(text)
+    .map((row) => row.flatMap((cell) => (cell.kind === 'chord' ? [cell.text] : [])))
     .filter((row) => row.length > 0);
 }
 
