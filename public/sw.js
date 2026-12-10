@@ -61,6 +61,49 @@ async function receiveShare(request) {
   }
 }
 
+const pickText = (value, fallback) => (typeof value === 'string' && value ? value : fallback);
+
+function tellWindows(message) {
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    for (const client of list) client.postMessage(message);
+    return list;
+  });
+}
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = {};
+  }
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(pickText(data.title, 'Recordatorio'), {
+        body: pickText(data.body, ''),
+        tag: pickText(data.tag, 'reminder'),
+        icon: '/icons/icon-192.png',
+        requireInteraction: true,
+        data: { url: pickText(data.url, '/') },
+      }),
+      tellWindows({ type: 'reminders' }),
+    ]),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(pickText(event.notification.data && event.notification.data.url, '/'), self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const open = list.find((client) => new URL(client.url).origin === self.location.origin);
+      if (!open) return self.clients.openWindow(target);
+      open.postMessage({ type: 'reminders' });
+      return open.focus();
+    }),
+  );
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method === 'POST' && new URL(req.url).pathname === SHARE_PATH) {

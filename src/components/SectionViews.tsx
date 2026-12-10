@@ -160,7 +160,7 @@ export function FrasesView(p: FolderViewProps) {
     const isMoving = moving?.id === n.id;
     const reflection = n.reflection ?? '';
     return (
-      <SwipeRow key={n.clientId} className="rounded-[var(--r)]" onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+      <SwipeRow key={n.clientId} note={n} className="rounded-[var(--r)]" onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
         <article className={`nrise flex min-w-0 flex-col gap-4 rounded-[var(--r)] border p-5 md:p-6 ${isWriting || isMoving ? 'tint' : 'border-line'}`} style={isWriting || isMoving ? { borderColor: 'var(--a)' } : undefined}>
           <p className="m-0 text-[22px] leading-tight font-medium tracking-[-0.02em] break-words md:text-[24px]">
             “<Inline text={unquote(n.body)} />”
@@ -439,7 +439,7 @@ export function PsicologaView(p: FolderViewProps) {
   }
 
   const itemRow = (n: NoteDto) => (
-    <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+    <SwipeRow key={n.clientId} note={n} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
       <div className="flex items-center gap-3.5 py-3">
         <button
           type="button"
@@ -504,7 +504,7 @@ export function PsicologaView(p: FolderViewProps) {
               <ul className="m-0 flex list-none flex-col p-0">
                 {notas.map((n) => (
                   <li key={n.clientId} className={rowBorder}>
-                    <SwipeRow onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+                    <SwipeRow note={n} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
                       <div className="flex items-start gap-3 py-2.5">
                         <span aria-hidden="true" className="dot mt-[9px] h-1.5 w-1.5 flex-none rounded-full" />
                         <div className="min-w-0 flex-1 text-[16px] leading-snug break-words">
@@ -575,7 +575,7 @@ export function PsicologaView(p: FolderViewProps) {
           <div className="flex flex-col gap-3">
             {mensajes.length === 0 && <p className="text-[14px] text-faint">{p.loading ? 'Cargando…' : 'Todavía no hay borradores.'}</p>}
             {mensajes.map((n) => (
-              <SwipeRow key={n.clientId} className="rounded-[var(--rc)]" onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+              <SwipeRow key={n.clientId} note={n} className="rounded-[var(--rc)]" onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
                 <div className="tint flex flex-col gap-3 rounded-[var(--rc)] p-4">
                   <div className="m-0 text-[15px] leading-snug break-words">
                     <Rich text={n.body} />
@@ -842,7 +842,7 @@ export function EventosView(p: FolderViewProps) {
                 <div className="flex flex-col">
                   {todays.map((e) =>
                     e.kind === 'note' ? (
-                      <SwipeRow key={entryKey(e)} className={rowBorder} onEdit={() => setEditing(e)} onDelete={() => p.onDelete(e.note)}>
+                      <SwipeRow key={entryKey(e)} note={e.note} className={rowBorder} onEdit={() => setEditing(e)} onDelete={() => p.onDelete(e.note)}>
                         <div className="flex cursor-pointer items-start gap-3 py-2.5" onClick={(ev) => open(e, ev)}>
                           <span className="pt-[7px]">
                             <Swatch color={e.color} />
@@ -920,7 +920,7 @@ export function EventosView(p: FolderViewProps) {
                   }
                   const where = placeOf(e.note);
                   return (
-                    <SwipeRow key={entryKey(e)} className={rowBorder} onEdit={() => setEditing(e)} onDelete={() => p.onDelete(e.note)}>
+                    <SwipeRow key={entryKey(e)} note={e.note} className={rowBorder} onEdit={() => setEditing(e)} onDelete={() => p.onDelete(e.note)}>
                       <div className="flex cursor-pointer items-start gap-4 py-3.5" onClick={(ev) => open(e, ev)}>
                         {tile}
                         <div className="flex min-w-0 flex-1 flex-col gap-1.5">

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { kickSync } from '@/lib/gcal/kick';
 import { asInt, fail, unlockedSet } from '@/lib/http';
+import { kickReminders } from '@/lib/remindersKick';
 import { loadState } from '@/lib/state';
 
 export const dynamic = 'force-dynamic';
@@ -20,6 +21,7 @@ export async function GET(req: NextRequest) {
       folders: p.get('folders') !== '0',
     });
     kickSync({ due: true });
+    kickReminders();
     return NextResponse.json(state);
   } catch (e) {
     return fail(e);

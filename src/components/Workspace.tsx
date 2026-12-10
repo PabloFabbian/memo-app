@@ -12,6 +12,7 @@ import { editorKind } from '@/lib/editor';
 import { editedEvent, type EventEdit } from '@/lib/events';
 import type { HabitDto, LiveCounts } from '@/lib/habit';
 import { groupLinks, linkedIds, noteAnchor, withNoteLink, withoutNoteLink } from '@/lib/links';
+import { isDue, reminderPreview, reminderWhen, type ReminderDto } from '@/lib/reminders';
 import { reportText } from '@/lib/gcal/messages';
 import { SEED_FOLDERS, UNFILED_COLOR } from '@/lib/seed';
 import { cleanSong } from '@/lib/song';
@@ -38,7 +39,9 @@ import { Home } from './Home';
 import { MonthBar, monthSummary } from './MonthBar';
 import { MoveDialog } from './MoveDialog';
 import { NoteEditor, type EditorTarget, type SavedInfo } from './NoteEditor';
+import { copyText, NoteToolsContext, type NoteTools } from './NoteMenu';
 import { QuickNote } from './QuickNote';
+import { ReminderBanner, ReminderDialog, type ReminderTarget } from './Reminders';
 import { NoteRow, type RowActions, type RowColors, type RowNote } from './NoteRow';
 import { Sidebar } from './Sidebar';
 import { ThemePicker } from './ThemePicker';
@@ -167,6 +170,10 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const [moveTarget, setMoveTarget] = useState<NoteDto | null>(null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  const [reminders, setReminders] = useState<ReminderDto[]>([]);
+  const [reminding, setReminding] = useState<ReminderTarget | null>(null);
+  const [remindBusy, setRemindBusy] = useState(false);
+  const [dueTick, setDueTick] = useState(0);
 
   const previewTried = useRef(new Set<number>());
   const previewWaiting = useRef<NoteDto[]>([]);
@@ -205,6 +212,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
   const linkMap = useMemo(() => groupLinks(links), [links]);
 
+  const reminderOf = useMemo(() => new Map(reminders.map((r) => [r.noteId, r])), [reminders]);
+
   const checklistFolderIds = useMemo(() => new Set(folders.filter((f) => f.key === 'psicologa.ejercicios' || f.key === 'psicologa.temas').map((f) => f.id)), [folders]);
 
   const queued = useMemo(() => {
@@ -218,6 +227,10 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), undo ? 6000 : 3800);
   }, []);
+
+  const tools = useMemo<NoteTools>(() => ({ remind: (n) => setReminding({ noteId: n.id, label: reminderPreview(n.body) }), notify: showToast }), [showToast]);
+
+  const reloadReminders = useCallback(() => api.fetchReminders().then(setReminders).catch(() => {}), []);
 
   const touch = useCallback(() => cache.current.clear(), []);
 
@@ -235,6 +248,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     }
     refreshing.current = true;
     try {
+      void reloadReminders();
       do {
         refreshAgain.current = false;
         const v = viewRef.current;
@@ -247,7 +261,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     } finally {
       refreshing.current = false;
     }
-  }, [applyState]);
+  }, [applyState, reloadReminders]);
 
   const refreshFolders = useCallback(() => api.fetchFolders().then(setFolders).catch(() => {}), []);
 
@@ -510,6 +524,31 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     };
   }, [flush, loadFirst]);
 
+  useEffect(() => {
+    void reloadReminders();
+    const reload = () => {
+      if (document.visibilityState === 'visible') void reloadReminders();
+    };
+    const onMessage = (e: MessageEvent) => {
+      if ((e.data as { type?: string } | null)?.type === 'reminders') void reloadReminders();
+    };
+    document.addEventListener('visibilitychange', reload);
+    window.addEventListener('online', reload);
+    navigator.serviceWorker?.addEventListener('message', onMessage);
+    return () => {
+      document.removeEventListener('visibilitychange', reload);
+      window.removeEventListener('online', reload);
+      navigator.serviceWorker?.removeEventListener('message', onMessage);
+    };
+  }, [reloadReminders]);
+
+  useEffect(() => {
+    const upcoming = reminders.map((r) => Date.parse(r.at)).filter((t) => t > Date.now());
+    if (upcoming.length === 0) return;
+    const timer = setTimeout(() => setDueTick((n) => n + 1), Math.min(Math.min(...upcoming) - Date.now() + 300, 2_000_000_000));
+    return () => clearTimeout(timer);
+  }, [reminders, dueTick]);
+
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -684,6 +723,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       return items.length === l.items.length ? l : { ...l, items, total: Math.max(0, l.total - 1), done: Math.max(0, l.done - (note.done ? 1 : 0)) };
     };
     setNotes((prev) => prev.filter(keep));
+    setReminders((prev) => prev.filter((r) => r.noteId !== note.id));
     setLinks((prev) => prev.filter((l) => l.note.id !== note.id && l.anchor !== noteAnchor(note.id)));
     setGoals((prev) => (prev ? { ...prev, today: removePick(todayOf(prev), note.id), lists: prev.lists.map(shrink) } : prev));
     setHome((prev) =>
@@ -784,6 +824,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     move: (n) => setMoveTarget(n),
     edit: (n) => openEditor(n),
     remove: (n) => void deleteNote(n),
+    copy: (n) => void copyText(n.body).then((ok) => showToast(ok ? 'Nota copiada.' : 'No se pudo copiar.')),
+    remind: tools.remind,
     openFolder: (id) => {
       const f = byId.get(id);
       if (f) openFolder(f);
@@ -835,6 +877,32 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       showToast(song ? 'Canción eliminada.' : 'Nota eliminada.', () => void restoreDeleted(note));
     });
   }
+
+  const saveReminderAt = (target: ReminderTarget, at: Date) =>
+    mutate(async () => {
+      setRemindBusy(true);
+      try {
+        setReminders(await api.saveReminder(target.noteId, at.toISOString()));
+        setReminding(null);
+        showToast(`Recordatorio para ${reminderWhen(at, new Date())}.`);
+      } finally {
+        setRemindBusy(false);
+      }
+    });
+
+  const clearReminderOf = (noteId: number, dialog: boolean) =>
+    mutate(async () => {
+      setRemindBusy(true);
+      try {
+        setReminders(await api.clearReminder(noteId));
+        if (dialog) {
+          setReminding(null);
+          showToast('Recordatorio quitado.');
+        }
+      } finally {
+        setRemindBusy(false);
+      }
+    });
 
   const pickFolder = (folderId: number | null) => {
     const note = moveTarget;
@@ -1283,6 +1351,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     }));
 
   const now = clock;
+  const due = reminders.filter((r) => isDue(r, Date.now()));
   const groups: { key: string; label: string; items: RowNote[] }[] = [];
   for (const n of [...ordered, ...pending]) {
     const d = new Date(n.createdAt);
@@ -1359,384 +1428,403 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   };
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-bg">
-      <header className="hidden flex-none md:block">
-        <div className="flex h-16 items-center gap-6 border-b border-line px-6">
-          <div className="flex w-[240px] flex-none items-center gap-1">
-            <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} />
-            <button type="button" onClick={openHome} className="min-w-0 flex-1 truncate text-left text-[20px] leading-none font-bold tracking-tight">
-              {appName}
-            </button>
-          </div>
-          <div className="max-w-[460px] flex-1">
-            <SearchField value={qInput} onChange={setQInput} placeholder="Buscar en todo" />
-          </div>
-          <div className="ml-auto flex items-center gap-5">
-            <span className="hidden text-[13px] text-muted lg:inline">{monthSummary(now)}</span>
-            <span role="status" className="flex items-center gap-2 text-[13px] text-muted" title={online ? undefined : 'Sin conexión'}>
-              {syncMark}
-              {syncText}
-            </span>
-            <button type="button" className="btn-dark" onClick={newNote}>
-              Nueva nota
-            </button>
-          </div>
-        </div>
-        <MonthBar now={now} />
-        <HabitLine habit={home?.habit ?? null} today={habitToday} live={habitLive} onOpen={() => home && setHabitOpen(true)} />
-      </header>
-
-      <div className="flex min-h-0 flex-1">
-        <aside id="sidebar" className={`hidden flex-none overflow-hidden border-r border-line md:block ${collapsed ? 'w-[76px]' : 'w-[264px]'}`}>
-          <Sidebar
-            {...sidebarProps}
-            collapsed={collapsed}
-            atHome={view.home}
-            unfiled={view.unfiled && !view.home}
-            folderId={view.home ? null : view.folderId}
-          />
-        </aside>
-
-        <main className="flex min-w-0 flex-1 flex-col">
-          <MonthBar now={now} className="md:hidden" />
-          <HabitLine habit={home?.habit ?? null} today={habitToday} live={habitLive} className="md:hidden" onOpen={() => home && setHabitOpen(true)} />
-          {!online && (
-            <div role="status" className="flex flex-none items-center gap-2.5 border-b border-line bg-surface px-5 py-2.5 text-[14px] md:px-12">
-              <IconCloudOff width={18} height={18} className="flex-none" />
-              <span>
-                <b className="font-bold">Sin conexión.</b>{' '}
-                {outbox.length > 0 ? `${outbox.length} ${outbox.length === 1 ? 'nota se envía sola' : 'notas se envían solas'} cuando vuelva la red.` : 'Lo que escribas se guarda acá y se envía solo cuando vuelva la red.'}
-              </span>
+    <NoteToolsContext.Provider value={tools}>
+      <div className="flex h-dvh flex-col overflow-hidden bg-bg">
+        <header className="hidden flex-none md:block">
+          <div className="flex h-16 items-center gap-6 border-b border-line px-6">
+            <div className="flex w-[240px] flex-none items-center gap-1">
+              <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} />
+              <button type="button" onClick={openHome} className="min-w-0 flex-1 truncate text-left text-[20px] leading-none font-bold tracking-tight">
+                {appName}
+              </button>
             </div>
-          )}
-          {view.home ? (
-            <>
-              <header className="flex h-14 flex-none items-center justify-between border-b border-line px-5 pt-[env(safe-area-inset-top)] md:hidden">
-                <span className="text-[18px] font-bold tracking-tight">{appName}</span>
-                <span role="status" className="flex items-center gap-2 text-[13px] text-muted">
-                  {syncMark}
-                  {syncShort}
+            <div className="max-w-[460px] flex-1">
+              <SearchField value={qInput} onChange={setQInput} placeholder="Buscar en todo" />
+            </div>
+            <div className="ml-auto flex items-center gap-5">
+              <span className="hidden text-[13px] text-muted lg:inline">{monthSummary(now)}</span>
+              <span role="status" className="flex items-center gap-2 text-[13px] text-muted" title={online ? undefined : 'Sin conexión'}>
+                {syncMark}
+                {syncText}
+              </span>
+              <button type="button" className="btn-dark" onClick={newNote}>
+                Nueva nota
+              </button>
+            </div>
+          </div>
+          <MonthBar now={now} />
+          <HabitLine habit={home?.habit ?? null} today={habitToday} live={habitLive} onOpen={() => home && setHabitOpen(true)} />
+        </header>
+
+        <div className="flex min-h-0 flex-1">
+          <aside id="sidebar" className={`hidden flex-none overflow-hidden border-r border-line md:block ${collapsed ? 'w-[76px]' : 'w-[264px]'}`}>
+            <Sidebar
+              {...sidebarProps}
+              collapsed={collapsed}
+              atHome={view.home}
+              unfiled={view.unfiled && !view.home}
+              folderId={view.home ? null : view.folderId}
+            />
+          </aside>
+
+          <main className="flex min-w-0 flex-1 flex-col">
+            <MonthBar now={now} className="md:hidden" />
+            <HabitLine habit={home?.habit ?? null} today={habitToday} live={habitLive} className="md:hidden" onOpen={() => home && setHabitOpen(true)} />
+            {!online && (
+              <div role="status" className="flex flex-none items-center gap-2.5 border-b border-line bg-surface px-5 py-2.5 text-[14px] md:px-12">
+                <IconCloudOff width={18} height={18} className="flex-none" />
+                <span>
+                  <b className="font-bold">Sin conexión.</b>{' '}
+                  {outbox.length > 0 ? `${outbox.length} ${outbox.length === 1 ? 'nota se envía sola' : 'notas se envían solas'} cuando vuelva la red.` : 'Lo que escribas se guarda acá y se envía solo cuando vuelva la red.'}
                 </span>
-              </header>
-              <Home
-                desktop={desktop}
+              </div>
+            )}
+            <ReminderBanner due={due} onDone={(r) => void clearReminderOf(r.noteId, false)} onLater={(r) => setReminding({ noteId: r.noteId, label: r.preview ?? 'Nota protegida' })} />
+            {view.home ? (
+              <>
+                <header className="flex h-14 flex-none items-center justify-between border-b border-line px-5 pt-[env(safe-area-inset-top)] md:hidden">
+                  <span className="text-[18px] font-bold tracking-tight">{appName}</span>
+                  <span role="status" className="flex items-center gap-2 text-[13px] text-muted">
+                    {syncMark}
+                    {syncShort}
+                  </span>
+                </header>
+                <Home
+                  desktop={desktop}
+                  fade={navigated}
+                  now={now}
+                  folders={folders}
+                  stats={stats}
+                  home={home}
+                  anyUnlocked={anyUnlocked}
+                  authEnabled={authEnabled}
+                  queued={queued}
+                  celebration={celebration}
+                  onSubmit={submit}
+                  onToggleGoal={toggleGoal}
+                  onPickGoal={(n) => void pickGoal(n)}
+                  onUnpickGoal={(p) => void unpickGoal(p)}
+                  onAddGoal={addGoal}
+                  onUnfiled={openUnfiled}
+                  onFolder={openFolder}
+                  onKey={openKey}
+                  onNewFolder={sidebarProps.onNewFolder}
+                  onTheme={sidebarProps.onTheme}
+                  onLockAll={lockEverything}
+                  onLogout={logout}
+                />
+              </>
+            ) : lockedGate && scopeFolder ? (
+              <LockedScreen
+                key={lockedGate.id}
+                gate={lockedGate}
+                path={folderPath(scopeFolder, folders).replace(/ › /g, ' / ')}
                 fade={navigated}
-                now={now}
-                folders={folders}
-                stats={stats}
-                home={home}
-                anyUnlocked={anyUnlocked}
-                authEnabled={authEnabled}
-                queued={queued}
-                celebration={celebration}
-                onSubmit={submit}
-                onToggleGoal={toggleGoal}
-                onPickGoal={(n) => void pickGoal(n)}
-                onUnpickGoal={(p) => void unpickGoal(p)}
-                onAddGoal={addGoal}
-                onUnfiled={openUnfiled}
-                onFolder={openFolder}
-                onKey={openKey}
-                onNewFolder={sidebarProps.onNewFolder}
-                onTheme={sidebarProps.onTheme}
-                onLockAll={lockEverything}
-                onLogout={logout}
+                onUnlock={unlock}
+                onBack={openHome}
               />
-            </>
-          ) : lockedGate && scopeFolder ? (
-            <LockedScreen
-              key={lockedGate.id}
-              gate={lockedGate}
-              path={folderPath(scopeFolder, folders).replace(/ › /g, ' / ')}
-              fade={navigated}
-              onUnlock={unlock}
-              onBack={openHome}
-            />
-          ) : showGoals ? (
-            <Objetivos
-              data={goals}
-              folders={folders}
-              activeKey={byId.get(view.folderId ?? -1)?.key?.startsWith('objetivos.') ? (byId.get(view.folderId ?? -1)?.key ?? 'objetivos.diarios') : 'objetivos.diarios'}
-              now={now}
-              fade={navigated}
-              online={online}
-              queued={queued}
-              onToggle={(n) => void toggleGoalView(n)}
-              onPick={(n) => void pickGoal(n)}
-              onUnpick={(p) => void unpickGoal(p)}
-              onEdit={openEditor}
-              onDelete={(n) => void deleteNote(n)}
-              onAdd={addGoal}
-              onOpen={(id) => {
-                const f = byId.get(id);
-                if (f) openFolder(f);
-              }}
-              onHome={openHome}
-              onSearch={openSearch}
-            />
-          ) : kind && kindFolder ? (
-            (() => {
-              const props = {
-                folder: kindFolder,
-                folders,
-                notes,
-                now,
-                fade: navigated,
-                online,
-                loading: status === 'loading',
-                hasMore: next !== null,
-                loadingMore,
-                onMore: () => void loadMore(),
-                onAdd: addGoal,
-                onPatch: (n: NoteDto, patch: NotePatch) => void patchNote(n, patch),
-                onOpenFolder: openFolder,
-                onOpenKey: openKey,
-                onMove: (n: NoteDto, folderId: number | null) => void moveFromView(n, folderId),
-                onEdit: openEditor,
-                onEditEvent: (n: NoteDto, edit: EventEdit) => void editEvent(n, edit),
-                onEditGoogle: (event: GcalEventDto, edit: EventEdit) => void editGoogleEvent(event, edit),
-                onDelete: (n: NoteDto) => void deleteNote(n),
-                onNewSong: openNewSong,
-                onImportAudio: setAudioFiles,
-                onPreview: requestPreview,
-                session: home?.session ?? null,
-                itemId: view.item,
-                onOpenItem: openItem,
-                onToast: showToast,
-                onAddFolder: addDiscipline,
-                onEditFolder: (f: FolderDto) => setFolderDialog({ editing: f, parent: null }),
-                onHome: openHome,
-                onSearch: openSearch,
-                gcal,
-                gcalBusy,
-                onGcalSync: () => void syncGcal().then((report) => showToast(report ? reportText(report) : 'No se pudo sincronizar.')),
-                onGcalOpen: () => setGoogleOpen(true),
-                queued,
-                links: linkMap,
-                onLinkNote: (anchor: string, label: string) => setLinking({ anchor, label }),
-                onUnlinkNote: (anchor: string, note: NoteDto) => void removeLinkOf(anchor, note),
-                onChanged: () => {
-                  touch();
-                  void refresh();
-                },
-              };
-              switch (kind) {
-                case 'links':
-                  return <LinksView key={kindFolder.id} {...props} />;
-                case 'musica':
-                  return <MusicaView {...props} />;
-                case 'frases':
-                  return <FrasesView {...props} />;
-                case 'psicologa':
-                  return <PsicologaView {...props} />;
-                case 'eventos':
-                  return <EventosView {...props} />;
-                case 'redes':
-                  return <RedesView {...props} />;
-                case 'proyectos':
-                  return <ProyectosView {...props} />;
-                case 'gastos':
-                  return <GastosView {...props} />;
-                default:
-                  return <MedicoView {...props} />;
-              }
-            })()
-          ) : (
-            <>
-              <header className="flex-none border-b border-line pt-[env(safe-area-inset-top)] md:border-0">
-                <div className="flex h-14 items-center gap-2 px-3 md:h-auto md:px-12 md:pt-7 md:pb-3">
-                  <button type="button" onClick={openHome} aria-label="Volver al inicio" className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface md:hidden">
-                    <IconBack />
-                  </button>
-                  <div className="min-w-0 flex-1">
-                    {parentName && !view.q && <div className="truncate text-[12px] leading-3 text-faint md:text-[13px]">{parentName}</div>}
-                    <h1 className="flex items-center gap-2.5 truncate text-[20px] font-bold tracking-tight md:text-[36px] md:leading-[1.1]">
-                      {titleColor && !view.q && <span className="kd" style={{ ['--a' as string]: titleColor }} />}
-                      <span className="truncate">{title}</span>
-                      {currentFolder?.hasPassword && !view.q && <IconLock width={16} height={16} className="flex-none text-faint" />}
-                    </h1>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSearchOpen((v) => !v)}
-                    aria-label="Buscar"
-                    aria-expanded={searchOpen}
-                    className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface md:hidden"
-                  >
-                    <IconSearch />
-                  </button>
-                  {currentFolder && !currentFolder.locked && !view.q && (
+            ) : showGoals ? (
+              <Objetivos
+                data={goals}
+                folders={folders}
+                activeKey={byId.get(view.folderId ?? -1)?.key?.startsWith('objetivos.') ? (byId.get(view.folderId ?? -1)?.key ?? 'objetivos.diarios') : 'objetivos.diarios'}
+                now={now}
+                fade={navigated}
+                online={online}
+                queued={queued}
+                onToggle={(n) => void toggleGoalView(n)}
+                onPick={(n) => void pickGoal(n)}
+                onUnpick={(p) => void unpickGoal(p)}
+                onEdit={openEditor}
+                onDelete={(n) => void deleteNote(n)}
+                onAdd={addGoal}
+                onOpen={(id) => {
+                  const f = byId.get(id);
+                  if (f) openFolder(f);
+                }}
+                onHome={openHome}
+                onSearch={openSearch}
+              />
+            ) : kind && kindFolder ? (
+              (() => {
+                const props = {
+                  folder: kindFolder,
+                  folders,
+                  notes,
+                  now,
+                  fade: navigated,
+                  online,
+                  loading: status === 'loading',
+                  hasMore: next !== null,
+                  loadingMore,
+                  onMore: () => void loadMore(),
+                  onAdd: addGoal,
+                  onPatch: (n: NoteDto, patch: NotePatch) => void patchNote(n, patch),
+                  onOpenFolder: openFolder,
+                  onOpenKey: openKey,
+                  onMove: (n: NoteDto, folderId: number | null) => void moveFromView(n, folderId),
+                  onEdit: openEditor,
+                  onEditEvent: (n: NoteDto, edit: EventEdit) => void editEvent(n, edit),
+                  onEditGoogle: (event: GcalEventDto, edit: EventEdit) => void editGoogleEvent(event, edit),
+                  onDelete: (n: NoteDto) => void deleteNote(n),
+                  onNewSong: openNewSong,
+                  onImportAudio: setAudioFiles,
+                  onPreview: requestPreview,
+                  session: home?.session ?? null,
+                  itemId: view.item,
+                  onOpenItem: openItem,
+                  onToast: showToast,
+                  onAddFolder: addDiscipline,
+                  onEditFolder: (f: FolderDto) => setFolderDialog({ editing: f, parent: null }),
+                  onHome: openHome,
+                  onSearch: openSearch,
+                  gcal,
+                  gcalBusy,
+                  onGcalSync: () => void syncGcal().then((report) => showToast(report ? reportText(report) : 'No se pudo sincronizar.')),
+                  onGcalOpen: () => setGoogleOpen(true),
+                  queued,
+                  links: linkMap,
+                  onLinkNote: (anchor: string, label: string) => setLinking({ anchor, label }),
+                  onUnlinkNote: (anchor: string, note: NoteDto) => void removeLinkOf(anchor, note),
+                  onChanged: () => {
+                    touch();
+                    void refresh();
+                  },
+                };
+                switch (kind) {
+                  case 'links':
+                    return <LinksView key={kindFolder.id} {...props} />;
+                  case 'musica':
+                    return <MusicaView {...props} />;
+                  case 'frases':
+                    return <FrasesView {...props} />;
+                  case 'psicologa':
+                    return <PsicologaView {...props} />;
+                  case 'eventos':
+                    return <EventosView {...props} />;
+                  case 'redes':
+                    return <RedesView {...props} />;
+                  case 'proyectos':
+                    return <ProyectosView {...props} />;
+                  case 'gastos':
+                    return <GastosView {...props} />;
+                  default:
+                    return <MedicoView {...props} />;
+                }
+              })()
+            ) : (
+              <>
+                <header className="flex-none border-b border-line pt-[env(safe-area-inset-top)] md:border-0">
+                  <div className="flex h-14 items-center gap-2 px-3 md:h-auto md:px-12 md:pt-7 md:pb-3">
+                    <button type="button" onClick={openHome} aria-label="Volver al inicio" className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface md:hidden">
+                      <IconBack />
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      {parentName && !view.q && <div className="truncate text-[12px] leading-3 text-faint md:text-[13px]">{parentName}</div>}
+                      <h1 className="flex items-center gap-2.5 truncate text-[20px] font-bold tracking-tight md:text-[36px] md:leading-[1.1]">
+                        {titleColor && !view.q && <span className="kd" style={{ ['--a' as string]: titleColor }} />}
+                        <span className="truncate">{title}</span>
+                        {currentFolder?.hasPassword && !view.q && <IconLock width={16} height={16} className="flex-none text-faint" />}
+                      </h1>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => setFolderDialog({ editing: currentFolder, parent: null })}
-                      aria-label="Opciones de la carpeta"
-                      className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface"
+                      onClick={() => setSearchOpen((v) => !v)}
+                      aria-label="Buscar"
+                      aria-expanded={searchOpen}
+                      className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface md:hidden"
                     >
-                      <IconMore />
+                      <IconSearch />
                     </button>
+                    {currentFolder && !currentFolder.locked && !view.q && (
+                      <button
+                        type="button"
+                        onClick={() => setFolderDialog({ editing: currentFolder, parent: null })}
+                        aria-label="Opciones de la carpeta"
+                        className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface"
+                      >
+                        <IconMore />
+                      </button>
+                    )}
+                  </div>
+                  {searchOpen && (
+                    <div className="px-3 pb-2.5 md:hidden">
+                      <SearchField value={qInput} onChange={setQInput} autoFocus placeholder="Buscar en todo" />
+                    </div>
                   )}
-                </div>
-                {searchOpen && (
-                  <div className="px-3 pb-2.5 md:hidden">
-                    <SearchField value={qInput} onChange={setQInput} autoFocus placeholder="Buscar en todo" />
-                  </div>
-                )}
-                {!view.q && !searchOnly(view) && status !== 'locked' && (
-                  <div className="scroll-thin flex gap-2 overflow-x-auto px-3 pb-3 md:px-12 md:pb-4">
-                    <button
-                      type="button"
-                      className="pill"
-                      aria-pressed={view.filter === 'tasks'}
-                      onClick={() => setView((v) => ({ ...v, filter: v.filter === 'tasks' ? null : 'tasks' }))}
-                    >
-                      Pendientes · {pendingCount}
-                    </button>
-                    {pillParent && (
-                      <>
-                        <span aria-hidden="true" className="my-2.5 w-px flex-none bg-line-strong" />
-                        <button type="button" className="pill" aria-pressed={currentFolder?.id === pillParent.id && view.filter === null} onClick={() => openFolder(pillParent)}>
-                          Todas
-                        </button>
-                        {pillChildren.map((c) => (
-                          <button key={c.id} type="button" className="pill" aria-pressed={currentFolder?.id === c.id && view.filter === null} onClick={() => openFolder(c)}>
-                            {c.name}
+                  {!view.q && !searchOnly(view) && status !== 'locked' && (
+                    <div className="scroll-thin flex gap-2 overflow-x-auto px-3 pb-3 md:px-12 md:pb-4">
+                      <button
+                        type="button"
+                        className="pill"
+                        aria-pressed={view.filter === 'tasks'}
+                        onClick={() => setView((v) => ({ ...v, filter: v.filter === 'tasks' ? null : 'tasks' }))}
+                      >
+                        Pendientes · {pendingCount}
+                      </button>
+                      {pillParent && (
+                        <>
+                          <span aria-hidden="true" className="my-2.5 w-px flex-none bg-line-strong" />
+                          <button type="button" className="pill" aria-pressed={currentFolder?.id === pillParent.id && view.filter === null} onClick={() => openFolder(pillParent)}>
+                            Todas
                           </button>
+                          {pillChildren.map((c) => (
+                            <button key={c.id} type="button" className="pill" aria-pressed={currentFolder?.id === c.id && view.filter === null} onClick={() => openFolder(c)}>
+                              {c.name}
+                            </button>
+                          ))}
+                        </>
+                      )}
+                    </div>
+                  )}
+                </header>
+
+                <div key={`${viewKey(view)}${view.q ? ':q' : ''}`} ref={scrollRef} className={`scroll-thin min-h-0 flex-1 overflow-y-auto ${navigated ? 'vfade' : ''}`}>
+                  <div className="flex w-full flex-col px-5 pb-4 md:px-12">
+                    {searchOnly(view) ? (
+                      <p className="mt-16 text-center text-[14px] text-faint">Escribí arriba para buscar en todas tus notas.</p>
+                    ) : (
+                      <>
+                        {next && (
+                          <button ref={moreRef} type="button" onClick={loadMore} disabled={loadingMore} className="pill mx-auto mt-4">
+                            {loadingMore ? 'Cargando…' : 'Ver anteriores'}
+                          </button>
+                        )}
+                        {status === 'loading' && notes.length === 0 && <p className="mt-16 text-center text-[14px] text-faint">Cargando…</p>}
+                        {status === 'error' && (
+                          <div className="mt-16 text-center">
+                            <p className="text-[14px] text-muted">No se pudo cargar.</p>
+                            <button type="button" onClick={() => void loadFirst(view)} className="pill mt-2">
+                              Reintentar
+                            </button>
+                          </div>
+                        )}
+                        {status === 'offline' && notes.length === 0 && <p className="mt-16 text-center text-[14px] text-muted">Sin conexión y sin datos guardados en este dispositivo.</p>}
+                        {empty && status === 'ready' && <p className="mt-16 text-center text-[14px] text-faint">{emptyText}</p>}
+                        {groups.map((g) => (
+                          <section key={g.key} aria-label={g.label}>
+                            <h2 className="dsep">
+                              <span>{g.label}</span>
+                            </h2>
+                            {g.items.map((n) => (
+                              <NoteRow
+                                key={n.clientId}
+                                note={n}
+                                label={n.folderId !== null && !view.unfiled && n.folderId !== view.folderId ? (byId.get(n.folderId) ?? null) : null}
+                                showUnfiled={n.folderId === null && !scoped}
+                                colors={colors}
+                                actions={actions}
+                                query={view.q}
+                                reminder={reminderOf.get(n.id) ?? null}
+                                plainDone={n.folderId !== null && checklistFolderIds.has(n.folderId)}
+                              />
+                            ))}
+                          </section>
                         ))}
                       </>
                     )}
                   </div>
-                )}
-              </header>
-
-              <div key={`${viewKey(view)}${view.q ? ':q' : ''}`} ref={scrollRef} className={`scroll-thin min-h-0 flex-1 overflow-y-auto ${navigated ? 'vfade' : ''}`}>
-                <div className="flex w-full flex-col px-5 pb-4 md:px-12">
-                  {searchOnly(view) ? (
-                    <p className="mt-16 text-center text-[14px] text-faint">Escribí arriba para buscar en todas tus notas.</p>
-                  ) : (
-                    <>
-                      {next && (
-                        <button ref={moreRef} type="button" onClick={loadMore} disabled={loadingMore} className="pill mx-auto mt-4">
-                          {loadingMore ? 'Cargando…' : 'Ver anteriores'}
-                        </button>
-                      )}
-                      {status === 'loading' && notes.length === 0 && <p className="mt-16 text-center text-[14px] text-faint">Cargando…</p>}
-                      {status === 'error' && (
-                        <div className="mt-16 text-center">
-                          <p className="text-[14px] text-muted">No se pudo cargar.</p>
-                          <button type="button" onClick={() => void loadFirst(view)} className="pill mt-2">
-                            Reintentar
-                          </button>
-                        </div>
-                      )}
-                      {status === 'offline' && notes.length === 0 && <p className="mt-16 text-center text-[14px] text-muted">Sin conexión y sin datos guardados en este dispositivo.</p>}
-                      {empty && status === 'ready' && <p className="mt-16 text-center text-[14px] text-faint">{emptyText}</p>}
-                      {groups.map((g) => (
-                        <section key={g.key} aria-label={g.label}>
-                          <h2 className="dsep">
-                            <span>{g.label}</span>
-                          </h2>
-                          {g.items.map((n) => (
-                            <NoteRow
-                              key={n.clientId}
-                              note={n}
-                              label={n.folderId !== null && !view.unfiled && n.folderId !== view.folderId ? (byId.get(n.folderId) ?? null) : null}
-                              showUnfiled={n.folderId === null && !scoped}
-                              colors={colors}
-                              actions={actions}
-                              query={view.q}
-                              plainDone={n.folderId !== null && checklistFolderIds.has(n.folderId)}
-                            />
-                          ))}
-                        </section>
-                      ))}
-                    </>
-                  )}
                 </div>
-              </div>
 
-              {status !== 'locked' && <Composer placeholder={placeholder} onSubmit={submit} />}
-            </>
-          )}
+                {status !== 'locked' && <Composer placeholder={placeholder} onSubmit={submit} />}
+              </>
+            )}
 
-          <nav aria-label="Secciones" className="flex flex-none border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] md:hidden">
-            <button type="button" className="tab" aria-current={view.home} onClick={openHome}>
-              <IconHome width={24} height={24} />
-              Inicio
-            </button>
-            <button type="button" className="tab" aria-current={Boolean(eventsFolder && view.folderId === eventsFolder.id)} onClick={() => openKey('eventos')}>
-              <IconCalendar width={24} height={24} />
-              Eventos
-            </button>
-            <button type="button" className="tab" aria-current={!view.home && !scoped && (searchOpen || view.q !== '')} onClick={openSearch}>
-              <IconSearch width={24} height={24} />
-              Buscar
-            </button>
-          </nav>
-        </main>
-      </div>
-
-      {toast && (
-        <div role="status" className="toastin fixed bottom-36 left-1/2 z-50 flex w-max max-w-[90vw] -translate-x-1/2 items-center gap-3 rounded-full bg-btn px-4 py-2 text-[13px] font-medium text-btn-fg shadow-lg md:bottom-28">
-          <span>{toast.message}</span>
-          {toast.undo && (
-            <button
-              type="button"
-              onClick={() => {
-                const undo = toast.undo;
-                setToast(null);
-                undo?.();
-              }}
-              className="-my-1 min-h-8 rounded-full px-2 font-bold underline underline-offset-2"
-            >
-              Deshacer
-            </button>
-          )}
+            <div className="flex-none bg-bg px-4 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden">
+              <nav aria-label="Secciones" className="tabbar">
+                <button type="button" className="tab" aria-current={view.home} onClick={openHome}>
+                  <IconHome width={24} height={24} />
+                  Inicio
+                </button>
+                <button type="button" className="tab" aria-current={Boolean(eventsFolder && view.folderId === eventsFolder.id)} onClick={() => openKey('eventos')}>
+                  <IconCalendar width={24} height={24} />
+                  Eventos
+                </button>
+                <button type="button" className="tab" aria-current={!view.home && !scoped && (searchOpen || view.q !== '')} onClick={openSearch}>
+                  <IconSearch width={24} height={24} />
+                  Buscar
+                </button>
+              </nav>
+            </div>
+          </main>
         </div>
-      )}
 
-      {burst && <DayBurst key={celebration} colors={burst} />}
+        {toast && (
+          <div role="status" className="toastin fixed bottom-44 left-1/2 z-50 flex w-max max-w-[90vw] -translate-x-1/2 items-center gap-3 rounded-full bg-btn px-4 py-2 text-[13px] font-medium text-btn-fg shadow-lg md:bottom-28">
+            <span>{toast.message}</span>
+            {toast.undo && (
+              <button
+                type="button"
+                onClick={() => {
+                  const undo = toast.undo;
+                  setToast(null);
+                  undo?.();
+                }}
+                className="-my-1 min-h-8 rounded-full px-2 font-bold underline underline-offset-2"
+              >
+                Deshacer
+              </button>
+            )}
+          </div>
+        )}
 
-      {themeOpen && <ThemePicker onClose={() => setThemeOpen(false)} />}
-      {habitOpen && home && (
-        <HabitDialog
-          habit={home.habit ?? null}
-          today={habitToday}
-          live={habitLive}
-          busy={habitBusy}
-          onClose={() => setHabitOpen(false)}
-          onSave={(change: HabitChange) => void changeHabit(api.saveHabit(change), true)}
-          onMark={(day, marked) => void changeHabit(api.markHabit(day, marked), false)}
-          onRemove={() => void changeHabit(api.saveHabit({ start: null }), true)}
-        />
-      )}
-      {googleOpen && <GoogleDialog gcal={gcal} busy={gcalBusy} now={now} onSave={saveGcal} onSync={syncGcal} onTest={testGcal} onClose={() => setGoogleOpen(false)} />}
-      {quickOpen && <QuickNote onClose={() => setQuickOpen(false)} onSubmit={submit} />}
-      {audioFiles && <AudioImportDialog appName={appName} files={audioFiles} folderId={folders.find((f) => f.key === 'musica')?.id ?? null} online={online} onClose={() => setAudioFiles(null)} onDone={audioDone} />}
-      {folderDialog && (
-        <FolderDialog
-          folders={folders}
-          editing={folderDialog.editing}
-          defaultParent={folderDialog.parent}
-          onClose={() => setFolderDialog(null)}
-          onCreate={folderApi.create}
-          onUpdate={folderApi.update}
-          onDelete={folderApi.remove}
-        />
-      )}
-      {linking && <LinkPicker target={linking.label} exclude={linkedIds(linkMap, linking.anchor)} folders={folders} now={now} onPick={(note) => void addLinkTo(linking, note)} onClose={() => setLinking(null)} />}
-      {moveTarget && <MoveDialog note={moveTarget} folders={folders} onClose={() => setMoveTarget(null)} onPick={pickFolder} />}
-      {editor && (
-        <NoteEditor
-          key={editor.note?.id ?? 'new'}
-          target={editor}
-          online={online}
-          linkColor={colors.links}
-          onClose={() => setEditor(null)}
-          onSaved={savedFromEditor}
-          onChanged={swapNote}
-        />
-      )}
-    </div>
+        {burst && <DayBurst key={celebration} colors={burst} />}
+
+        {themeOpen && <ThemePicker onClose={() => setThemeOpen(false)} />}
+        {habitOpen && home && (
+          <HabitDialog
+            habit={home.habit ?? null}
+            today={habitToday}
+            live={habitLive}
+            busy={habitBusy}
+            onClose={() => setHabitOpen(false)}
+            onSave={(change: HabitChange) => void changeHabit(api.saveHabit(change), true)}
+            onMark={(day, marked) => void changeHabit(api.markHabit(day, marked), false)}
+            onRemove={() => void changeHabit(api.saveHabit({ start: null }), true)}
+          />
+        )}
+        {googleOpen && <GoogleDialog gcal={gcal} busy={gcalBusy} now={now} onSave={saveGcal} onSync={syncGcal} onTest={testGcal} onClose={() => setGoogleOpen(false)} />}
+        {quickOpen && <QuickNote onClose={() => setQuickOpen(false)} onSubmit={submit} />}
+        {audioFiles && <AudioImportDialog appName={appName} files={audioFiles} folderId={folders.find((f) => f.key === 'musica')?.id ?? null} online={online} onClose={() => setAudioFiles(null)} onDone={audioDone} />}
+        {folderDialog && (
+          <FolderDialog
+            folders={folders}
+            editing={folderDialog.editing}
+            defaultParent={folderDialog.parent}
+            onClose={() => setFolderDialog(null)}
+            onCreate={folderApi.create}
+            onUpdate={folderApi.update}
+            onDelete={folderApi.remove}
+          />
+        )}
+        {linking && <LinkPicker target={linking.label} exclude={linkedIds(linkMap, linking.anchor)} folders={folders} now={now} onPick={(note) => void addLinkTo(linking, note)} onClose={() => setLinking(null)} />}
+        {reminding && (
+          <ReminderDialog
+            key={reminding.noteId}
+            target={reminding}
+            current={reminderOf.get(reminding.noteId) ?? null}
+            now={clock}
+            busy={remindBusy}
+            online={online}
+            onSave={(at) => void saveReminderAt(reminding, at)}
+            onClear={() => void clearReminderOf(reminding.noteId, true)}
+            onClose={() => setReminding(null)}
+          />
+        )}
+        {moveTarget && <MoveDialog note={moveTarget} folders={folders} onClose={() => setMoveTarget(null)} onPick={pickFolder} />}
+        {editor && (
+          <NoteEditor
+            key={editor.note?.id ?? 'new'}
+            target={editor}
+            online={online}
+            linkColor={colors.links}
+            onClose={() => setEditor(null)}
+            onSaved={savedFromEditor}
+            onChanged={swapNote}
+          />
+        )}
+      </div>
+    </NoteToolsContext.Provider>
   );
 }
 

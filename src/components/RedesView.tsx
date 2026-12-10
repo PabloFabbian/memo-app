@@ -73,7 +73,7 @@ function IdeaRow({ p, note }: { p: FolderViewProps; note: NoteDto }) {
     p.onToast(next ? 'Idea publicada.' : 'Vuelve a por publicar.', () => p.onPatch({ ...note, reviewed: next }, { reviewed: !next }));
   };
   return (
-    <SwipeRow className={rowBorder} onEdit={() => p.onEdit(note)} onDelete={() => p.onDelete(note)}>
+    <SwipeRow note={note} className={rowBorder} onEdit={() => p.onEdit(note)} onDelete={() => p.onDelete(note)}>
       <div className="flex items-start gap-3 py-3">
         <button type="button" role="checkbox" aria-checked={note.reviewed} aria-label={`Publicada: ${label}`} className="cb relative after:absolute after:-inset-2.5 after:content-['']" disabled={!p.online} onClick={toggle}>
           {note.reviewed && <IconCheck width={14} height={14} strokeWidth={3} />}
@@ -125,7 +125,7 @@ function NoteCard({ p, note, preview }: { p: FolderViewProps; note: NoteDto; pre
   const own = url ? stripUrls(note.body).trim() : note.body;
   const title = note.link?.title || firstLine(own).trim();
   return (
-    <SwipeRow className="rounded-[var(--r)]" onEdit={() => p.onEdit(note)} onDelete={() => p.onDelete(note)}>
+    <SwipeRow note={note} className="rounded-[var(--r)]" onEdit={() => p.onEdit(note)} onDelete={() => p.onDelete(note)}>
       <article className="nrise flex min-w-0 flex-col gap-3 rounded-[var(--r)] border border-line p-5">
         <span aria-hidden="true" className="h-[3px] w-6 rounded-sm" style={{ background: 'var(--a)' }} />
         {url ? (
@@ -195,7 +195,7 @@ function Seguimiento({ p, folder }: { p: FolderViewProps; folder: FolderDto }) {
         <div className="flex flex-col">
           {p.notes.length === 0 && queued.length === 0 && <p className={hollow}>{p.loading ? 'Cargando…' : 'Todavía no anotaste observaciones.'}</p>}
           {p.notes.map((n) => (
-            <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+            <SwipeRow key={n.clientId} note={n} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
               <div className="flex flex-col gap-0.5 py-3">
                 <div className="text-[16px] leading-snug break-words">
                   <Rich text={n.body} />
@@ -226,7 +226,7 @@ function Mejorar({ p, folder }: { p: FolderViewProps; folder: FolderDto }) {
         {ordered.length === 0 && queued.length === 0 && <li className={hollow}>{p.loading ? 'Cargando…' : 'Todavía no anotaste nada para mejorar.'}</li>}
         {ordered.map((n) => (
           <li key={n.clientId} className={rowBorder}>
-            <SwipeRow onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+            <SwipeRow note={n} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
               <button type="button" role="checkbox" aria-checked={n.done} aria-label={stripMarks(firstLine(n.body))} className="gi" disabled={!p.online} onClick={() => p.onPatch(n, { done: !n.done })}>
                 <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
                 <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words transition-colors duration-200 ${n.done ? 'text-faint line-through' : ''}`}>

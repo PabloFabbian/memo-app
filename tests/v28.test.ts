@@ -18,10 +18,11 @@ describe('schema and seed', () => {
   it('adds the psychologist notes folder to new and existing databases', () => {
     expect(SEED_FOLDERS.find((f) => f.key === 'psicologa.notas')).toMatchObject({ name: 'Notas', parent: 'psicologa' });
     expect(MIGRATIONS.length).toBeGreaterThanOrEqual(21);
-    const last = MIGRATIONS[MIGRATIONS.length - 1].join('\n');
-    expect(last).toContain(`'psicologa.notas'`);
-    expect(last).toContain('ON CONFLICT (key) DO NOTHING');
-    for (const table of ['board_sections', 'board_tiles', 'consultas', 'consulta_items', 'albums', 'album_songs']) expect(last).toContain(`CREATE TABLE IF NOT EXISTS ${table}`);
+    const group = MIGRATIONS.find((m) => m.join('\n').includes(`'psicologa.notas'`))!;
+    expect(MIGRATIONS.indexOf(group)).toBe(20);
+    const sql = group.join('\n');
+    expect(sql).toContain('ON CONFLICT (key) DO NOTHING');
+    for (const table of ['board_sections', 'board_tiles', 'consultas', 'consulta_items', 'albums', 'album_songs']) expect(sql).toContain(`CREATE TABLE IF NOT EXISTS ${table}`);
   });
 });
 

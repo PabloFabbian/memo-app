@@ -375,7 +375,7 @@ function DateRow({ note, now, color, place, source, history }: { note: NoteDto; 
   const at = new Date(note.eventAt!);
   const title = eventTitle(note.body);
   return (
-    <SwipeRow className={rowBorder} onEdit={() => source.onEdit(note)} onDelete={() => source.onDelete(note)}>
+    <SwipeRow note={note} className={rowBorder} onEdit={() => source.onEdit(note)} onDelete={() => source.onDelete(note)}>
       <div className="flex items-start gap-4 py-3.5">
         <DateTile at={at} color={color} />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -531,7 +531,7 @@ export function MedicoView(p: FolderViewProps) {
           <div className="flex flex-col">
             {notes.length === 0 && <p className="text-[14px] text-faint">{p.loading ? 'Cargando…' : 'Todavía no hay notas.'}</p>}
             {notes.map((n) => (
-              <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+              <SwipeRow key={n.clientId} note={n} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
                 <div className="flex items-start gap-3 py-3">
                   <ConsultTick note={n} h={h} online={p.online} />
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -555,7 +555,7 @@ export function MedicoView(p: FolderViewProps) {
           <ul className="flex flex-col">
             {tasks.map((n) => (
               <li key={n.clientId} className={rowBorder}>
-                <SwipeRow onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+                <SwipeRow note={n} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
                   <button type="button" role="checkbox" aria-checked={n.done} aria-label={stripMarks(firstLine(n.body))} className="gi" disabled={!p.online} onClick={() => p.onPatch(n, { done: !n.done })}>
                     <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
                     <span className={`min-w-0 flex-1 text-[16px] leading-snug break-words transition-colors duration-200 ${n.done ? 'text-faint line-through' : ''}`}>
@@ -579,7 +579,7 @@ export function MedicoView(p: FolderViewProps) {
           ) : (
             <div className="flex flex-col">
               {questions.map((n) => (
-                <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+                <SwipeRow key={n.clientId} note={n} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
                   <div className="flex items-start gap-3 py-3">
                     <ConsultTick note={n} h={h} online={p.online} />
                     <div className="min-w-0 flex-1 text-[16px] leading-snug break-words">
@@ -1054,7 +1054,7 @@ export function MusicaView(p: FolderViewProps) {
                 const on = s.note.id === active?.note.id;
                 const hit = needle ? lyricHit(s, needle) : null;
                 return (
-                  <SwipeRow key={s.note.clientId} onEdit={() => p.onEdit(s.note)} onDelete={() => p.onDelete(s.note)}>
+                  <SwipeRow key={s.note.clientId} note={s.note} onEdit={() => p.onEdit(s.note)} onDelete={() => p.onDelete(s.note)}>
                     <button
                       type="button"
                       data-song={s.note.id}

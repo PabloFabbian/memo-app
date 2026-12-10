@@ -304,7 +304,7 @@ function EntryCard({ entry, now, color, onEdit, onDelete, onZoom }: { entry: Ent
   const edited = Date.parse(entry.updatedAt) - Date.parse(entry.createdAt) > 60_000;
   const card = url && link && Boolean(link.title || link.description || link.image);
   return (
-    <SwipeRow className="rounded-[var(--r)]" onEdit={onEdit} onDelete={onDelete}>
+    <SwipeRow copy={entry.body} className="rounded-[var(--r)]" onEdit={onEdit} onDelete={onDelete}>
       <article className="flex flex-col gap-3 rounded-[var(--r)] border border-line p-4 md:p-5" data-entry-id={entry.id}>
         <div className="flex items-center justify-between gap-3 text-[13px] text-muted">
           <time dateTime={entry.createdAt}>{stamp(entry.createdAt, now)}</time>

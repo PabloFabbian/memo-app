@@ -363,4 +363,19 @@ export const MIGRATIONS: string[][] = [
     )`,
     `CREATE INDEX IF NOT EXISTS album_songs_album_idx ON album_songs (album_id)`,
   ],
+  [
+    `CREATE TABLE IF NOT EXISTS note_reminders (
+      note_id integer PRIMARY KEY,
+      remind_at timestamptz NOT NULL,
+      sent_at timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`,
+    `CREATE INDEX IF NOT EXISTS note_reminders_due_idx ON note_reminders (remind_at) WHERE sent_at IS NULL`,
+    `CREATE TABLE IF NOT EXISTS push_subscriptions (
+      endpoint text PRIMARY KEY,
+      p256dh text NOT NULL,
+      auth text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`,
+  ],
 ];

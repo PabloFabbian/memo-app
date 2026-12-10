@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react';
 import { audioLabel, audioUrl } from '@/lib/audios';
 import { leadingChords } from '@/lib/chords';
+import { reminderWhen, type ReminderDto } from '@/lib/reminders';
 import { chordRows } from '@/lib/song';
 import { formatDuration, formatEvent, formatTime } from '@/lib/time';
 import { cleanUrl, hostOf, pathPreview, stripUrls } from '@/lib/text';
 import type { FolderDto, NoteDto } from '@/lib/types';
-import { IconCheck, IconMic, IconMore } from './icons';
+import { IconBell, IconCheck, IconMic, IconMore } from './icons';
 import { LinkPreviewCard } from './LinkPreviewCard';
 import { Inline, Marked, Rich } from './Rich';
 import { SwipeRow } from './SwipeRow';
@@ -22,6 +23,8 @@ export interface RowActions {
   move: (n: NoteDto) => void;
   edit: (n: NoteDto) => void;
   remove: (n: NoteDto) => void;
+  copy: (n: NoteDto) => void;
+  remind: (n: NoteDto) => void;
   openFolder: (id: number) => void;
   preview: (n: NoteDto) => void;
 }
@@ -33,6 +36,21 @@ export interface RowColors {
 }
 
 const URL_ONLY = /https?:\/\/[^\s<>"]+/gi;
+const MENU_SPACE = 276;
+
+function opensUp(button: HTMLElement): boolean {
+  let limit = window.innerHeight;
+  for (let p = button.parentElement; p; p = p.parentElement) {
+    const overflow = getComputedStyle(p).overflowY;
+    if (overflow === 'auto' || overflow === 'scroll') {
+      limit = Math.min(limit, p.getBoundingClientRect().bottom);
+      break;
+    }
+  }
+  const box = button.getBoundingClientRect();
+  const below = limit - box.bottom;
+  return below < MENU_SPACE && box.top > below;
+}
 
 function LinkCard({ url, color }: { url: string; color: string }) {
   const host = hostOf(url);
@@ -84,6 +102,7 @@ export function NoteRow({
   colors,
   actions,
   query,
+  reminder = null,
   plainDone = false,
 }: {
   note: RowNote;
@@ -92,9 +111,11 @@ export function NoteRow({
   colors: RowColors;
   actions: RowActions;
   query: string;
+  reminder?: ReminderDto | null;
   plainDone?: boolean;
 }) {
   const [menu, setMenu] = useState(false);
+  const [up, setUp] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
   const song = note.song;
@@ -134,7 +155,7 @@ export function NoteRow({
   );
 
   return (
-    <SwipeRow disabled={note.pending} onEdit={() => actions.edit(note)} onDelete={() => actions.remove(note)} className="border-b border-row">
+    <SwipeRow note={note} disabled={note.pending} onEdit={() => actions.edit(note)} onDelete={() => actions.remove(note)} className="border-b border-row">
       <article className={`fn group border-b-0 ${note.pending ? 'nrise opacity-60' : ''}`} data-note-id={note.id}>
         <time dateTime={note.createdAt} className="tm">
           {formatTime(new Date(note.createdAt))}
@@ -220,17 +241,39 @@ export function NoteRow({
                 Evento · {formatEvent(eventDate, note.eventHasTime)}
               </span>
             )}
+            {reminder && !(note.isTask && note.done) && (
+              <button
+                type="button"
+                onClick={() => actions.remind(note)}
+                aria-label={`Recordatorio ${reminderWhen(new Date(reminder.at), new Date())}. Cambiar`}
+                className="tag tint ink"
+                style={{ ['--a' as string]: 'var(--fg)' }}
+              >
+                <IconBell width={13} height={13} />
+                {reminderWhen(new Date(reminder.at), new Date())}
+              </button>
+            )}
             {note.pending && <span className="text-[12px] text-faint">Sin enviar</span>}
           </div>
           {!note.pending && (
-            <button type="button" aria-label="Opciones de la nota" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)} className="more">
+            <button
+              type="button"
+              aria-label="Opciones de la nota"
+              aria-haspopup="menu"
+              aria-expanded={menu}
+              onClick={(e) => {
+                if (!menu) setUp(opensUp(e.currentTarget));
+                setMenu((v) => !v);
+              }}
+              className="more"
+            >
               <IconMore />
             </button>
           )}
           {menu && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
-              <div role="menu" className="pop absolute top-7 right-0 z-20 w-52 overflow-hidden rounded-[var(--r)] border border-line-strong bg-bg py-1 text-[14px] shadow-xl">
+              <div role="menu" className={`pop absolute ${up ? 'bottom-7' : 'top-7'} right-0 z-20 w-52 overflow-hidden rounded-[var(--r)] border border-line-strong bg-bg py-1 text-[14px] shadow-xl`}>
                 <MenuItem
                   onClick={() => {
                     setMenu(false);
@@ -246,6 +289,22 @@ export function NoteRow({
                   }}
                 >
                   {note.isTask ? 'Quitar de tareas' : 'Convertir en tarea'}
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    setMenu(false);
+                    actions.copy(note);
+                  }}
+                >
+                  Copiar
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    setMenu(false);
+                    actions.remind(note);
+                  }}
+                >
+                  Recordarme…
                 </MenuItem>
                 <MenuItem
                   onClick={() => {

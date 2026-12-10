@@ -80,7 +80,7 @@ function MeetingRow({ p, note, doc }: { p: FolderViewProps; note: NoteDto; doc: 
     </>
   );
   return (
-    <SwipeRow className={rowBorder} onEdit={() => p.onEdit(note)} onDelete={() => p.onDelete(note)}>
+    <SwipeRow note={note} className={rowBorder} onEdit={() => p.onEdit(note)} onDelete={() => p.onDelete(note)}>
       {sent ? (
         <button type="button" onClick={() => p.onOpenItem(note.id)} className="flex w-full min-w-0 items-center gap-3 py-3 text-left">
           {body}

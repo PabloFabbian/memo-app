@@ -4,6 +4,7 @@ import type { BoardDto, TileInput } from '../boards';
 import type { ConsultaDto, ConsultaEventDto } from '../consultas';
 import type { ExpenseInput, GastosDto } from '../gastos';
 import type { HabitDto, HabitMode } from '../habit';
+import type { ReminderDto } from '../reminders';
 import type { BriefDto, DocBrief, DocDto, DocPatch, DocSummary, PromptTemplateDto } from '../proyectos';
 import type { EventEdit } from '../events';
 import type { CreateResult, EntriesDto, EntryDto, GcalDto, GcalEventDto, GcalSyncDto, GcalTestDto, LinkDto, MetricDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto, TodayDto } from '../types';
@@ -357,3 +358,11 @@ export const fetchLinks = () => request<{ links: LinkDto[] }>('/api/links').then
 export const linkNote = (anchor: string, noteId: number) => request<{ links: LinkDto[] }>('/api/links', { method: 'POST', body: JSON.stringify({ anchor, noteId }) }).then((r) => r.links);
 
 export const unlinkNote = (anchor: string, noteId: number) => request<{ links: LinkDto[] }>('/api/links', { method: 'DELETE', body: JSON.stringify({ anchor, noteId }) }).then((r) => r.links);
+
+export const fetchReminders = () => request<{ reminders: ReminderDto[] }>('/api/reminders').then((r) => r.reminders);
+export const saveReminder = (noteId: number, at: string) => request<{ reminders: ReminderDto[] }>(`/api/notes/${noteId}/reminder`, { method: 'PUT', body: JSON.stringify({ at }) }).then((r) => r.reminders);
+export const clearReminder = (noteId: number) => request<{ reminders: ReminderDto[] }>(`/api/notes/${noteId}/reminder`, { method: 'DELETE' }).then((r) => r.reminders);
+
+export const fetchPush = () => request<{ configured: boolean; publicKey: string | null }>('/api/push');
+export const savePushSubscription = (subscription: PushSubscriptionJSON) => request<{ ok: true }>('/api/push', { method: 'PUT', body: JSON.stringify(subscription) });
+export const dropPushSubscription = (endpoint: string) => request<{ ok: true }>('/api/push', { method: 'DELETE', body: JSON.stringify({ endpoint }) });

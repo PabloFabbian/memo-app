@@ -184,7 +184,7 @@ export function LinksView(p: FolderViewProps) {
           const title = n.link?.title || own;
           const where = n.folderId !== null && n.folderId !== p.folder.id && n.folderId !== root.id ? (byId.get(n.folderId) ?? null) : null;
           return (
-            <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+            <SwipeRow key={n.clientId} note={n} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
               <div className="@container flex flex-col gap-3 py-4">
                 {own && n.link?.title && own !== n.link.title && (
                   <p className="m-0 text-[15px] leading-snug break-words">

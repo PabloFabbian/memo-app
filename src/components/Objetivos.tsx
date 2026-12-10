@@ -216,7 +216,7 @@ export function Objetivos(p: ObjetivosProps) {
               <ul className="flex flex-col">
                 {active.items.map((n) => (
                   <li key={n.id} className="border-b border-line last:border-b-0">
-                    <SwipeRow onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+                    <SwipeRow note={n} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
                       <div className="grl">
                         <button type="button" role="checkbox" aria-checked={n.done} aria-label={stripMarks(firstLine(n.body))} className="gi" disabled={!p.online} onClick={() => p.onToggle(n)}>
                           <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>

@@ -146,6 +146,10 @@ export async function purgeTrash(force = false, now = Date.now()): Promise<void>
      WHERE NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = c.note_id) AND NOT EXISTS (SELECT 1 FROM notes_trash t WHERE t.id = c.note_id)`,
   );
   await query(
+    `DELETE FROM note_reminders r
+     WHERE NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = r.note_id) AND NOT EXISTS (SELECT 1 FROM notes_trash t WHERE t.id = r.note_id)`,
+  );
+  await query(
     `DELETE FROM note_links l
      WHERE (NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = l.note_id) AND NOT EXISTS (SELECT 1 FROM notes_trash t WHERE t.id = l.note_id))
         OR (l.anchor LIKE 'note:%'
@@ -659,6 +663,7 @@ export async function updateNote(id: number, p: UpdateParams): Promise<NoteDto> 
   if (p.done !== undefined && saved.done !== current.done) {
     const at = p.now ?? new Date();
     await query('UPDATE goal_picks SET done_at = $1, body = $2 WHERE day = $3::date AND note_id = $4', [saved.done ? at : null, saved.body, dayKey(at), id]);
+    if (saved.done && saved.isTask) await query('DELETE FROM note_reminders WHERE note_id = $1', [id]);
   }
   return saved;
 }

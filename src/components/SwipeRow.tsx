@@ -1,7 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type WheelEvent as ReactWheelEvent } from 'react';
-import { IconClose, IconPencil } from './icons';
+import { useCallback, useContext, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type WheelEvent as ReactWheelEvent } from 'react';
+import type { NoteDto } from '@/lib/types';
+import { IconBell, IconClose, IconCopy, IconPencil, IconTrash } from './icons';
+import { copyText, NoteToolsContext, useContextMenu, type MenuEntry } from './NoteMenu';
 import { useTooltip } from './tooltip';
 
 const REVEAL = 112;
@@ -39,6 +41,8 @@ function ActionButton({ label, danger, open, onClick, children }: { label: strin
 export interface SwipeRowProps {
   onEdit: () => void;
   onDelete: () => void;
+  note?: NoteDto;
+  copy?: string;
   disabled?: boolean;
   fill?: boolean;
   className?: string;
@@ -46,7 +50,8 @@ export interface SwipeRowProps {
   children: ReactNode;
 }
 
-export function SwipeRow({ onEdit, onDelete, disabled, fill, className = '', bodyClassName = '', children }: SwipeRowProps) {
+export function SwipeRow({ onEdit, onDelete, note, copy, disabled, fill, className = '', bodyClassName = '', children }: SwipeRowProps) {
+  const tools = useContext(NoteToolsContext);
   const [open, setOpen] = useState(false);
   const [dragX, setDragX] = useState<number | null>(null);
   const [settled, setSettled] = useState(true);
@@ -163,12 +168,25 @@ export function SwipeRow({ onEdit, onDelete, disabled, fill, className = '', bod
     }
   };
 
+  const entries = (selection: string): MenuEntry[] => {
+    const whole = copy ?? note?.body ?? '';
+    const put = (text: string, done: string) => void copyText(text).then((ok) => tools?.notify(ok ? done : 'No se pudo copiar.'));
+    const list: MenuEntry[] = [];
+    if (selection) list.push({ id: 'selection', label: 'Copiar selección', icon: <IconCopy />, run: () => put(selection, 'Selección copiada.') });
+    if (whole) list.push({ id: 'copy', label: selection ? 'Copiar nota' : 'Copiar', icon: <IconCopy />, run: () => put(whole, 'Nota copiada.') });
+    list.push({ id: 'edit', label: 'Editar', icon: <IconPencil />, run: onEdit });
+    if (note && tools) list.push({ id: 'remind', label: 'Recordarme…', icon: <IconBell />, run: () => tools.remind(note) });
+    list.push({ id: 'delete', label: 'Eliminar', icon: <IconTrash />, danger: true, run: onDelete });
+    return list;
+  };
+  const menu = useContextMenu(entries, disabled);
+
   const offset = disabled ? 0 : (dragX ?? (open ? -REVEAL : 0));
   const clip = !disabled && (dragX !== null || open || !settled);
   const size = fill ? 'h-full' : '';
 
   return (
-    <div ref={root} className={`swipe ${clip ? 'is-clipped' : ''} ${size} ${className}`} onWheel={scroll}>
+    <div ref={root} className={`swipe ${clip ? 'is-clipped' : ''} ${size} ${className}`} onWheel={scroll} onContextMenu={menu.onContextMenu}>
       {disabled ? null : (
         <div
           className="swipe-actions"
@@ -221,6 +239,7 @@ export function SwipeRow({ onEdit, onDelete, disabled, fill, className = '', bod
       >
         {children}
       </div>
+      {menu.node}
     </div>
   );
 }
