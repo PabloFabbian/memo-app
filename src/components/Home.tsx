@@ -4,6 +4,7 @@ import { todayOf } from '@/lib/client/picks';
 import { UNFILED_COLOR } from '@/lib/seed';
 import { longDate } from '@/lib/time';
 import type { FolderDto, HomeDto, NoteDto, PickDto, StatsDto } from '@/lib/types';
+import { Dial } from './Dial';
 import { FolderIcon } from './folderIcon';
 import { GoalSection, hasGoalContent } from './GoalSection';
 import { HistoryFloat } from './HistoryFloat';
@@ -138,9 +139,7 @@ export function Home(p: HomeProps) {
             </div>
           </div>
           {history}
-          <button type="button" className="fab" aria-label="Nueva nota" onClick={p.onNew}>
-            <IconPlus width={22} height={22} />
-          </button>
+          <Dial folders={p.folders.filter((f) => f.parentId === null).sort((a, b) => a.position - b.position)} unfiled={unfiled} onFolder={p.onFolder} onUnfiled={p.onUnfiled} onNew={p.onNew} />
         </div>
       </>
     );

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
-import { albumOfSong, type AlbumDto } from '@/lib/albums';
+import { albumCover, albumOfSong, albumTag, type AlbumDto } from '@/lib/albums';
 import * as api from '@/lib/client/api';
 import { inkOn } from '@/lib/color';
 import type { EventEdit } from '@/lib/events';
@@ -15,7 +15,7 @@ import { normalize } from '@/lib/text';
 import { CONSULTA_TITLE_MAX } from '@/lib/consultas';
 import { dayKey, eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
 import type { FolderDto, GcalDto, GcalEventDto, NoteDto } from '@/lib/types';
-import { AlbumStrip, useAlbums } from './Albums';
+import { AlbumStrip, useAlbumEditor, useAlbums } from './Albums';
 import { BarrasPanel } from './Barras';
 import { DateTile } from './DateTile';
 import { EventDialog } from './EventDialog';
@@ -138,15 +138,19 @@ export function Shell(p: {
   title: string;
   subtitle: string;
   action?: ReactNode;
+  back?: { label: string; run: () => void };
+  cover?: boolean;
+  detail?: ReactNode;
+  areaKey?: string | number;
   onHome: () => void;
   onSearch: () => void;
   onOpenFolder?: (folder: FolderDto) => void;
   children: ReactNode;
 }) {
   return (
-    <div className={`sec scroll-thin min-h-0 flex-1 overflow-y-auto ${p.fade ? 'vfade' : ''}`} style={{ ['--a' as string]: p.folder.color, ['--a-fg' as string]: inkOn(p.folder.color) }}>
+    <div key={p.areaKey} className={`sec scroll-thin min-h-0 flex-1 overflow-y-auto ${p.fade ? 'vfade' : ''}`} style={{ ['--a' as string]: p.folder.color, ['--a-fg' as string]: inkOn(p.folder.color) }}>
       <header className="sec-top flex items-center gap-2 px-3 pt-[env(safe-area-inset-top)] md:hidden" style={{ minHeight: 56 }}>
-        <button type="button" onClick={p.onHome} aria-label="Volver al inicio" className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface">
+        <button type="button" onClick={p.back ? p.back.run : p.onHome} aria-label={p.back ? `Volver a ${p.back.label}` : 'Volver al inicio'} className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface">
           <IconBack />
         </button>
         <h1 className="ink min-w-0 flex-1 truncate text-[20px] font-bold tracking-tight">{p.title}</h1>
@@ -155,13 +159,20 @@ export function Shell(p: {
         </button>
       </header>
       <div className="sec-head px-5 pt-5 pb-5 md:px-12 md:pt-9 md:pb-8">
+        {p.back && (
+          <button type="button" onClick={p.back.run} className="-ml-2 mb-4 hidden w-fit items-center gap-1.5 rounded-[var(--rc)] px-2 py-1.5 text-[14px] text-muted hover:bg-surface hover:text-fg md:inline-flex">
+            <IconBack width={16} height={16} />
+            {p.back.label}
+          </button>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-          <div className="flex items-center gap-4 md:gap-5">
-            <span className="sec-chip hidden h-14 w-14 flex-none items-center justify-center rounded-[var(--rc)] md:flex">{p.icon}</span>
+          <div className="flex min-w-0 items-center gap-4 md:gap-5">
+            <span className={`sec-chip flex-none items-center justify-center overflow-hidden rounded-[var(--rc)] ${p.cover ? 'flex h-20 w-20 md:h-28 md:w-28' : 'hidden h-14 w-14 md:flex'}`}>{p.icon}</span>
             <div className="flex min-w-0 flex-col gap-1 md:gap-2">
               <span className="hidden text-[13px] text-muted md:block">{p.caption}</span>
-              <h1 className="ink hidden text-[44px] leading-none font-bold tracking-[-0.045em] md:block">{p.title}</h1>
+              <h1 className="ink hidden text-[44px] leading-none font-bold tracking-[-0.045em] break-words md:block">{p.title}</h1>
               <span className="text-[13px] text-muted">{p.subtitle}</span>
+              {p.detail}
             </div>
           </div>
           {p.action}
@@ -864,16 +875,16 @@ export function MusicaView(p: FolderViewProps) {
   const [query, setQuery] = useState('');
   const [order, setOrder] = useState<SongOrder>(SONG_ORDER_DEFAULT);
   const { albums, setAlbums } = useAlbums(p.notes.length, p.online);
-  const [albumId, setAlbumId] = useState<number | null>(null);
+  const albumId = p.itemId;
+  const inArea = albumId !== null;
   const [albumDialog, setAlbumDialog] = useState(false);
   const chosen = albums?.find((a) => a.id === albumId) ?? null;
   const albumSongs = useMemo(() => songs.map((s) => ({ id: s.note.id, title: s.title })), [songs]);
+  const editor = useAlbumEditor({ albums, songs: albumSongs, complete: !p.hasMore, online: p.online, onChange: setAlbums, onEditing: setAlbumDialog, onToast: p.onToast });
   const albumNames = useMemo(() => new Map((albums ?? []).flatMap((a) => a.songIds.map((id) => [id, a.name] as const))), [albums]);
   const needle = normalize(query.trim());
-  const visible = useMemo(() => {
-    const inAlbum = chosen ? songs.filter((s) => chosen.songIds.includes(s.note.id)) : songs;
-    return sortSongs(needle ? inAlbum.filter((s) => normalize(`${s.title}\n${s.fields.lyrics}`).includes(needle)) : inAlbum, order);
-  }, [songs, needle, order, chosen]);
+  const pool = useMemo(() => (inArea ? (chosen ? songs.filter((s) => chosen.songIds.includes(s.note.id)) : []) : songs), [songs, inArea, chosen]);
+  const visible = useMemo(() => sortSongs(needle ? pool.filter((s) => normalize(`${s.title}\n${s.fields.lyrics}`).includes(needle)) : pool, order), [pool, needle, order]);
   const barras = useMemo(() => p.folders.find((f) => f.key === 'musica.barras') ?? null, [p.folders]);
   const [panel, setPanel] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
@@ -882,7 +893,7 @@ export function MusicaView(p: FolderViewProps) {
   const detail = useRef<HTMLDivElement>(null);
   const asked = useRef(-1);
   const [enter, setEnter] = useState<SwipeDirection | null>(null);
-  const active = songs.find((s) => s.note.id === selected) ?? songs[0] ?? null;
+  const active = pool.find((s) => s.note.id === selected) ?? (inArea ? sortSongs(pool, order)[0] : pool[0]) ?? null;
   const topId = songs[0]?.note.id ?? null;
   const previousTop = useRef(topId);
 
@@ -914,7 +925,7 @@ export function MusicaView(p: FolderViewProps) {
     } catch {}
   };
 
-  const needsAll = needle !== '' || order !== SONG_ORDER_DEFAULT || chosen !== null || albumDialog;
+  const needsAll = needle !== '' || order !== SONG_ORDER_DEFAULT || inArea || albumDialog;
 
   useEffect(() => {
     if (!needsAll || !p.hasMore || p.loadingMore || asked.current === p.notes.length) return;
@@ -953,19 +964,9 @@ export function MusicaView(p: FolderViewProps) {
     if (pane && pane.getBoundingClientRect().top < 0) pane.scrollIntoView({ block: 'start' });
   };
 
-  const pickAlbum = (id: number | null) => {
-    setAlbumId(id);
-    if (list.current) list.current.scrollTop = 0;
-    const album = albums?.find((a) => a.id === id);
-    if (!album) return;
-    const first = sortSongs(
-      songs.filter((s) => album.songIds.includes(s.note.id)),
-      order,
-    )[0];
-    if (!first) return;
-    setEnter(null);
-    setSelected(first.note.id);
-  };
+  useEffect(() => {
+    if (inArea && albums !== null && !chosen) p.onOpenItem(null);
+  }, [inArea, albums, chosen]);
 
   const assignAlbum = async (noteId: number, target: number | null) => {
     try {
@@ -977,6 +978,8 @@ export function MusicaView(p: FolderViewProps) {
 
   const swipe = useSwipe(go);
   const recorded = songs.filter((s) => s.note.hasAudio).length;
+  const cover = chosen ? albumCover(chosen) : null;
+  const barrasOn = panel && barras !== null && !inArea;
 
   const chooseAudio = () => {
     if (window.matchMedia('(pointer: coarse)').matches) p.onImportAudio([]);
@@ -986,11 +989,21 @@ export function MusicaView(p: FolderViewProps) {
   return (
     <Shell
       {...p}
-      icon={<IconMusic width={28} height={28} />}
-      caption="Canciones"
-      title={p.folder.name}
-      subtitle={`${songs.length} ${songs.length === 1 ? 'canción' : 'canciones'} · ${recorded} con audio`}
+      areaKey={albumId ?? 'list'}
+      icon={cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : <IconMusic width={inArea ? 36 : 28} height={inArea ? 36 : 28} />}
+      caption={inArea ? 'Álbum' : 'Canciones'}
+      title={inArea ? (chosen?.name ?? 'Álbum') : p.folder.name}
+      subtitle={inArea ? (chosen ? albumTag(chosen.songIds.length) : 'Cargando…') : `${songs.length} ${songs.length === 1 ? 'canción' : 'canciones'} · ${recorded} con audio`}
+      back={inArea ? { label: p.folder.name, run: () => p.onOpenItem(null) } : undefined}
+      cover={inArea}
+      detail={chosen && chosen.description !== '' ? <p className="m-0 max-w-prose text-[15px] leading-snug break-words whitespace-pre-wrap">{chosen.description}</p> : undefined}
       action={
+        inArea ? (
+          <button type="button" className="btn-line gap-2" disabled={!p.online || !chosen} onClick={() => editor.edit(albumId)}>
+            <IconPencil width={16} height={16} />
+            Editar álbum
+          </button>
+        ) : (
         <div className="flex flex-wrap items-center gap-2">
           {barras && (
             <button type="button" className={`btn-line gap-2 ${panel ? 'tint font-bold' : ''}`} style={panel ? { borderColor: 'var(--a)' } : undefined} aria-expanded={panel} aria-controls="barras-panel" onClick={() => showPanel(!panel)}>
@@ -1021,12 +1034,13 @@ export function MusicaView(p: FolderViewProps) {
             Nueva canción
           </button>
         </div>
+        )
       }
     >
-      <AlbumStrip albums={albums} songs={albumSongs} complete={!p.hasMore} selected={chosen?.id ?? null} online={p.online} onSelect={pickAlbum} onChange={setAlbums} onEditing={setAlbumDialog} onToast={p.onToast} />
+      {!inArea && <AlbumStrip albums={albums} online={p.online} onOpen={p.onOpenItem} onNew={() => editor.edit(null)} />}
       <div className="@container">
-        <div className={`grid items-start gap-5 ${panel && barras ? '@4xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
-          <div className={`grid min-w-0 items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)] ${panel && barras ? '@4xl:grid-cols-[240px_minmax(0,1fr)]' : ''}`}>
+        <div className={`grid items-start gap-5 ${barrasOn ? '@4xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
+          <div className={`grid min-w-0 items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)] ${barrasOn ? '@4xl:grid-cols-[240px_minmax(0,1fr)]' : ''}`}>
             <nav ref={list} aria-label="Canciones" className="flex max-h-[21rem] flex-col gap-0.5 overflow-y-auto rounded-[var(--r)] border border-line p-3 lg:max-h-[70vh]">
               {songs.length > 0 && (
                 <>
@@ -1049,7 +1063,7 @@ export function MusicaView(p: FolderViewProps) {
                 </>
               )}
               {songs.length === 0 && <Empty loading={p.loading} text="Todavía no hay canciones." />}
-              {songs.length > 0 && visible.length === 0 && <p className="px-3.5 py-3 text-[14px] text-faint">{p.hasMore ? 'Buscando…' : chosen && needle === '' ? 'Este álbum todavía no tiene canciones.' : 'Ninguna canción coincide.'}</p>}
+              {songs.length > 0 && visible.length === 0 && <p className="px-3.5 py-3 text-[14px] text-faint">{p.hasMore || (inArea && !chosen) ? 'Buscando…' : inArea && needle === '' ? 'Este álbum todavía no tiene canciones.' : 'Ninguna canción coincide.'}</p>}
               {visible.map((s) => {
                 const on = s.note.id === active?.note.id;
                 const hit = needle ? lyricHit(s, needle) : null;
@@ -1087,16 +1101,17 @@ export function MusicaView(p: FolderViewProps) {
                 <SongDetail key={active.note.id} song={active} online={p.online} enter={enter} albums={albums ?? []} onEdit={() => p.onEdit(active.note)} onRate={(rating) => p.onPatch(active.note, { song: { ...active.fields, rating } })} onAlbum={(target) => void assignAlbum(active.note.id, target)} />
               </div>
             ) : (
-              <Empty loading={p.loading} text="Elegí o creá una canción." />
+              <Empty loading={p.loading} text={inArea ? 'Sumá canciones desde «Editar álbum».' : 'Elegí o creá una canción.'} />
             )}
           </div>
-          {panel && barras && (
+          {barrasOn && barras && (
             <div className="sticky bottom-3 z-10 @4xl:top-6 @4xl:bottom-auto">
               <BarrasPanel folder={barras} online={p.online} now={p.now} queued={p.queued[barras.id] ?? []} onAdd={p.onAdd} onToast={p.onToast} onChanged={p.onChanged} onClose={() => showPanel(false)} />
             </div>
           )}
         </div>
       </div>
+      {editor.node}
     </Shell>
   );
 }

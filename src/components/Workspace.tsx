@@ -1494,7 +1494,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                   fade={navigated}
                   now={now}
                   folders={folders}
-                  onNew={newNote}
+                  onNew={() => setQuickOpen(true)}
                   onEditNote={actions.edit}
                   onDeleteNote={actions.remove}
                   stats={stats}
@@ -1733,7 +1733,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
               </>
             )}
 
-            <div className={view.home ? 'pointer-events-none absolute inset-x-0 bottom-0 z-40 px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden' : 'flex-none bg-bg px-4 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden'}>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden">
               <nav aria-label="Secciones" className="tabbar pointer-events-auto">
                 <button type="button" className="tab" aria-current={view.home} onClick={openHome}>
                   <IconHome width={24} height={24} />

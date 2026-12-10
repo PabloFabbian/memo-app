@@ -1,12 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ALBUM_DESCRIPTION_MAX, ALBUM_NAME_MAX, albumCover, albumTag, type AlbumDto } from '@/lib/albums';
 import * as api from '@/lib/client/api';
 import { prepareImage } from '@/lib/client/image';
 import { normalize } from '@/lib/text';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
-import { IconMusic, IconPencil, IconPlus } from './icons';
+import { IconMusic, IconPlus } from './icons';
 
 export interface AlbumSong {
   id: number;
@@ -205,13 +205,11 @@ function AlbumDialog({
   );
 }
 
-export function AlbumStrip({
+export function useAlbumEditor({
   albums,
   songs,
   complete,
-  selected,
   online,
-  onSelect,
   onChange,
   onEditing,
   onToast,
@@ -219,33 +217,29 @@ export function AlbumStrip({
   albums: AlbumDto[] | null;
   songs: AlbumSong[];
   complete: boolean;
-  selected: number | null;
   online: boolean;
-  onSelect: (id: number | null) => void;
   onChange: (albums: AlbumDto[]) => void;
   onEditing: (open: boolean) => void;
   onToast: (message: string) => void;
-}) {
-  const uid = useId();
+}): { edit: (id: number | null) => void; node: ReactNode } {
   const [dialog, setDialog] = useState<{ id: number | null } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [all, setAll] = useState(false);
   const open = dialog !== null;
 
   useEffect(() => {
     onEditing(open);
   }, [open]);
 
-  if (albums === null) return null;
+  const edit = useCallback((id: number | null) => setDialog({ id }), []);
 
-  const chosen = albums.find((a) => a.id === selected) ?? null;
-  const editing = dialog?.id != null ? (albums.find((a) => a.id === dialog.id) ?? null) : null;
-  const shown = all ? albums : albums.slice(0, FIRST_ROWS);
+  if (albums === null || dialog === null) return { edit, node: null };
+
+  const editing = dialog.id !== null ? (albums.find((a) => a.id === dialog.id) ?? null) : null;
 
   const save = async (input: AlbumInput) => {
     setBusy(true);
     try {
-      let id = dialog?.id ?? null;
+      let id = dialog.id;
       let next: AlbumDto[];
       if (id === null) {
         const known = new Set(albums.map((a) => a.id));
@@ -279,12 +273,11 @@ export function AlbumStrip({
   };
 
   const remove = async () => {
-    const id = dialog?.id ?? null;
+    const id = dialog.id;
     if (id === null) return;
     setBusy(true);
     try {
       onChange(await api.removeAlbum(id));
-      if (selected === id) onSelect(null);
       setDialog(null);
     } catch {
       onToast('No se pudo eliminar el álbum. Probá de nuevo.');
@@ -293,6 +286,20 @@ export function AlbumStrip({
     }
   };
 
+  return {
+    edit,
+    node: <AlbumDialog key="album" initial={editing} albums={albums} songs={songs} complete={complete} busy={busy} online={online} onClose={() => setDialog(null)} onSave={(input) => void save(input)} onDelete={() => void remove()} />,
+  };
+}
+
+export function AlbumStrip({ albums, online, onOpen, onNew }: { albums: AlbumDto[] | null; online: boolean; onOpen: (id: number) => void; onNew: () => void }) {
+  const uid = useId();
+  const [all, setAll] = useState(false);
+
+  if (albums === null) return null;
+
+  const shown = all ? albums : albums.slice(0, FIRST_ROWS);
+
   return (
     <section aria-labelledby={`${uid}-h`} className="mb-5 flex min-w-0 flex-col gap-3.5">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
@@ -300,10 +307,10 @@ export function AlbumStrip({
           <h2 id={`${uid}-h`} className="text-[17px] leading-tight font-bold tracking-tight">
             Álbumes y EPs
           </h2>
-          <span className="text-[13px] text-muted">{albums.length === 0 ? 'Agrupá tus canciones en discos' : `${albums.length} ${albums.length === 1 ? 'álbum' : 'álbumes'} · tocá uno para ver sus canciones`}</span>
+          <span className="text-[13px] text-muted">{albums.length === 0 ? 'Agrupá tus canciones en discos' : `${albums.length} ${albums.length === 1 ? 'álbum' : 'álbumes'} · tocá uno para abrirlo`}</span>
         </div>
         {albums.length > 0 && (
-          <button type="button" className="btn-line gap-2" disabled={!online} onClick={() => setDialog({ id: null })}>
+          <button type="button" className="btn-line gap-2" disabled={!online} onClick={onNew}>
             <IconPlus width={16} height={16} />
             Nuevo álbum
           </button>
@@ -311,7 +318,7 @@ export function AlbumStrip({
       </div>
 
       {albums.length === 0 ? (
-        <button type="button" className="gxt gxn min-h-24" disabled={!online} onClick={() => setDialog({ id: null })}>
+        <button type="button" className="gxt gxn min-h-24" disabled={!online} onClick={onNew}>
           <IconPlus width={16} height={16} />
           Crear un álbum o EP
         </button>
@@ -319,10 +326,9 @@ export function AlbumStrip({
         <ul aria-label="Álbumes" className="m-0 grid list-none grid-cols-3 gap-2 p-0 md:gap-4">
           {shown.map((a) => {
             const cover = albumCover(a);
-            const on = a.id === chosen?.id;
             return (
               <li key={a.id} className="alb">
-                <button type="button" className="alb-card" aria-pressed={on} onClick={() => onSelect(on ? null : a.id)}>
+                <button type="button" className="alb-card" onClick={() => onOpen(a.id)}>
                   <span className="alb-cover">{cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : <IconMusic width={28} height={28} />}</span>
                   <span className="alb-text">
                     <span className="line-clamp-2 text-[14px] leading-tight font-semibold break-words md:text-[16px]">{a.name}</span>
@@ -341,27 +347,6 @@ export function AlbumStrip({
           {all ? 'Ver menos álbumes' : `Ver todos los álbumes (${albums.length})`}
         </button>
       )}
-
-      {chosen && (
-        <div className="tint flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[var(--r)] p-5">
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <h3 className="m-0 text-[22px] leading-tight font-bold tracking-tight break-words">{chosen.name}</h3>
-            <span className="text-[13px] text-muted">{albumTag(chosen.songIds.length)}</span>
-            {chosen.description !== '' && <p className="m-0 max-w-prose text-[15px] leading-snug break-words whitespace-pre-wrap">{chosen.description}</p>}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-line gap-2 bg-bg" disabled={!online} onClick={() => setDialog({ id: chosen.id })}>
-              <IconPencil width={16} height={16} />
-              Editar álbum
-            </button>
-            <button type="button" className="btn-line bg-bg" onClick={() => onSelect(null)}>
-              Ver todas las canciones
-            </button>
-          </div>
-        </div>
-      )}
-
-      {dialog && <AlbumDialog key="album" initial={editing} albums={albums} songs={songs} complete={complete} busy={busy} online={online} onClose={() => setDialog(null)} onSave={(input) => void save(input)} onDelete={() => void remove()} />}
     </section>
   );
 }

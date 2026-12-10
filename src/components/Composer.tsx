@@ -8,12 +8,27 @@ const DRAFT = 'mn_draft';
 export function Composer({ placeholder, onSubmit }: { placeholder: string; onSubmit: (body: string) => void }) {
   const [value, setValue] = useState('');
   const ref = useRef<HTMLTextAreaElement>(null);
+  const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem(DRAFT);
       if (saved) setValue(saved);
     } catch {}
+  }, []);
+
+  useEffect(() => {
+    const el = form.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const sync = () => root.style.setProperty('--cmp', `${el.offsetHeight}px`);
+    sync();
+    const watch = new ResizeObserver(sync);
+    watch.observe(el);
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty('--cmp');
+    };
   }, []);
 
   useEffect(() => {
@@ -41,7 +56,8 @@ export function Composer({ placeholder, onSubmit }: { placeholder: string; onSub
 
   return (
     <form
-      className="flex flex-none items-end gap-2 border-t border-line bg-bg px-3 pt-2.5 pb-2.5 md:gap-3 md:px-12 md:pt-4 md:pb-6"
+      ref={form}
+      className="cmp flex flex-none items-end gap-2 border-t border-line bg-bg px-3 pt-2.5 pb-2.5 max-md:pointer-events-none max-md:absolute max-md:inset-x-0 max-md:bottom-[calc(var(--navh)+8px)] max-md:z-30 max-md:border-t-0 max-md:bg-transparent max-md:py-0 md:gap-3 md:px-12 md:pt-4 md:pb-6"
       onSubmit={(e) => {
         e.preventDefault();
         send();
