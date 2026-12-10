@@ -7,14 +7,14 @@ import { stripMarks } from '@/lib/format';
 import { noteAnchor } from '@/lib/links';
 import { AUDIO_ACCEPT } from '@/lib/audioFile';
 import { audioCount, audioLabel, audioUrl } from '@/lib/audios';
-import { chordCells, chordRows, songOfNote, songTitle, type SongFields } from '@/lib/song';
+import { chordCells, chordRows, isSongOrder, SONG_ORDER_DEFAULT, SONG_ORDERS, songOfNote, songTitle, sortSongs, type SongFields, type SongOrder } from '@/lib/song';
 import { normalize } from '@/lib/text';
 import { eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
 import type { FolderDto, GcalDto, NoteDto } from '@/lib/types';
 import { BarrasPanel } from './Barras';
 import { DateTile } from './DateTile';
 import { EventDialog } from './EventDialog';
-import { IconBack, IconBriefcase, IconCheck, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconUpload } from './icons';
+import { IconBack, IconBriefcase, IconCheck, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconSort, IconUpload } from './icons';
 import { NoteLinks } from './LinkedNotes';
 import { Inline, Rich } from './Rich';
 import { PlayBar, PlayButton, useSongPlayer } from './SongPlayer';
@@ -563,7 +563,22 @@ interface Song {
   title: string;
   caption: string;
   rating: number;
+  fret: number;
+  position: number;
 }
+
+const ORDER_LABELS: Record<SongOrder, string> = {
+  recientes: 'Más recientes',
+  antiguas: 'Más antiguas',
+  titulo: 'Título (A–Z)',
+  'titulo-desc': 'Título (Z–A)',
+  mejores: 'Mejor calificadas',
+  peores: 'Peor calificadas',
+  traste: 'Traste (menor a mayor)',
+  'traste-desc': 'Traste (mayor a menor)',
+};
+
+const ORDER_KEY = 'mn_musica_orden';
 
 function songOf(note: NoteDto, index: number): Song {
   const fields = songOfNote(note);
@@ -571,7 +586,7 @@ function songOf(note: NoteDto, index: number): Song {
   const chords = chordRows(fields.chords).flat();
   const title = songTitle(fields, index);
   const parts = [chords.length > 0 ? chords.slice(0, 5).join(' ') : lyric ? 'solo letra' : '', note.audios.length > 1 ? audioCount(note.audios.length) : note.hasAudio ? 'con audio' : ''].filter(Boolean);
-  return { note, fields, title, caption: parts.join(' · ') || 'canción', rating: fields.rating ?? 0 };
+  return { note, fields, title, caption: parts.join(' · ') || 'canción', rating: fields.rating ?? 0, fret: fields.fret ?? 0, position: index };
 }
 
 const SNIPPET_MAX = 64;
@@ -733,12 +748,15 @@ function SongDetail({ song, online, onEdit, onRate }: { song: Song; online: bool
 export function MusicaView(p: FolderViewProps) {
   const songs = useMemo(() => p.notes.map(songOf), [p.notes]);
   const [query, setQuery] = useState('');
+  const [order, setOrder] = useState<SongOrder>(SONG_ORDER_DEFAULT);
   const needle = normalize(query.trim());
-  const visible = useMemo(() => (needle ? songs.filter((s) => normalize(`${s.title}\n${s.fields.lyrics}`).includes(needle)) : songs), [songs, needle]);
+  const visible = useMemo(() => sortSongs(needle ? songs.filter((s) => normalize(`${s.title}\n${s.fields.lyrics}`).includes(needle)) : songs, order), [songs, needle, order]);
   const barras = useMemo(() => p.folders.find((f) => f.key === 'musica.barras') ?? null, [p.folders]);
   const [panel, setPanel] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLElement>(null);
+  const asked = useRef(-1);
   const active = songs.find((s) => s.note.id === selected) ?? songs[0] ?? null;
   const topId = songs[0]?.note.id ?? null;
   const previousTop = useRef(topId);
@@ -757,8 +775,27 @@ export function MusicaView(p: FolderViewProps) {
   };
 
   useEffect(() => {
-    if (needle && p.hasMore && !p.loadingMore) p.onMore();
-  }, [needle, p.hasMore, p.loadingMore, p.notes.length]);
+    try {
+      const saved = localStorage.getItem(ORDER_KEY);
+      if (isSongOrder(saved)) setOrder(saved);
+    } catch {}
+  }, []);
+
+  const changeOrder = (next: SongOrder) => {
+    setOrder(next);
+    if (list.current) list.current.scrollTop = 0;
+    try {
+      localStorage.setItem(ORDER_KEY, next);
+    } catch {}
+  };
+
+  const needsAll = needle !== '' || order !== SONG_ORDER_DEFAULT;
+
+  useEffect(() => {
+    if (!needsAll || !p.hasMore || p.loadingMore || asked.current === p.notes.length) return;
+    asked.current = p.notes.length;
+    p.onMore();
+  }, [needsAll, p.hasMore, p.loadingMore, p.notes.length]);
 
   useEffect(() => {
     if (previousTop.current !== topId) {
@@ -817,13 +854,26 @@ export function MusicaView(p: FolderViewProps) {
       <div className="@container">
         <div className={`grid items-start gap-5 ${panel && barras ? '@4xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
           <div className={`grid min-w-0 items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)] ${panel && barras ? '@4xl:grid-cols-[240px_minmax(0,1fr)]' : ''}`}>
-            <nav aria-label="Canciones" className="flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-[var(--r)] border border-line p-3 lg:max-h-[70vh]">
+            <nav ref={list} aria-label="Canciones" className="flex max-h-[21rem] flex-col gap-0.5 overflow-y-auto rounded-[var(--r)] border border-line p-3 lg:max-h-[70vh]">
               {songs.length > 0 && (
-                <label className="relative mb-1.5 block">
-                  <span className="sr-only">Buscar canciones</span>
-                  <IconSearch width={16} height={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint" />
-                  <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por título o letra" autoComplete="off" className="pillinput h-10 pr-3 pl-10 text-[14px] placeholder:text-faint" />
-                </label>
+                <>
+                  <label className="relative mb-1.5 block">
+                    <span className="sr-only">Buscar canciones</span>
+                    <IconSearch width={16} height={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint" />
+                    <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por título o letra" autoComplete="off" className="pillinput h-10 pr-3 pl-10 text-[14px] placeholder:text-faint" />
+                  </label>
+                  <label className="relative mb-1.5 block">
+                    <span className="sr-only">Ordenar canciones</span>
+                    <IconSort width={16} height={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint" />
+                    <select value={order} onChange={(e) => isSongOrder(e.target.value) && changeOrder(e.target.value)} className="pillinput h-10 pr-3 pl-10 text-[14px]">
+                      {SONG_ORDERS.map((key) => (
+                        <option key={key} value={key}>
+                          {ORDER_LABELS[key]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
               )}
               {songs.length === 0 && <Empty loading={p.loading} text="Todavía no hay canciones." />}
               {songs.length > 0 && visible.length === 0 && <p className="px-3.5 py-3 text-[14px] text-faint">{p.hasMore ? 'Buscando…' : 'Ninguna canción coincide.'}</p>}

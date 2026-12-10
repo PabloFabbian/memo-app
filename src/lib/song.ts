@@ -120,6 +120,47 @@ export function songTitle(fields: SongFields, index: number): string {
   return fields.title || (lyric.length > 44 ? `${lyric.slice(0, 43)}…` : lyric) || chords.slice(0, 4).join(' ') || `Sin nombre ${index + 1}`;
 }
 
+export const SONG_ORDERS = ['recientes', 'antiguas', 'titulo', 'titulo-desc', 'mejores', 'peores', 'traste', 'traste-desc'] as const;
+export type SongOrder = (typeof SONG_ORDERS)[number];
+export const SONG_ORDER_DEFAULT: SongOrder = 'recientes';
+
+export const isSongOrder = (value: unknown): value is SongOrder => typeof value === 'string' && (SONG_ORDERS as readonly string[]).includes(value);
+
+export interface SongSortKey {
+  title: string;
+  rating: number;
+  fret: number;
+  position: number;
+}
+
+const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
+
+const byPosition = (a: SongSortKey, b: SongSortKey) => a.position - b.position;
+
+function byValue(pick: (song: SongSortKey) => number, direction: 1 | -1) {
+  return (a: SongSortKey, b: SongSortKey) => {
+    const x = pick(a);
+    const y = pick(b);
+    if (x === y) return byPosition(a, b);
+    if (x === 0) return 1;
+    if (y === 0) return -1;
+    return (x - y) * direction;
+  };
+}
+
+const COMPARATORS: Record<SongOrder, (a: SongSortKey, b: SongSortKey) => number> = {
+  recientes: byPosition,
+  antiguas: (a, b) => byPosition(b, a),
+  titulo: (a, b) => collator.compare(a.title, b.title) || byPosition(a, b),
+  'titulo-desc': (a, b) => collator.compare(b.title, a.title) || byPosition(a, b),
+  mejores: byValue((s) => s.rating, -1),
+  peores: byValue((s) => s.rating, 1),
+  traste: byValue((s) => s.fret, 1),
+  'traste-desc': byValue((s) => s.fret, -1),
+};
+
+export const sortSongs = <T extends SongSortKey>(songs: readonly T[], order: SongOrder): T[] => [...songs].sort(COMPARATORS[order]);
+
 export function parseSong(value: unknown): SongFields | null {
   let raw = value;
   if (typeof raw === 'string') {
