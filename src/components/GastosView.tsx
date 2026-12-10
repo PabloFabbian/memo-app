@@ -7,6 +7,7 @@ import { dayKey } from '@/lib/time';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
 import { Shell, type FolderViewProps } from './FolderViews';
 import { IconPencil, IconPlus, IconWallet } from './icons';
+import { TileBoard } from './TileBoard';
 
 const COLOR_NAMES = ['Naranja', 'Rojo', 'Violeta', 'Índigo', 'Azul', 'Turquesa', 'Verde', 'Lima', 'Mostaza', 'Gris'];
 
@@ -313,6 +314,20 @@ export function GastosView(p: FolderViewProps) {
               </button>
             </li>
           </ul>
+        )}
+
+        {data !== null && (
+          <TileBoard
+            folderId={p.folder.id}
+            accent={p.folder.color}
+            heading="Fantasmas"
+            hint="Cuadros sueltos, en las secciones que armes. No suman al total del mes."
+            tileLabel="cuadro"
+            tilePlaceholder="Seguro del auto, viaje, ahorro…"
+            withAmount
+            online={p.online}
+            onToast={p.onToast}
+          />
         )}
       </div>
 

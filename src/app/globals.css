@@ -1553,6 +1553,20 @@ dialog {
     background: var(--bg);
     color: var(--fg);
   }
+  .gxg {
+    border: 1.5px dashed color-mix(in srgb, var(--a) 60%, var(--bg));
+    background: transparent;
+    transition: background-color 0.2s;
+  }
+  .gxg:hover {
+    background: color-mix(in srgb, var(--a) 7%, var(--bg));
+  }
+  .gxe.gxs {
+    position: static;
+    flex: none;
+    width: 36px;
+    height: 36px;
+  }
   .gxn {
     align-items: center;
     justify-content: center;
@@ -1602,11 +1616,100 @@ dialog {
 
 :root {
   --month: #2fa866;
+  --habit: #5a6be0;
 }
 [data-theme='bosque'],
 [data-theme='ciruela'],
 [data-theme='brasa'] {
   --month: #4fcb8e;
+  --habit: #8e9cf7;
+}
+
+@layer components {
+  .habit {
+    display: block;
+    flex: none;
+    width: 100%;
+    padding: 4px 0;
+  }
+  .habit-line {
+    display: grid;
+    grid-template-columns: repeat(21, minmax(0, 1fr));
+    gap: 2px;
+    height: 6px;
+  }
+  .habit-line > span {
+    background: color-mix(in srgb, var(--habit) 14%, var(--bg));
+    transition: background-color 0.4s;
+  }
+  .habit-line > span[data-state='done'] {
+    background: var(--habit);
+  }
+  .habit-line > span[data-state='missed'] {
+    background: var(--danger);
+  }
+  .habit-line > span[data-state='today'] {
+    box-shadow: inset 0 0 0 1.5px var(--habit);
+  }
+  .habit[data-empty='true'] .habit-line > span {
+    background: transparent;
+    border-bottom: 1px dashed var(--line-strong);
+  }
+  .habit:hover .habit-line,
+  .habit:focus-visible .habit-line {
+    filter: saturate(1.4) brightness(0.94);
+  }
+  .hd {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    border-radius: var(--rc);
+    border: 1px solid var(--line);
+    font-size: 12px;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+  .hd b {
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .hdm {
+    min-height: 14px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .hd[data-state='done'] {
+    background: color-mix(in srgb, var(--habit) 16%, var(--bg));
+    border-color: var(--habit);
+  }
+  .hd[data-state='missed'] {
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+  .hd[data-state='today'] {
+    border: 1.5px dashed var(--habit);
+  }
+  .hd[data-state='future'] {
+    border-style: dashed;
+    color: var(--faint);
+  }
+  button.hd:hover:not(:disabled) {
+    border-color: var(--fg);
+  }
+  .hmode {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--rc);
+    border: 1px solid var(--line-strong);
+    cursor: pointer;
+  }
+  .hmode[data-on='true'] {
+    border-color: var(--fg);
+  }
 }
 
 @layer components {
@@ -1723,6 +1826,79 @@ dialog {
     .hf-btn,
     .hf-panel {
       transition: none;
+    }
+  }
+}
+
+@layer components {
+  .alb {
+    container-type: inline-size;
+    min-width: 0;
+  }
+  .alb-card {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+    text-align: left;
+    border: 1px solid transparent;
+    border-radius: var(--r);
+    transition:
+      background-color 0.15s,
+      border-color 0.15s;
+  }
+  .alb-card:hover:not([aria-pressed='true']) {
+    background: var(--surface);
+  }
+  .alb-card[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--a) var(--tint-pct), var(--bg));
+    border-color: var(--a);
+  }
+  .alb-cover {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: var(--rc);
+    background: color-mix(in srgb, var(--a) var(--tint-pct), var(--bg));
+    color: color-mix(in srgb, var(--a) var(--ink-pct), var(--ink-base));
+  }
+  .alb-cover img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .alb-text {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .alb-desc {
+    display: none;
+  }
+  @container (min-width: 15rem) {
+    .alb-card {
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 12px;
+    }
+    .alb-card > .alb-cover {
+      width: 96px;
+      flex: none;
+    }
+    .alb-desc {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
     }
   }
 }

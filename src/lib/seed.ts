@@ -7,6 +7,7 @@ export interface SeedFolder {
 
 export const SEED_FOLDERS: SeedFolder[] = [
   { key: 'psicologa', name: 'Psicóloga', color: '#7E5BEF' },
+  { key: 'psicologa.notas', name: 'Notas', color: '#7E5BEF', parent: 'psicologa' },
   { key: 'psicologa.temas', name: 'Temas', color: '#7E5BEF', parent: 'psicologa' },
   { key: 'psicologa.mensajes', name: 'Mensajes', color: '#7E5BEF', parent: 'psicologa' },
   { key: 'psicologa.ejercicios', name: 'Ejercicios', color: '#7E5BEF', parent: 'psicologa' },

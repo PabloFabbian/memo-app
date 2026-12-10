@@ -10,6 +10,7 @@ import { takeSharedFiles } from '@/lib/client/share';
 import { clearPageCache, clearSnapshots, newClientId, readOutbox, readSnapshot, saveSnapshot, writeOutbox, type OutboxItem } from '@/lib/client/storage';
 import { editorKind } from '@/lib/editor';
 import { editedEvent, type EventEdit } from '@/lib/events';
+import type { HabitDto, LiveCounts } from '@/lib/habit';
 import { groupLinks, linkedIds, noteAnchor, withNoteLink, withoutNoteLink } from '@/lib/links';
 import { reportText } from '@/lib/gcal/messages';
 import { SEED_FOLDERS, UNFILED_COLOR } from '@/lib/seed';
@@ -22,6 +23,7 @@ import { AudioImportDialog, type AudioImportResult } from './AudioImport';
 import { DayBurst } from './DayBurst';
 import { folderKind, MedicoView, MusicaView, type NotePatch } from './FolderViews';
 import { GoogleDialog } from './GoogleDialog';
+import { HabitDialog, HabitLine, type HabitChange } from './HabitLine';
 import { LinkPicker } from './LinkPicker';
 import { LinksView } from './LinksView';
 import { LockedScreen } from './LockedScreen';
@@ -150,6 +152,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const burstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [themeOpen, setThemeOpen] = useState(false);
+  const [habitOpen, setHabitOpen] = useState(false);
+  const [habitBusy, setHabitBusy] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [audioFiles, setAudioFiles] = useState<File[] | null>(null);
   const [shared, setShared] = useState<File[] | null>(null);
@@ -1319,6 +1323,25 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
   const eventsFolder = folders.find((f) => f.key === 'eventos');
 
+  const habitToday = dayKey(now);
+  const habitLive = useMemo<LiveCounts | null>(() => {
+    const today = home?.today;
+    return today && today.day === habitToday ? { total: today.picks.length, done: today.picks.filter((p) => p.note.done).length } : null;
+  }, [home?.today, habitToday]);
+
+  const changeHabit = async (job: Promise<HabitDto | null>, close: boolean) => {
+    setHabitBusy(true);
+    try {
+      const habit = await job;
+      setHome((h) => (h ? { ...h, habit } : h));
+      if (close) setHabitOpen(false);
+    } catch {
+      showToast('No se pudo guardar el hábito. Probá de nuevo.');
+    } finally {
+      setHabitBusy(false);
+    }
+  };
+
   const sidebarProps = {
     folders,
     stats,
@@ -1360,6 +1383,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
           </div>
         </div>
         <MonthBar now={now} />
+        <HabitLine habit={home?.habit ?? null} today={habitToday} live={habitLive} onOpen={() => home && setHabitOpen(true)} />
       </header>
 
       <div className="flex min-h-0 flex-1">
@@ -1375,6 +1399,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
         <main className="flex min-w-0 flex-1 flex-col">
           <MonthBar now={now} className="md:hidden" />
+          <HabitLine habit={home?.habit ?? null} today={habitToday} live={habitLive} className="md:hidden" onOpen={() => home && setHabitOpen(true)} />
           {!online && (
             <div role="status" className="flex flex-none items-center gap-2.5 border-b border-line bg-surface px-5 py-2.5 text-[14px] md:px-12">
               <IconCloudOff width={18} height={18} className="flex-none" />
@@ -1672,6 +1697,18 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       {burst && <DayBurst key={celebration} colors={burst} />}
 
       {themeOpen && <ThemePicker onClose={() => setThemeOpen(false)} />}
+      {habitOpen && home && (
+        <HabitDialog
+          habit={home.habit ?? null}
+          today={habitToday}
+          live={habitLive}
+          busy={habitBusy}
+          onClose={() => setHabitOpen(false)}
+          onSave={(change: HabitChange) => void changeHabit(api.saveHabit(change), true)}
+          onMark={(day, marked) => void changeHabit(api.markHabit(day, marked), false)}
+          onRemove={() => void changeHabit(api.saveHabit({ start: null }), true)}
+        />
+      )}
       {googleOpen && <GoogleDialog gcal={gcal} busy={gcalBusy} now={now} onSave={saveGcal} onSync={syncGcal} onTest={testGcal} onClose={() => setGoogleOpen(false)} />}
       {quickOpen && <QuickNote onClose={() => setQuickOpen(false)} onSubmit={submit} />}
       {audioFiles && <AudioImportDialog appName={appName} files={audioFiles} folderId={folders.find((f) => f.key === 'musica')?.id ?? null} online={online} onClose={() => setAudioFiles(null)} onDone={audioDone} />}

@@ -32,6 +32,16 @@ export function startOfDay(date: Date): Date {
   return fromLocal(p.y, p.m, p.d);
 }
 
+export function isDayKey(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
+
+export function shiftDay(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 const two = (n: number) => String(n).padStart(2, '0');
 
 export function formatTime(date: Date): string {

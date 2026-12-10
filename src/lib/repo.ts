@@ -2,6 +2,7 @@ import { folderMode, isAside, lockedIds, scopeIds, subtreeIds, type FolderAccess
 import { AUDIO_MAX_COUNT, audioBlobKind, cleanAudioName, isMainAudio, parseAudios, publicAudio } from './audios';
 import { classify, customClientId, customCollectionId, customDisciplineId, type Classified } from './classify';
 import { editedEvent, parseEvent, type EventEdit } from './events';
+import { loadHabit } from './habitRepo';
 import { setWish } from './eventColors';
 import { cleanColor, cleanPayUrl, EXPENSE_LIMIT, EXPENSE_NAME_MAX, INCOME_SETTING, isCurrency, parseAmount, parseDay, type ExpenseDto, type ExpenseInput, type GastosDto } from './gastos';
 import { REFLECTION_MAX } from './phrase';
@@ -79,7 +80,7 @@ function inGoals(folders: FolderRow[], id: number | null): boolean {
 
 const iso = (v: unknown): string => (v instanceof Date ? v : new Date(String(v))).toISOString();
 
-function toNote(r: Row): NoteDto {
+export function toNote(r: Row): NoteDto {
   const audios = parseAudios(r.audios).map(publicAudio);
   return {
     id: Number(r.id),
@@ -104,7 +105,7 @@ function toNote(r: Row): NoteDto {
   };
 }
 
-const NOTE_COLUMNS =
+export const NOTE_COLUMNS =
   'id, client_id, body, folder_id, folder_source, source, is_task, done, event_at, event_has_time, audios, song, link, reflection, reviewed, created_at, updated_at';
 
 const TRASH_COLUMNS =
@@ -121,6 +122,14 @@ export async function purgeTrash(force = false, now = Date.now()): Promise<void>
   await query(
     `DELETE FROM note_blobs b
      WHERE NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = b.note_id) AND NOT EXISTS (SELECT 1 FROM notes_trash t WHERE t.id = b.note_id)`,
+  );
+  await query(
+    `DELETE FROM album_songs a
+     WHERE NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = a.note_id) AND NOT EXISTS (SELECT 1 FROM notes_trash t WHERE t.id = a.note_id)`,
+  );
+  await query(
+    `DELETE FROM consulta_items c
+     WHERE NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = c.note_id) AND NOT EXISTS (SELECT 1 FROM notes_trash t WHERE t.id = c.note_id)`,
   );
   await query('DELETE FROM note_entries WHERE deleted_at IS NOT NULL AND deleted_at < $1', [cutoff]);
   await query(
@@ -298,7 +307,8 @@ export async function homeSummary(unlocked: ReadonlySet<number>, now: Date = new
   const [session, found] = await Promise.all([nextSession(sessionScope()), Promise.all(GOAL_LISTS.map(listFor))]);
   const lists = found.filter((l): l is HomeList => l !== null);
   const daily = lists.find((l) => l.key === 'objetivos.diarios');
-  return { session, goals: { done: daily?.done ?? 0, total: daily?.total ?? 0 }, lists, today: await loadToday(locked, now) };
+  const today = await loadToday(locked, now);
+  return { session, goals: { done: daily?.done ?? 0, total: daily?.total ?? 0 }, lists, today, habit: await loadHabit() };
 }
 
 async function carryOver(day: string): Promise<void> {

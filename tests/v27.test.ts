@@ -735,8 +735,8 @@ describe('editing an event in place (pglite)', () => {
     expect(await wish(note.id)).toBeNull();
   });
 
-  it('lists the new table in the last migration group', () => {
-    const last = MIGRATIONS[MIGRATIONS.length - 1].join('\n');
-    expect(last).toContain('event_colors');
+  it('lists the new table in its migration group', () => {
+    const group = MIGRATIONS.find((statements) => statements.join('\n').includes('event_colors'));
+    expect(group).toBeDefined();
   });
 });

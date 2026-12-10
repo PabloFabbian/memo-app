@@ -20,7 +20,7 @@ import { ExerciseDetail, type ExerciseNoun } from './Exercise';
 import { flatTree } from './FolderDialog';
 import { GcalStrip } from './GcalStrip';
 import { NoteLinks } from './LinkedNotes';
-import { AddLine, Empty, Shell, rowBorder, type FolderViewProps } from './FolderViews';
+import { AddLine, Empty, MoreButton, Shell, rowBorder, type FolderViewProps } from './FolderViews';
 import { IconCalendar, IconCheck, IconChat, IconChevron, IconClose, IconLock, IconPlus, IconQuote } from './icons';
 import { Inline, Rich } from './Rich';
 import { SwipeRow } from './SwipeRow';
@@ -331,8 +331,30 @@ function Finished({ id, title, count, open, onToggle, children }: { id: string; 
   );
 }
 
+function BulletInput({ label, placeholder, disabled, onSubmit }: { label: string; placeholder: string; disabled: boolean; onSubmit: (value: string) => void }) {
+  const [value, setValue] = useState('');
+  return (
+    <form
+      className="flex gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const body = value.trim();
+        if (!body || disabled) return;
+        onSubmit(body);
+        setValue('');
+      }}
+    >
+      <input type="text" value={value} autoComplete="off" aria-label={label} placeholder={placeholder} onChange={(e) => setValue(e.target.value)} className="pillinput min-h-11 min-w-0 flex-1 px-4 text-[15px]" style={{ borderRadius: 'var(--rc)' }} />
+      <button type="submit" disabled={!value.trim() || disabled} className="btn-dark">
+        Agregar
+      </button>
+    </form>
+  );
+}
+
 export function PsicologaView(p: FolderViewProps) {
   const child = (name: string) => p.folders.find((f) => f.key === `psicologa.${name}`) ?? null;
+  const notasFolder = child('notas');
   const temasFolder = child('temas');
   const ejerciciosFolder = child('ejercicios');
   const mensajesFolder = child('mensajes');
@@ -341,7 +363,8 @@ export function PsicologaView(p: FolderViewProps) {
     p.notes.filter((n) => (folder ? n.folderId === folder.id : fallback(n)));
   const ejercicios = partition(ejerciciosFolder, () => false);
   const mensajes = partition(mensajesFolder, () => false);
-  const temas = p.notes.filter((n) => !ejercicios.includes(n) && !mensajes.includes(n) && !(n.eventAt && n.folderId === p.folder.id));
+  const notas = useMemo(() => (notasFolder ? p.notes.filter((n) => n.folderId === notasFolder.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id) : []), [p.notes, notasFolder]);
+  const temas = p.notes.filter((n) => !ejercicios.includes(n) && !mensajes.includes(n) && !notas.includes(n) && !(n.eventAt && n.folderId === p.folder.id));
   const pending = ejercicios.filter((n) => !n.done);
   const finished = ejercicios.filter((n) => n.done);
   const pendingTemas = temas.filter((n) => !n.done);
@@ -354,6 +377,7 @@ export function PsicologaView(p: FolderViewProps) {
     if (ejerciciosFolder && n.folderId === ejerciciosFolder.id) return 'ejercicio';
     if (n.folderId === null || !tree.has(n.folderId)) return null;
     if (mensajesFolder && n.folderId === mensajesFolder.id) return null;
+    if (notasFolder && n.folderId === notasFolder.id) return null;
     if (n.eventAt && n.folderId === p.folder.id) return null;
     return 'tema';
   };
@@ -447,7 +471,7 @@ export function PsicologaView(p: FolderViewProps) {
   );
 
   return (
-    <Shell {...p} icon={<IconChat width={28} height={28} />} caption="Salud mental" title={p.folder.name} subtitle="3 listas">
+    <Shell {...p} icon={<IconChat width={28} height={28} />} caption="Salud mental" title={p.folder.name} subtitle="4 listas">
       <section className="tint mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-[var(--r)] p-5 md:p-6">
         <div className="flex min-w-0 flex-col gap-1.5">
           <span className="ink text-[13px]">Próxima sesión</span>
@@ -465,6 +489,39 @@ export function PsicologaView(p: FolderViewProps) {
           </div>
           {at && <span className="ink rounded-[var(--rc)] bg-bg px-3 py-1.5 text-[13px] font-medium">{untilLabel(at, p.now)}</span>}
         </div>
+      </section>
+
+      <section aria-labelledby="psico-notas" className={`${panel} mb-5`}>
+        <div className="flex flex-col gap-1">
+          <h2 id="psico-notas" className="text-[17px] leading-tight font-bold tracking-tight">
+            Notas
+          </h2>
+          <span className="text-[13px] text-muted">{notas.length === 0 ? 'Puntos para tener presentes cuando hables con ella' : `${notas.length} ${notas.length === 1 ? 'punto' : 'puntos'} para la próxima sesión`}</span>
+        </div>
+        {notasFolder ? (
+          <>
+            {notas.length > 0 && (
+              <ul className="m-0 flex list-none flex-col p-0">
+                {notas.map((n) => (
+                  <li key={n.clientId} className={rowBorder}>
+                    <SwipeRow onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+                      <div className="flex items-start gap-3 py-2.5">
+                        <span aria-hidden="true" className="dot mt-[9px] h-1.5 w-1.5 flex-none rounded-full" />
+                        <div className="min-w-0 flex-1 text-[16px] leading-snug break-words">
+                          <Rich text={n.body} />
+                        </div>
+                      </div>
+                    </SwipeRow>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {notas.length === 0 && p.loading && <p className="m-0 text-[14px] text-faint">Cargando…</p>}
+            <BulletInput label="Agregar nota" placeholder="Escribí un punto y apretá Enter" disabled={!p.online} onSubmit={(b) => p.onAdd(notasFolder.id, b)} />
+          </>
+        ) : (
+          <p className="m-0 text-[14px] text-faint">Esta sección se activa al actualizar la base. Recargá la página.</p>
+        )}
       </section>
 
       <div className="grid items-start gap-5 lg:grid-cols-3">
@@ -536,6 +593,7 @@ export function PsicologaView(p: FolderViewProps) {
           <AddLine label="Escribir mensaje" placeholder="Nuevo mensaje" onSubmit={(b) => p.onAdd(target(mensajesFolder), b)} />
         </section>
       </div>
+      <MoreButton p={p} />
     </Shell>
   );
 }

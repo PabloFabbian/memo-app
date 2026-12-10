@@ -10,6 +10,7 @@ import { IconCheck, IconChevron, IconClipboard, IconPencil } from './icons';
 import { Reunion } from './Reunion';
 import { Inline } from './Rich';
 import { SwipeRow } from './SwipeRow';
+import { TileBoard } from './TileBoard';
 
 const panel = 'flex min-w-0 flex-col gap-3 rounded-[var(--r)] border border-line p-5 md:p-6';
 const heading = 'text-[17px] leading-tight font-bold tracking-tight';
@@ -219,23 +220,51 @@ function ProyectosList(p: FolderViewProps) {
               </div>
             </section>
           )}
+
+          <div className={panel}>
+            <TileBoard
+              folderId={p.folder.id}
+              accent={p.folder.color}
+              heading="A mano"
+              hint="Links y carpetas que querés tener cerca, en las secciones que armes."
+              tileLabel="cuadro"
+              tilePlaceholder="Carpeta de Drive, Figma, repositorio…"
+              online={p.online}
+              onToast={p.onToast}
+            />
+          </div>
         </div>
       ) : (
-        <section className={`${panel} max-w-3xl`}>
-          <div className="flex flex-col gap-1">
-            <h2 className={heading}>Reuniones</h2>
-            <span className="text-[13px] text-muted">Tocá una para ver la transcripción y el brief</span>
+        <div className="flex max-w-3xl flex-col gap-5">
+          <section className={panel}>
+            <div className="flex flex-col gap-1">
+              <h2 className={heading}>Reuniones</h2>
+              <span className="text-[13px] text-muted">Tocá una para ver la transcripción y el brief</span>
+            </div>
+            <div className="flex flex-col">
+              {meetings.length === 0 && queued.length === 0 && <p className="m-0 text-[14px] text-faint">{p.loading ? 'Cargando…' : 'Todavía no hay reuniones con este cliente.'}</p>}
+              <Queued items={queued} />
+              {meetings.map((n) => (
+                <MeetingRow key={n.clientId} p={p} note={n} doc={docs.get(n.id)} />
+              ))}
+            </div>
+            <MoreButton p={p} />
+            <AddLine label="Nueva reunión" placeholder="Título de la reunión" onSubmit={(b) => p.onAdd(p.folder.id, b)} />
+          </section>
+
+          <div className={panel}>
+            <TileBoard
+              folderId={p.folder.id}
+              accent={p.folder.color}
+              heading="A mano"
+              hint={`Links y carpetas de ${p.folder.name} para tener cerca, en las secciones que armes.`}
+              tileLabel="cuadro"
+              tilePlaceholder="Carpeta de Drive, Figma, repositorio…"
+              online={p.online}
+              onToast={p.onToast}
+            />
           </div>
-          <div className="flex flex-col">
-            {meetings.length === 0 && queued.length === 0 && <p className="m-0 text-[14px] text-faint">{p.loading ? 'Cargando…' : 'Todavía no hay reuniones con este cliente.'}</p>}
-            <Queued items={queued} />
-            {meetings.map((n) => (
-              <MeetingRow key={n.clientId} p={p} note={n} doc={docs.get(n.id)} />
-            ))}
-          </div>
-          <MoreButton p={p} />
-          <AddLine label="Nueva reunión" placeholder="Título de la reunión" onSubmit={(b) => p.onAdd(p.folder.id, b)} />
-        </section>
+        </div>
       )}
       <p className="pt-5 text-[13px] text-muted">Escribí una nota con “#proyecto” y el nombre del cliente y cae en su carpeta.</p>
     </Shell>

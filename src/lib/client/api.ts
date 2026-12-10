@@ -1,5 +1,9 @@
 import { AUDIO_DIRECT_MAX_BYTES, AUDIO_PART_BYTES, type SongFields } from '../song';
+import type { AlbumDto } from '../albums';
+import type { BoardDto, TileInput } from '../boards';
+import type { ConsultaDto, ConsultaEventDto } from '../consultas';
 import type { ExpenseInput, GastosDto } from '../gastos';
+import type { HabitDto, HabitMode } from '../habit';
 import type { BriefDto, DocBrief, DocDto, DocPatch, DocSummary, PromptTemplateDto } from '../proyectos';
 import type { EventEdit } from '../events';
 import type { CreateResult, EntriesDto, EntryDto, GcalDto, GcalEventDto, GcalSyncDto, GcalTestDto, LinkDto, MetricDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto, TodayDto } from '../types';
@@ -300,6 +304,53 @@ export const addExpense = (input: Partial<ExpenseInput>) => request<GastosDto>('
 export const saveExpense = (id: number, input: Partial<ExpenseInput>) => request<GastosDto>(`/api/gastos/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
 export const removeExpense = (id: number) => request<GastosDto>(`/api/gastos/${id}`, { method: 'DELETE' });
 export const saveIncome = (income: number | null) => request<GastosDto>('/api/gastos/income', { method: 'PUT', body: JSON.stringify({ income }) });
+
+export const getBoard = (folderId: number) => request<BoardDto>(`/api/boards?folder=${folderId}`);
+export const addBoardSection = (folderId: number, name: string) => request<BoardDto>('/api/boards/sections', { method: 'POST', body: JSON.stringify({ folderId, name }) });
+export const renameBoardSection = (id: number, name: string) => request<BoardDto>(`/api/boards/sections/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) });
+export const removeBoardSection = (id: number) => request<BoardDto>(`/api/boards/sections/${id}`, { method: 'DELETE' });
+export const addBoardTile = (input: Partial<TileInput> & { sectionId: number }) => request<BoardDto>('/api/boards/tiles', { method: 'POST', body: JSON.stringify(input) });
+export const saveBoardTile = (id: number, input: Partial<TileInput> & { sectionId?: number }) => request<BoardDto>(`/api/boards/tiles/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
+export const removeBoardTile = (id: number) => request<BoardDto>(`/api/boards/tiles/${id}`, { method: 'DELETE' });
+
+export const saveHabit = (input: { start: string | null; name?: string; mode?: HabitMode }) => request<{ habit: HabitDto | null }>('/api/habit', { method: 'PUT', body: JSON.stringify(input) }).then((r) => r.habit);
+export const markHabit = (day: string, marked: boolean) => request<{ habit: HabitDto | null }>('/api/habit/day', { method: 'PUT', body: JSON.stringify({ day, marked }) }).then((r) => r.habit);
+
+export const getConsultas = (folder: number) => request<{ consultas: ConsultaDto[] }>(`/api/consultas?folder=${folder}`).then((r) => r.consultas);
+export const addConsulta = (input: { folderId: number; scope: number; day?: string; title?: string; eventRef?: string; noteIds?: number[] }) =>
+  request<{ consultas: ConsultaDto[] }>('/api/consultas', { method: 'POST', body: JSON.stringify(input) }).then((r) => r.consultas);
+export const saveConsulta = (id: number, folder: number, input: { day?: string; title?: string; eventRef?: string }) =>
+  request<{ consultas: ConsultaDto[] }>(`/api/consultas/${id}?folder=${folder}`, { method: 'PATCH', body: JSON.stringify(input) }).then((r) => r.consultas);
+export const removeConsulta = (id: number, folder: number) => request<{ consultas: ConsultaDto[] }>(`/api/consultas/${id}?folder=${folder}`, { method: 'DELETE' }).then((r) => r.consultas);
+export const answerConsulta = (noteId: number, folder: number, answer: string) =>
+  request<{ consultas: ConsultaDto[] }>(`/api/consultas/items/${noteId}?folder=${folder}`, { method: 'PUT', body: JSON.stringify({ answer }) }).then((r) => r.consultas);
+export const releaseConsulta = (noteId: number, folder: number) => request<{ consultas: ConsultaDto[] }>(`/api/consultas/items/${noteId}?folder=${folder}`, { method: 'DELETE' }).then((r) => r.consultas);
+export const getConsultaEvents = (day: string) => request<{ events: ConsultaEventDto[] }>(`/api/consultas/events?day=${day}`).then((r) => r.events);
+
+export const getAlbums = () => request<{ albums: AlbumDto[] }>('/api/albums').then((r) => r.albums);
+export const addAlbum = (input: { name: string; description?: string }) => request<{ albums: AlbumDto[] }>('/api/albums', { method: 'POST', body: JSON.stringify(input) }).then((r) => r.albums);
+export const saveAlbum = (id: number, input: { name?: string; description?: string }) => request<{ albums: AlbumDto[] }>(`/api/albums/${id}`, { method: 'PATCH', body: JSON.stringify(input) }).then((r) => r.albums);
+export const removeAlbum = (id: number) => request<{ albums: AlbumDto[] }>(`/api/albums/${id}`, { method: 'DELETE' }).then((r) => r.albums);
+export const putAlbumSongs = (id: number, noteIds: number[]) => request<{ albums: AlbumDto[] }>(`/api/albums/${id}/songs`, { method: 'PUT', body: JSON.stringify({ noteIds }) }).then((r) => r.albums);
+export const putSongAlbum = (noteId: number, albumId: number | null) => request<{ albums: AlbumDto[] }>(`/api/albums/songs/${noteId}`, { method: 'PUT', body: JSON.stringify({ albumId }) }).then((r) => r.albums);
+export const deleteAlbumImage = (id: number) => request<{ albums: AlbumDto[] }>(`/api/albums/${id}/image`, { method: 'DELETE' }).then((r) => r.albums);
+
+export async function putAlbumImage(id: number, blob: Blob): Promise<AlbumDto[]> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/albums/${id}/image`, { method: 'PUT', headers: { 'content-type': blob.type || 'image/jpeg' }, body: blob });
+  } catch {
+    throw new NetworkError('network');
+  }
+  const data = (await res.json().catch(() => ({}))) as { albums?: AlbumDto[]; error?: string };
+  if (res.status === 401) {
+    window.location.href = '/login';
+    throw new ApiError(401, 'unauthorized');
+  }
+  if (res.status === 413) throw new ApiError(413, 'too_large');
+  if (!res.ok || !data.albums) throw new ApiError(res.status, typeof data.error === 'string' ? data.error : 'error');
+  return data.albums;
+}
 
 export const fetchLinks = () => request<{ links: LinkDto[] }>('/api/links').then((r) => r.links);
 

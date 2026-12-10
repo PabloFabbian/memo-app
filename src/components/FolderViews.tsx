@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
+import { albumOfSong, type AlbumDto } from '@/lib/albums';
+import * as api from '@/lib/client/api';
 import { inkOn } from '@/lib/color';
 import type { EventEdit } from '@/lib/events';
 import { eventTitle } from '@/lib/eventTitle';
@@ -10,11 +12,14 @@ import { AUDIO_ACCEPT } from '@/lib/audioFile';
 import { audioCount, audioLabel, audioUrl } from '@/lib/audios';
 import { chordCells, chordRows, isSongOrder, neighbour, SONG_ORDER_DEFAULT, SONG_ORDERS, songOfNote, songTitle, sortSongs, swipeOf, type SongFields, type SongOrder, type SwipeDirection } from '@/lib/song';
 import { normalize } from '@/lib/text';
-import { eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
+import { CONSULTA_TITLE_MAX } from '@/lib/consultas';
+import { dayKey, eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
 import type { FolderDto, GcalDto, GcalEventDto, NoteDto } from '@/lib/types';
+import { AlbumStrip, useAlbums } from './Albums';
 import { BarrasPanel } from './Barras';
 import { DateTile } from './DateTile';
 import { EventDialog } from './EventDialog';
+import { HistorialSection, useHistorial, type Historial } from './HistorialClinico';
 import { IconBack, IconBriefcase, IconCheck, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconSort, IconUpload } from './icons';
 import { NoteLinks } from './LinkedNotes';
 import { Inline, Rich } from './Rich';
@@ -360,7 +365,13 @@ export function AddDiscipline({
   );
 }
 
-function DateRow({ note, now, color, place, source }: { note: NoteDto; now: Date; color: string; place: string | null; source: FolderViewProps }) {
+interface DateHistory {
+  done: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}
+
+function DateRow({ note, now, color, place, source, history }: { note: NoteDto; now: Date; color: string; place: string | null; source: FolderViewProps; history?: DateHistory }) {
   const at = new Date(note.eventAt!);
   const title = eventTitle(note.body);
   return (
@@ -374,9 +385,29 @@ function DateRow({ note, now, color, place, source }: { note: NoteDto; now: Date
             {place ? ` · ${place}` : ''}
           </span>
           <NoteLinks source={source} anchor={noteAnchor(note.id)} label={title} />
+          {history &&
+            (history.done ? (
+              <span className="inline-flex items-center gap-1.5 text-[13px] text-muted">
+                <IconCheck width={13} height={13} />
+                En el historial
+              </span>
+            ) : (
+              <button type="button" className="inline-flex min-h-9 items-center self-start text-[13px] text-muted underline underline-offset-2 disabled:opacity-40" disabled={history.disabled} onClick={history.onClick}>
+                Pasar al historial
+              </button>
+            ))}
         </div>
       </div>
     </SwipeRow>
+  );
+}
+
+function ConsultTick({ note, h, online }: { note: NoteDto; h: Historial; online: boolean }) {
+  const on = h.pending.has(note.id);
+  return (
+    <button type="button" role="checkbox" aria-checked={on} aria-label={`Consultada: ${stripMarks(firstLine(note.body))}`} className="cb relative mt-0.5 after:absolute after:-inset-2.5 after:content-['']" disabled={!online || on} onClick={() => void h.consult(note)}>
+      {on && <IconCheck width={14} height={14} strokeWidth={3} />}
+    </button>
   );
 }
 
@@ -391,14 +422,29 @@ export function MedicoView(p: FolderViewProps) {
     return { coming: dated.filter((n) => new Date(n.eventAt!).getTime() >= limit), past: dated.filter((n) => new Date(n.eventAt!).getTime() < limit).reverse() };
   }, [p.notes, p.now]);
   const upcoming = dates.coming[0] ?? null;
+  const h = useHistorial(p.folder.id, p.notes, p.online, p.onToast);
+  const referenced = useMemo(() => new Set(h.list.map((c) => c.eventRef).filter((ref) => ref !== '')), [h.list]);
 
   const tasks = p.notes.filter((n) => n.isTask && !isQuestion(n));
-  const questions = p.notes.filter(isQuestion);
-  const notes = p.notes.filter((n) => !n.isTask && !isQuestion(n) && !n.eventAt);
+  const questions = p.notes.filter((n) => isQuestion(n) && !h.consulted.has(n.id));
+  const notes = p.notes.filter((n) => !n.isTask && !isQuestion(n) && !n.eventAt && !h.consulted.has(n.id));
   const ready = tasks.filter((n) => n.done).length;
   const isRoot = root?.id === p.folder.id;
   const color = p.folder.color;
   const placeOf = (n: NoteDto) => (isRoot && n.folderId !== null && n.folderId !== root?.id ? (p.folders.find((f) => f.id === n.folderId)?.name ?? null) : null);
+  const historyOf = (n: NoteDto): DateHistory | undefined => {
+    if (n.folderId === null || !n.eventAt || new Date(n.eventAt).getTime() > p.now.getTime()) return undefined;
+    const folderId = n.folderId;
+    const at = n.eventAt;
+    return {
+      done: referenced.has(noteAnchor(n.id)),
+      disabled: !p.online || h.busy,
+      onClick: () =>
+        void h
+          .register({ folderId, day: dayKey(new Date(at)), title: eventTitle(n.body).slice(0, CONSULTA_TITLE_MAX), eventRef: noteAnchor(n.id) })
+          .then((ok) => ok && p.onToast('Consulta agregada al historial.')),
+    };
+  };
 
   return (
     <Shell
@@ -456,7 +502,7 @@ export function MedicoView(p: FolderViewProps) {
         ) : (
           <div className="flex flex-col">
             {dates.coming.map((n) => (
-              <DateRow key={n.clientId} note={n} now={p.now} color={color} place={placeOf(n)} source={p} />
+              <DateRow key={n.clientId} note={n} now={p.now} color={color} place={placeOf(n)} source={p} history={historyOf(n)} />
             ))}
           </div>
         )}
@@ -468,7 +514,7 @@ export function MedicoView(p: FolderViewProps) {
             {showPast && (
               <div className="flex flex-col opacity-80">
                 {dates.past.map((n) => (
-                  <DateRow key={n.clientId} note={n} now={p.now} color={color} place={placeOf(n)} source={p} />
+                  <DateRow key={n.clientId} note={n} now={p.now} color={color} place={placeOf(n)} source={p} history={historyOf(n)} />
                 ))}
               </div>
             )}
@@ -486,11 +532,14 @@ export function MedicoView(p: FolderViewProps) {
             {notes.length === 0 && <p className="text-[14px] text-faint">{p.loading ? 'Cargando…' : 'Todavía no hay notas.'}</p>}
             {notes.map((n) => (
               <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
-                <div className="flex flex-col gap-0.5 py-3">
-                  <div className="text-[16px] leading-snug break-words">
-                    <Rich text={n.body} />
+                <div className="flex items-start gap-3 py-3">
+                  <ConsultTick note={n} h={h} online={p.online} />
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <div className="text-[16px] leading-snug break-words">
+                      <Rich text={n.body} />
+                    </div>
+                    <span className="text-[13px] text-muted">{shortWhen(new Date(n.createdAt), p.now)}</span>
                   </div>
-                  <span className="text-[13px] text-muted">{shortWhen(new Date(n.createdAt), p.now)}</span>
                 </div>
               </SwipeRow>
             ))}
@@ -531,8 +580,11 @@ export function MedicoView(p: FolderViewProps) {
             <div className="flex flex-col">
               {questions.map((n) => (
                 <SwipeRow key={n.clientId} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
-                  <div className="block py-3 text-[16px] leading-snug break-words">
-                    <Rich text={n.body} />
+                  <div className="flex items-start gap-3 py-3">
+                    <ConsultTick note={n} h={h} online={p.online} />
+                    <div className="min-w-0 flex-1 text-[16px] leading-snug break-words">
+                      <Rich text={n.body} />
+                    </div>
                   </div>
                 </SwipeRow>
               ))}
@@ -542,6 +594,7 @@ export function MedicoView(p: FolderViewProps) {
         </section>
       </div>
       <MoreButton p={p} />
+      <HistorialSection h={h} folder={p.folder} folders={p.folders} root={root ?? null} notes={p.notes} now={p.now} online={p.online} loading={p.loading} onEdit={p.onEdit} onOpenKey={p.onOpenKey} />
       <p className="pt-5 text-[13px] text-muted">Escribí una nota con “#medico” y el nombre de la disciplina y cae en esa carpeta.</p>
       {dialog && (
         <EventDialog
@@ -652,7 +705,23 @@ function useSwipe(onSwipe: (direction: SwipeDirection) => void) {
 
 const CHORD_COLUMNS = 'grid-cols-[minmax(0,1fr)_6rem] @md/song:grid-cols-[minmax(0,1fr)_9.5rem] @xl/song:grid-cols-[minmax(0,1fr)_13rem] @2xl/song:grid-cols-[minmax(0,1fr)_16rem]';
 
-function SongDetail({ song, online, enter, onEdit, onRate }: { song: Song; online: boolean; enter: SwipeDirection | null; onEdit: () => void; onRate: (rating: number) => void }) {
+function SongDetail({
+  song,
+  online,
+  enter,
+  albums,
+  onEdit,
+  onRate,
+  onAlbum,
+}: {
+  song: Song;
+  online: boolean;
+  enter: SwipeDirection | null;
+  albums: AlbumDto[];
+  onEdit: () => void;
+  onRate: (rating: number) => void;
+  onAlbum: (albumId: number | null) => void;
+}) {
   const { note, fields } = song;
   const { audios } = note;
   const [picked, setPicked] = useState<number | null>(null);
@@ -689,6 +758,19 @@ function SongDetail({ song, online, enter, onEdit, onRate }: { song: Song; onlin
             <h2 className={`min-w-0 text-[24px] leading-tight font-bold tracking-[-0.03em] break-words md:text-[28px] ${fields.title ? '' : 'text-faint'}`}>{fields.title || 'Sin nombre'}</h2>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
               <Stars value={song.rating} onChange={onRate} disabled={!online} />
+              {albums.length > 0 && (
+                <label className="flex items-center gap-2 text-[13px] text-muted">
+                  <span>Álbum</span>
+                  <select value={albumOfSong(albums, note.id)?.id ?? ''} disabled={!online} onChange={(e) => onAlbum(e.target.value === '' ? null : Number(e.target.value))} className="pillinput h-9 w-auto max-w-[14rem] px-3 text-[14px]">
+                    <option value="">Sin álbum</option>
+                    {albums.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {tags.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {tags.map((t) => (
@@ -781,8 +863,17 @@ export function MusicaView(p: FolderViewProps) {
   const songs = useMemo(() => p.notes.map(songOf), [p.notes]);
   const [query, setQuery] = useState('');
   const [order, setOrder] = useState<SongOrder>(SONG_ORDER_DEFAULT);
+  const { albums, setAlbums } = useAlbums(p.notes.length, p.online);
+  const [albumId, setAlbumId] = useState<number | null>(null);
+  const [albumDialog, setAlbumDialog] = useState(false);
+  const chosen = albums?.find((a) => a.id === albumId) ?? null;
+  const albumSongs = useMemo(() => songs.map((s) => ({ id: s.note.id, title: s.title })), [songs]);
+  const albumNames = useMemo(() => new Map((albums ?? []).flatMap((a) => a.songIds.map((id) => [id, a.name] as const))), [albums]);
   const needle = normalize(query.trim());
-  const visible = useMemo(() => sortSongs(needle ? songs.filter((s) => normalize(`${s.title}\n${s.fields.lyrics}`).includes(needle)) : songs, order), [songs, needle, order]);
+  const visible = useMemo(() => {
+    const inAlbum = chosen ? songs.filter((s) => chosen.songIds.includes(s.note.id)) : songs;
+    return sortSongs(needle ? inAlbum.filter((s) => normalize(`${s.title}\n${s.fields.lyrics}`).includes(needle)) : inAlbum, order);
+  }, [songs, needle, order, chosen]);
   const barras = useMemo(() => p.folders.find((f) => f.key === 'musica.barras') ?? null, [p.folders]);
   const [panel, setPanel] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
@@ -823,7 +914,7 @@ export function MusicaView(p: FolderViewProps) {
     } catch {}
   };
 
-  const needsAll = needle !== '' || order !== SONG_ORDER_DEFAULT;
+  const needsAll = needle !== '' || order !== SONG_ORDER_DEFAULT || chosen !== null || albumDialog;
 
   useEffect(() => {
     if (!needsAll || !p.hasMore || p.loadingMore || asked.current === p.notes.length) return;
@@ -860,6 +951,28 @@ export function MusicaView(p: FolderViewProps) {
     reveal(target.id);
     const pane = detail.current;
     if (pane && pane.getBoundingClientRect().top < 0) pane.scrollIntoView({ block: 'start' });
+  };
+
+  const pickAlbum = (id: number | null) => {
+    setAlbumId(id);
+    if (list.current) list.current.scrollTop = 0;
+    const album = albums?.find((a) => a.id === id);
+    if (!album) return;
+    const first = sortSongs(
+      songs.filter((s) => album.songIds.includes(s.note.id)),
+      order,
+    )[0];
+    if (!first) return;
+    setEnter(null);
+    setSelected(first.note.id);
+  };
+
+  const assignAlbum = async (noteId: number, target: number | null) => {
+    try {
+      setAlbums(await api.putSongAlbum(noteId, target));
+    } catch {
+      p.onToast('No se pudo cambiar el álbum. Probá de nuevo.');
+    }
   };
 
   const swipe = useSwipe(go);
@@ -910,6 +1023,7 @@ export function MusicaView(p: FolderViewProps) {
         </div>
       }
     >
+      <AlbumStrip albums={albums} songs={albumSongs} complete={!p.hasMore} selected={chosen?.id ?? null} online={p.online} onSelect={pickAlbum} onChange={setAlbums} onEditing={setAlbumDialog} onToast={p.onToast} />
       <div className="@container">
         <div className={`grid items-start gap-5 ${panel && barras ? '@4xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
           <div className={`grid min-w-0 items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)] ${panel && barras ? '@4xl:grid-cols-[240px_minmax(0,1fr)]' : ''}`}>
@@ -935,7 +1049,7 @@ export function MusicaView(p: FolderViewProps) {
                 </>
               )}
               {songs.length === 0 && <Empty loading={p.loading} text="Todavía no hay canciones." />}
-              {songs.length > 0 && visible.length === 0 && <p className="px-3.5 py-3 text-[14px] text-faint">{p.hasMore ? 'Buscando…' : 'Ninguna canción coincide.'}</p>}
+              {songs.length > 0 && visible.length === 0 && <p className="px-3.5 py-3 text-[14px] text-faint">{p.hasMore ? 'Buscando…' : chosen && needle === '' ? 'Este álbum todavía no tiene canciones.' : 'Ninguna canción coincide.'}</p>}
               {visible.map((s) => {
                 const on = s.note.id === active?.note.id;
                 const hit = needle ? lyricHit(s, needle) : null;
@@ -960,7 +1074,7 @@ export function MusicaView(p: FolderViewProps) {
                           </span>
                         )}
                       </span>
-                      <span className="truncate text-[13px] text-muted">{hit ?? s.caption}</span>
+                      <span className="truncate text-[13px] text-muted">{hit ?? (chosen ? s.caption : [s.caption, albumNames.get(s.note.id)].filter(Boolean).join(' · '))}</span>
                     </button>
                   </SwipeRow>
                 );
@@ -970,7 +1084,7 @@ export function MusicaView(p: FolderViewProps) {
 
             {active ? (
               <div ref={detail} className="min-w-0 pointer-coarse:touch-pan-y pointer-coarse:touch-pinch-zoom" {...swipe}>
-                <SongDetail key={active.note.id} song={active} online={p.online} enter={enter} onEdit={() => p.onEdit(active.note)} onRate={(rating) => p.onPatch(active.note, { song: { ...active.fields, rating } })} />
+                <SongDetail key={active.note.id} song={active} online={p.online} enter={enter} albums={albums ?? []} onEdit={() => p.onEdit(active.note)} onRate={(rating) => p.onPatch(active.note, { song: { ...active.fields, rating } })} onAlbum={(target) => void assignAlbum(active.note.id, target)} />
               </div>
             ) : (
               <Empty loading={p.loading} text="Elegí o creá una canción." />

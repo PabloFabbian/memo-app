@@ -305,4 +305,62 @@ export const MIGRATIONS: string[][] = [
       color_id text
     )`,
   ],
+  [
+    `INSERT INTO folders (parent_id, key, name, color, position)
+     SELECT p.id, 'psicologa.notas', 'Notas', COALESCE(p.color, '#7E5BEF'), -1
+     FROM folders p WHERE p.key = 'psicologa'
+     ON CONFLICT (key) DO NOTHING`,
+    `CREATE TABLE IF NOT EXISTS board_sections (
+      id serial PRIMARY KEY,
+      folder_id integer NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+      name text NOT NULL,
+      position integer NOT NULL DEFAULT 0,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`,
+    `CREATE INDEX IF NOT EXISTS board_sections_folder_idx ON board_sections (folder_id, position, id)`,
+    `CREATE TABLE IF NOT EXISTS board_tiles (
+      id serial PRIMARY KEY,
+      section_id integer NOT NULL REFERENCES board_sections(id) ON DELETE CASCADE,
+      name text NOT NULL,
+      url text NOT NULL DEFAULT '',
+      amount numeric(16,2),
+      currency text NOT NULL DEFAULT 'ARS',
+      color text NOT NULL DEFAULT '',
+      position integer NOT NULL DEFAULT 0,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`,
+    `CREATE INDEX IF NOT EXISTS board_tiles_section_idx ON board_tiles (section_id, position, id)`,
+    `CREATE TABLE IF NOT EXISTS consultas (
+      id serial PRIMARY KEY,
+      folder_id integer NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+      day date NOT NULL,
+      title text NOT NULL DEFAULT '',
+      event_ref text NOT NULL DEFAULT '',
+      created_at timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (folder_id, day)
+    )`,
+    `CREATE TABLE IF NOT EXISTS consulta_items (
+      note_id integer PRIMARY KEY,
+      consulta_id integer NOT NULL REFERENCES consultas(id) ON DELETE CASCADE,
+      answer text NOT NULL DEFAULT '',
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`,
+    `CREATE INDEX IF NOT EXISTS consulta_items_consulta_idx ON consulta_items (consulta_id)`,
+    `CREATE TABLE IF NOT EXISTS albums (
+      id serial PRIMARY KEY,
+      name text NOT NULL,
+      description text NOT NULL DEFAULT '',
+      position integer NOT NULL DEFAULT 0,
+      image_mime text NOT NULL DEFAULT '',
+      image_data bytea,
+      image_at timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`,
+    `CREATE TABLE IF NOT EXISTS album_songs (
+      note_id integer PRIMARY KEY,
+      album_id integer NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`,
+    `CREATE INDEX IF NOT EXISTS album_songs_album_idx ON album_songs (album_id)`,
+  ],
 ];

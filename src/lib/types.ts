@@ -1,4 +1,5 @@
 import type { NoteAudio } from './audios';
+import type { HabitDto } from './habit';
 import type { LinkPreview } from './linkmeta';
 import type { MetricPoint } from './redes';
 import type { SongFields } from './song';
@@ -121,6 +122,7 @@ export interface HomeDto {
   goals: { done: number; total: number };
   lists: HomeList[];
   today: TodayDto;
+  habit?: HabitDto | null;
 }
 
 export interface ImportBatchDto {
