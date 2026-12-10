@@ -1,27 +1,111 @@
 # Mis notas
 
-Una web de notas, tareas y recordatorios para reemplazar el grupo de WhatsApp en el que estás solo.
+Una web de notas, tareas y recordatorios para reemplazar el grupo de WhatsApp en el que estás solo. Además guarda música, gastos, proyectos y turnos médicos, ordena sola lo que le tirás y se acuerda de lo que vos te olvidás. Es de una sola persona, vive en tu propia base de datos y se instala en el celular como una app.
 
-- **Inicio**: la fecha de hoy con cuántos objetivos del día ya cumpliste, tus Objetivos y, debajo, el campo grande para escribir; las carpetas se abren desde la barra lateral. En el celular, la misma pantalla con una grilla de tarjetas de colores (una por carpeta) y las pestañas Inicio, Eventos y Buscar. El Inicio, y cualquier carpeta que abras directo desde un link, llegan ya con datos, sin saltos.
-- **Cada sección con su color**: Psicóloga, Frases sueltas, Música, Eventos, Links, Médico Clínico, Redes y Proyectos tienen un encabezado teñido con el color de la carpeta, botones y marcas de ese color. Se cambia editando la carpeta.
-- **Objetivos en Inicio**: cuatro listas (Diarios, Materiales, Sociales y De año) con casilleros, barra de progreso y un campo para agregar sin salir de la pantalla. Semanales, Mensuales y Extras siguen como carpetas, en «Otros plazos». Cada lista lleva el color de la sección. Objetivos no tiene entrada propia en la barra lateral ni tarjeta en el celular: se ven en Inicio, y **Ver todos** abre la pantalla completa (la barra lateral marca Inicio mientras estés ahí).
-- Cada carpeta es un feed ordenado por día, como un chat. Links, Música y Médico Clínico tienen vistas propias: Links con tarjetas de vista previa, "Por ver / Vistos" (usa el tilde de cada nota) y colecciones para ordenarlos, como las carpetas de guardados de Instagram, Música con canciones de cuatro campos (Nombre, Letra, Acordes y Audios: el ▶ junto a «Editar» reproduce el audio, con varios los elegís debajo del título, y los acordes quedan fijos a la derecha), y Médico con una pestaña por disciplina (se pueden agregar más), el próximo turno (reprogramable), Notas, Para llevar y Preguntas (las preguntas son las notas que terminan en "?"). En Psicóloga, cada ejercicio y cada tema a charlar se abre como una página propia con notas internas, fotos y links. Sin conexión aparece un aviso arriba y la nota se envía sola al volver la red. Al traer chats de WhatsApp ves una vista previa de cómo quedarían y cuántas se ordenan solas. **Objetivos** tiene vista propia (pestañas por plazo con progreso, "Últimos 7 días", racha y "Otros plazos"; el historial y la racha se calculan con la fecha de la última modificación de cada objetivo diario). Lo que no se clasifica queda en **Sin carpeta**, que aparece en la barra lateral (y como tarjeta en el Inicio del celular) mientras haya notas así; desde el menú ⋯ de cada nota la movés a su carpeta.
-- **Redes**: ideas de contenido por plataforma (Instagram, LinkedIn y Portfolio) con casillero «Publicada», tu identidad, referentes con vista previa, seguimiento de seguidores y visitas con gráfico, y una lista de cosas por mejorar. Detalle en la sección 8.
-- **Proyectos**: una carpeta por cliente y, adentro, sus reuniones. Cada reunión guarda la transcripción (pegada o importada desde un archivo .txt, .md, .srt o .vtt), un brief en dos lados (Lado A y Lado B) y un botón que arma el prompt listo para pegar en tu IA. Detalle en la sección 8.
-- **Se clasifica sola** en carpetas (médico por disciplina, psicóloga, música, links, frases, objetivos, eventos, redes y, con su tag, proyectos). Si no está segura, la nota queda en Sin carpeta; si se equivoca, la movés con un toque.
-- **Detecta fechas y horas** ("turno mañana 15:30", "cumple de Mati 3/12 21hs") y las marcan con una etiqueta de evento; las notas de evento se juntan en la carpeta **Eventos**.
-- **Formato como en WhatsApp** en cualquier texto de la app: `*negrita*`, `_cursiva_`, `~tachado~`, `` `código` ``, viñetas, listas numeradas y citas. También con el teclado: seleccionás la palabra y apretás Ctrl + B (negrita) o Ctrl + I (cursiva), igual que en WhatsApp Web, más los atajos de tachado, código, listas y cita.
-- **Eventos con Google Calendar** (opcional): las notas con fecha también aparecen en tu calendario de Google, y si movés o borrás el evento allá, la nota lo toma. Además ves en Eventos y en Inicio lo que ya tenías en Google, solo para mirar. La guía paso a paso está en la sección 7.
-- **Buscar en lugar de «Todo»**: ya no hay una lista con todas las notas mezcladas. Para encontrar algo usás **Buscar** (el campo de arriba en la compu, la pestaña Buscar en el celular) o abrís la carpeta.
-- **Barra del mes** justo debajo de la barra superior (en el celular, arriba de todo): se llena de izquierda a derecha a medida que pasan los días del mes y está dividida en 4 partes iguales para medir de un vistazo. Al pasar el cursor dice, por ejemplo, «Noviembre · día 29 de 30 · queda 1 día».
-- **Editar y borrar desde la app**: arrastrá cualquier nota hacia la izquierda y se revelan dos íconos, ✕ *Borrar* y ✎ *Editar* (al pasar el cursor dicen qué hacen). Borrar es inmediato y avisa con «Deshacer».
-- **Barra lateral compacta**: el botón de arriba a la izquierda la reduce a puros íconos (el nombre aparece al pasar el cursor) y se recuerda en cada dispositivo. La sección en la que estás se marca con un fondo translúcido de su color, y al entrar a una sección con subcarpetas se muestran debajo (Médico Clínico no despliega sus disciplinas: se cambian con las pestañas de la pantalla principal).
-- **Canciones** con Nombre, Letra, Acordes y varios Audios, cada uno con su nombre (se graban o se suben), y **links con vista previa** como en WhatsApp: foto a la izquierda, título arriba y descripción abajo, todo editable.
-- **Entrada rápida desde el celular**: instalada como app (sección 5), la abrís, escribís y la nota queda en su carpeta. WhatsApp queda limpio.
+![Inicio](docs/screenshots/inicio-escritorio.png)
+
+> Todas las capturas de este README salen de la app corriendo en una compu con datos inventados (ver [Demo con datos de ejemplo](#demo-con-datos-de-ejemplo)). Nada de lo que ves es de nadie.
+
+## Qué hace, en pocas palabras
+
+Escribís una frase y la app decide dónde va. «Turno traumatólogo el viernes 15:30» termina en Médico Clínico y en el calendario; «comprar yerba» queda como tarea; un link se guarda con su foto; una letra con acordes se ordena sola en Música. Si se equivoca, la movés con un toque y listo.
+
+Además: funciona sin internet, se ve bien en el celular, tiene 6 temas y se puede instalar como app.
+
+## Un recorrido
+
+### Inicio: lo de hoy, lo que tenés que hacer y nada más
+
+La fecha, los tres objetivos que elegiste para hoy, tus listas (Diarios, Materiales, Sociales y De año) con barra de progreso y un campo para sumar sin salir de la pantalla. Arriba de todo, la **barra del mes** (se llena a medida que pasan los días) y, justo debajo, la **línea del hábito de 21 días**: elegís un hábito, y cada día que lo cumplís se pinta. Podés marcarlo a mano o dejar que cuente solo cuando completás tus objetivos del día.
+
+Clic derecho (o mantener apretado en el celular) sobre cualquier objetivo o nota abre un menú: **Copiar**, **Editar**, **Recordarme…** y **Eliminar**.
+
+![Menú contextual de una nota](docs/screenshots/menu-contextual.png)
+
+### Eventos: las fechas se detectan solas
+
+Escribís «cumple de Sofi 4/12 21hs» y aparece en el calendario, en «Hoy» y en «Próximos». Si querés, también viaja a tu Google Calendar (y vuelve si lo movés allá).
+
+![Eventos](docs/screenshots/eventos-escritorio.png)
+
+### Música: canciones, álbumes y barras sueltas
+
+Cada canción tiene Nombre, Letra, Acordes y varios audios. Los **álbumes y EPs** son una sección propia, con portada, descripción y su lista de canciones. En el celular, deslizás hacia los costados para pasar a la canción anterior o a la siguiente. Las ideas sin contexto van a **Barras sueltas**.
+
+![Música](docs/screenshots/musica-escritorio.png)
+![Álbum](docs/screenshots/album-escritorio.png)
+
+### Gastos: lo que se va apenas cobrás
+
+Cargás tu ingreso mensual y cada servicio con su día de cobro (en pesos o en dólares, y se pueden pausar). La tarjeta de arriba te dice cuánto se va apenas ingresa, cuánto te queda libre y cuál es el próximo cobro. Debajo, **Fantasmas**: secciones de cuadros sueltos que armás vos (por ejemplo, «Para este año») y que no suman al total del mes.
+
+![Gastos](docs/screenshots/gastos-escritorio.png)
+
+### Proyectos: un cliente, sus reuniones, su brief
+
+Una carpeta por cliente y, adentro, sus reuniones. Cada reunión guarda la transcripción (pegada o importada desde .txt, .md, .srt o .vtt) y un brief en dos lados. Podés armar el prompt para pegarlo en la IA que uses o, si cargás una clave de xAI, pedirle el brief a Grok sin salir de la app.
+
+![Proyectos](docs/screenshots/proyectos-escritorio.png)
+![Reunión](docs/screenshots/reunion-escritorio.png)
+
+### Médico Clínico y Psicóloga
+
+**Médico Clínico** tiene una pestaña por disciplina, el próximo turno (reprogramable), notas, «para llevar», preguntas y un **historial de consultas**: cada consulta junta las notas y preguntas que llevaste, la respuesta que te dieron y el turno vinculado. **Psicóloga** guarda la próxima sesión, temas para charlar, ejercicios con sus notas internas y mensajes para copiar.
+
+![Médico Clínico](docs/screenshots/medico-escritorio.png)
+![Psicóloga](docs/screenshots/psicologa-escritorio.png)
+
+### Links, frases y redes
+
+**Links** son tarjetas con vista previa y colecciones, como los guardados de Instagram. **Frases sueltas** se divide en «Por revisar» y «Revisadas», con espacio para desarrollar cada una. **Redes** junta ideas de contenido, identidad, referentes y un seguimiento de seguidores y visitas con gráfico.
+
+![Links](docs/screenshots/links-escritorio.png)
+![Frases sueltas](docs/screenshots/frases-escritorio.png)
+![Redes](docs/screenshots/redes-escritorio.png)
+
+### En el celular
+
+Las secciones se abren desde una **barra flotante** (Inicio, Eventos y Buscar) y el botón **+** despliega un menú con todas las secciones y «Nueva nota». En Inicio, un botón al lado del **+** abre el historial de objetivos.
+
+<p>
+  <img src="docs/screenshots/inicio-movil.png" alt="Inicio en el celular" width="19%">
+  <img src="docs/screenshots/menu-plus-movil.png" alt="Menú del botón +" width="19%">
+  <img src="docs/screenshots/musica-movil.png" alt="Música en el celular" width="19%">
+  <img src="docs/screenshots/album-movil.png" alt="Álbum en el celular" width="19%">
+  <img src="docs/screenshots/eventos-movil.png" alt="Eventos en el celular" width="19%">
+</p>
+<p>
+  <img src="docs/screenshots/carpeta-movil.png" alt="Frases sueltas en el celular" width="19%">
+  <img src="docs/screenshots/gastos-movil.png" alt="Gastos en el celular" width="19%">
+</p>
+
+### Seis temas
+
+Blanco, Salvia, Arcilla, Bosque, Ciruela y Brasa. Se recuerda el que elegiste en cada dispositivo.
+
+<p>
+  <img src="docs/screenshots/tema-blanco.png" alt="Tema Blanco" width="32%">
+  <img src="docs/screenshots/tema-salvia.png" alt="Tema Salvia" width="32%">
+  <img src="docs/screenshots/tema-arcilla.png" alt="Tema Arcilla" width="32%">
+</p>
+<p>
+  <img src="docs/screenshots/tema-bosque.png" alt="Tema Bosque" width="32%">
+  <img src="docs/screenshots/tema-ciruela.png" alt="Tema Ciruela" width="32%">
+  <img src="docs/screenshots/tema-brasa.png" alt="Tema Brasa" width="32%">
+</p>
+
+## Y además
+
+- **Se clasifica sola** en carpetas (médico por disciplina, psicóloga, música, links, frases, objetivos, eventos, redes y, con su tag, proyectos). Si no está segura, la nota queda en **Sin carpeta**; si se equivoca, la movés y el cambio queda.
+- **Detecta fechas y horas** («turno mañana 15:30», «cumple de Mati 3/12 21hs») y las junta en Eventos.
+- **Recordatorios**: desde el menú de cualquier nota, **Recordarme…** elige un momento y la app te avisa, incluso con avisos al celular si los activás (sección 11).
+- **Formato como en WhatsApp** en cualquier texto: `*negrita*`, `_cursiva_`, `~tachado~`, `` `código` ``, viñetas, listas y citas, con atajos de teclado (Ctrl + B, Ctrl + I…).
+- **Eventos con Google Calendar** (opcional): las notas con fecha también aparecen en tu calendario, y los cambios de allá vuelven a la nota. Guía en la sección 7.
+- **Buscar** en todo con el campo de arriba (en el celular, la pestaña Buscar).
+- **Editar y borrar**: arrastrá una nota hacia la izquierda, o usá el menú contextual. Borrar avisa con «Deshacer».
 - **Funciona sin conexión**: lo que escribís sin internet queda en el dispositivo y se envía solo cuando vuelve.
-- **6 temas** (Blanco, Salvia, Arcilla, Bosque, Ciruela, Brasa) que se recuerdan en cada dispositivo. Quien tenía elegido uno de los temas anteriores vuelve a Blanco.
-- **Carpetas con contraseña** opcional, elegida al crear la carpeta.
-- Se instala como app en el celular y la compu (PWA).
+- **Carpetas con contraseña** opcional, y una contraseña global para toda la web.
+- **Importa tus chats de WhatsApp** (sección 6) y se instala como app en el celular y la compu (sección 5).
 
 Stack: Next.js 16, React 19, Tailwind 4, Neon (Postgres), Vercel.
 
@@ -39,6 +123,17 @@ npm run dev
 Abrí http://localhost:3000. Si no definís `DATABASE_URL`, usa una base local en `.data/` (no se sube a GitHub). Con eso ya podés usar todo menos la conexión con Google Calendar.
 
 Tests: `npm test`. Chequeo de tipos: `npm run typecheck`.
+
+### Demo con datos de ejemplo
+
+Para mostrar la app (o sacar capturas) sin exponer tus notas, hay una demo con su propia base y datos inventados. No toca tu base de Neon ni tu app en Vercel.
+
+1. Cerrá `npm run dev` si lo tenés abierto (Next no deja correr dos servidores en la misma carpeta).
+2. En una terminal: `npm run demo`. Levanta la app en http://localhost:3100 con una base local aparte en `.data/demo`, sin contraseña, sin Neon, sin Google ni claves de IA ni de avisos, aunque tengas todo eso en `.env.local`.
+3. En otra terminal, con la demo andando: `npm run demo:seed`. Carga objetivos, eventos, canciones y álbumes con portada, gastos, proyectos con reuniones, turnos médicos, links, frases y números de Redes. Todo genérico.
+4. Abrí http://localhost:3100.
+
+El seed corre solo contra `localhost` (con otra dirección se niega) y no carga nada si la base ya tiene notas, salvo que agregues `-- --force`. Para empezar de cero, parás la demo y borrás la carpeta `.data/demo`.
 
 ## 2. Subirlo a GitHub
 
@@ -205,6 +300,8 @@ Los atajos también se pueden deshacer con Ctrl + Z. Los campos de nombres (carp
 
 **Música:** cada canción tiene Nombre, Letra, Acordes y uno o más Audios, cada uno con su nombre (hasta 10 por canción). En la ficha, el **▶** junto a «Editar» reproduce el audio (con una barra para adelantar o volver). Si la canción tiene más de un audio, debajo del título aparece una fila de botones con el nombre y la duración de cada uno: tocar uno lo reproduce, tocar el que está sonando lo pausa, y suena uno solo a la vez. Una canción con un solo audio se ve igual que siempre. Los acordes quedan siempre a la derecha de la letra, debajo de «Editar», y se quedan fijos mientras bajás por una letra larga; en el celular el panel es más angosto (los acordes se acomodan en columna), pero sigue al costado. Si la lista de acordes es más alta que la pantalla, se desplaza dentro del propio panel. Una canción sin acordes usa todo el ancho para la letra. **Nueva canción** y **Editar** tienen una sección **Audios**: cada audio es una tarjeta con su ▶, su nombre (se escribe ahí mismo; si lo dejás vacío se llama «Audio 1», «Audio 2»…), una barra para adelantar o volver, la duración y el peso. **Grabar** usa el micrófono del navegador y **Subir archivos** acepta varios a la vez (el nombre sale del archivo); cada audio puede pesar hasta 20 MB y una canción puede tener hasta 10: la grabación se corta sola al llegar al máximo y un archivo más pesado se rechaza con un aviso. El tacho de cada tarjeta quita ese audio: los que todavía no se subieron salen al instante, y los ya guardados muestran «se quita al guardar» con un «Deshacer». Todo se aplica al tocar **Guardar** (o **Crear canción**), con el avance «Subiendo 1 de 3…»; si algún audio falla, la canción igual se guarda y un aviso cuenta cuál no se pudo subir. **Subir audios** (arriba, en Música) acepta varios archivos de una vez: cada uno se guarda como una canción nueva (el nombre sale del archivo y lo podés cambiar) o se suma como otro audio de una canción que ya tengas (no reemplaza los que tenía y le podés poner nombre), con barra de progreso, reintento de los que fallen y sin repetir las canciones ya creadas. **Nueva canción** abre el formulario vacío. Las notas que ya tenías en Música se completan solas al editarlas: el primer renglón pasa a ser el nombre, la línea de acordes va a Acordes y el resto a Letra.
 
+**Álbumes y EPs:** en Música, **Álbumes y EPs** es una sección propia, arriba de la lista de canciones. **Nuevo álbum** pide el nombre y, si querés, una descripción y una portada (se achica antes de guardarse); cada tarjeta muestra la portada y la cantidad de canciones. Al abrir un álbum ves su encabezado con **Editar álbum** y solo sus canciones. Una canción se asigna a un álbum desde su ficha (el selector **Álbum**) y aparece en la lista con el nombre del álbum al lado de los acordes. En el celular, deslizá hacia la izquierda o la derecha sobre la ficha de una canción para pasar a la siguiente o a la anterior de la lista.
+
 **Barras sueltas:** el botón **Barras sueltas** (arriba, junto a *Nueva canción*) abre un panel con las barras que se te ocurren sin contexto. En pantalla ancha queda a la derecha y en el celular se abre como una hoja abajo; en los dos casos podés seguir navegando las letras con el panel abierto. Se escribe con Enter (Shift+Enter baja de línea), y cada barra se puede copiar, editar y borrar con «Deshacer». Sin conexión se guardan y se envían al volver la red. Con `#barra` caen ahí directo. Viven en una subcarpeta de Música que no aparece en la barra lateral y no se mezclan con la lista de canciones ni con su contador; sí salen en la búsqueda general. El panel abierto se recuerda en pantalla ancha.
 
 **Links:** la primera vez que se muestra un link, el servidor lee la página y trae título, descripción e imagen (los datos «Open Graph» que publican los sitios). La tarjeta muestra la foto a la izquierda, el título arriba a la derecha y la descripción abajo. **Editar** permite cambiar el título y la descripción (solo cambia cómo se ve en la app, no el texto de la nota), subir una imagen, pegar la dirección de otra o quitarla, y **Traer de nuevo desde el sitio** vuelve a leer la página. Si el sitio no da datos (Instagram y varios más bloquean esto) se ve una letra de color y el título sale de la dirección: completalo a mano.
@@ -229,7 +326,17 @@ Los atajos también se pueden deshacer con Ctrl + Z. Los campos de nombres (carp
 
 **Redes:** una carpeta con siete lugares que se recorren con las pestañas de arriba. **Ideas** tiene una lista por plataforma (Instagram, LinkedIn y Portfolio: tres columnas en la compu, apiladas en el celular) y cada idea lleva un casillero **Publicada**. Al tildarlo la idea pasa de «Por publicar» a «Publicadas» (con «Deshacer»); los dos botones de arriba a la derecha cambian de una lista a la otra, y las chips «Todas / Instagram / LinkedIn / Portfolio» muestran una sola plataforma. Las ideas nunca cuentan como tareas: el casillero es solo de publicación, y la app no publica nada por vos. Lo que guardes en Redes sin elegir plataforma aparece en una columna «Sin plataforma». **Identidad** junta tu bio, tu tono y lo que querés transmitir, como tarjetas. **Referentes** guarda cuentas o perfiles que te inspiran: si pegás el link se ve con vista previa (Instagram y otros bloquean la lectura: ahí se completa a mano, igual que en Links). **Seguimiento** tiene una tarjeta por plataforma con el último número en grande, cuánto subió o bajó desde el registro anterior, un gráfico de evolución (al pasar el mouse o tocar se ve el valor de cada día) y el formulario **Registrar**: seguidores en Instagram y LinkedIn, visitas del período en Portfolio, con la fecha (hoy por defecto, podés cargar días anteriores). Hay un solo valor por plataforma y por día: si registrás otro el mismo día, reemplaza al anterior. En «Historial» ves los registros y cada uno se borra con «Deshacer». Más abajo, **Observaciones** para anotar qué pasó cuando los números se movieron. **Por mejorar** es una lista de cambios con casilleros: todo lo que guardes ahí es una tarea y cuenta en los pendientes. Con un tag (`#instagram`, `#linkedin`, `#portfolio`…) la nota va directo a su lugar. Al actualizar la app, la carpeta Redes y sus siete subcarpetas se crean solas.
 
-**Proyectos:** una carpeta por cliente, con sus reuniones adentro. La pantalla principal muestra una tarjeta por cliente (cuántas reuniones tiene, la fecha de la última y cuántas ya tienen brief), la lista «Reuniones recientes» de todos los clientes y, si hace falta, «Sin cliente» para lo que llegó con el tag `#proyecto` pero sin el nombre de un cliente (se asigna con Editar). **Agregar cliente** (arriba a la derecha) crea la carpeta con el color de la sección; **Editar cliente** permite renombrarlo, cambiarle el color, ponerle contraseña o borrarlo (las reuniones no se borran: quedan sin carpeta). Dentro de un cliente, **Nueva reunión** pide solo el título. Al tocar una reunión se abre como página propia: arriba el título, la **Fecha** de la reunión (por defecto el día en que la creaste, se puede cambiar) y el botón **Armar prompt para la IA**; abajo, la **Transcripción** y los dos lados del brief. En la transcripción pegás el texto o tocás **Importar archivo** (también podés arrastrar el archivo hasta el cuadro): se leen .txt, .md, .srt y .vtt de hasta 3 MB; en los subtítulos se sacan los números y las horas, y quedan los nombres de quien habla cuando el archivo los trae. Si ya había una transcripción, la app pregunta si reemplazarla o agregar la nueva al final. Importar y **Vaciar** avisan con «Deshacer». **Lado A** es lo que pidió el cliente y **Lado B** es lo que hay que resolver: los escribís vos o los carga la IA. Todo se guarda solo mientras escribís («Guardando…», «Guardado»); si se corta internet, se guarda cuando vuelva, y si cerrás la reunión antes de eso, el borrador queda en el dispositivo y al reabrirla la app ofrece **Recuperar** o **Descartar** esos cambios. **Armar prompt para la IA** abre un cuadro con el prompt ya armado (cliente, reunión, fecha, transcripción y, si querés, los briefs de las reuniones anteriores de ese cliente) y su tamaño aproximado en caracteres y tokens. Tocás **Copiar prompt**, lo pegás en la IA que uses y la respuesta la pegás en el segundo cuadro: la app reconoce los títulos «Lado A» y «Lado B», te dice qué encontró y **Cargar en la reunión** los separa en cada lado (con «Deshacer»). **Editar plantilla** cambia el texto base del prompt para todos los clientes; se reemplazan `{{cliente}}`, `{{reunion}}`, `{{fecha}}`, `{{transcripcion}}`, `{{lado_a}}`, `{{lado_b}}`, `{{anteriores}}` y `{{brief_actual}}`, y **Usar la original** vuelve al texto de fábrica. La app no llama a ninguna IA por su cuenta: copiás y pegás vos. Una nota con `#proyecto` (o `#cliente`) y el nombre de un cliente cae en su carpeta como reunión. Al actualizar la app, la carpeta Proyectos se crea sola, al final de la lista.
+**Proyectos:** una carpeta por cliente, con sus reuniones adentro. La pantalla principal muestra una tarjeta por cliente (cuántas reuniones tiene, la fecha de la última y cuántas ya tienen brief), la lista «Reuniones recientes» de todos los clientes y, si hace falta, «Sin cliente» para lo que llegó con el tag `#proyecto` pero sin el nombre de un cliente (se asigna con Editar). **Agregar cliente** (arriba a la derecha) crea la carpeta con el color de la sección; **Editar cliente** permite renombrarlo, cambiarle el color, ponerle contraseña o borrarlo (las reuniones no se borran: quedan sin carpeta). Dentro de un cliente, **Nueva reunión** pide solo el título. Al tocar una reunión se abre como página propia: arriba el título, la **Fecha** de la reunión (por defecto el día en que la creaste, se puede cambiar) y el botón **Armar prompt para la IA**; abajo, la **Transcripción** y los dos lados del brief. En la transcripción pegás el texto o tocás **Importar archivo** (también podés arrastrar el archivo hasta el cuadro): se leen .txt, .md, .srt y .vtt de hasta 3 MB; en los subtítulos se sacan los números y las horas, y quedan los nombres de quien habla cuando el archivo los trae. Si ya había una transcripción, la app pregunta si reemplazarla o agregar la nueva al final. Importar y **Vaciar** avisan con «Deshacer». **Lado A** es lo que pidió el cliente y **Lado B** es lo que hay que resolver: los escribís vos o los carga la IA. Todo se guarda solo mientras escribís («Guardando…», «Guardado»); si se corta internet, se guarda cuando vuelva, y si cerrás la reunión antes de eso, el borrador queda en el dispositivo y al reabrirla la app ofrece **Recuperar** o **Descartar** esos cambios. **Armar prompt para la IA** abre un cuadro con el prompt ya armado (cliente, reunión, fecha, transcripción y, si querés, los briefs de las reuniones anteriores de ese cliente) y su tamaño aproximado en caracteres y tokens. Tocás **Copiar prompt**, lo pegás en la IA que uses y la respuesta la pegás en el segundo cuadro: la app reconoce los títulos «Lado A» y «Lado B», te dice qué encontró y **Cargar en la reunión** los separa en cada lado (con «Deshacer»). **Editar plantilla** cambia el texto base del prompt para todos los clientes; se reemplazan `{{cliente}}`, `{{reunion}}`, `{{fecha}}`, `{{transcripcion}}`, `{{lado_a}}`, `{{lado_b}}`, `{{anteriores}}` y `{{brief_actual}}`, y **Usar la original** vuelve al texto de fábrica. Sin clave, la app no llama a ninguna IA: copiás y pegás vos. Con `XAI_API_KEY` cargada (sección «Variables de entorno»), la reunión suma el botón **Generar con Grok**, que manda ese mismo prompt a xAI y carga la respuesta en los dos lados; la clave vive solo en el servidor. Una nota con `#proyecto` (o `#cliente`) y el nombre de un cliente cae en su carpeta como reunión. Al actualizar la app, la carpeta Proyectos se crea sola, al final de la lista.
+
+**Menú de cada nota y recordatorios:** clic derecho sobre una nota o un objetivo (en el celular, mantenerlo apretado) abre el menú con **Copiar**, **Editar**, **Recordarme…** y **Eliminar**. **Recordarme…** ofrece «En 15 minutos», «En 1 hora», «Mañana 9:00», «En una semana» u «Otro momento». Los recordatorios pendientes se ven en una franja arriba, y con los avisos activados llegan al celular aunque la app esté cerrada (sección 11).
+
+**Hábito de 21 días:** la línea fina debajo de la barra del mes. Tocala para elegir el hábito, el primer día y cuándo cuenta un día: «Cuando completo mis objetivos del día» o «Lo marco yo» (tocás cada día para marcarlo o desmarcarlo). Si se corta la racha, la app avisa y podés **Reiniciar desde hoy**; al cumplir los 21 días queda «Hábito creado».
+
+**Gastos:** una tarjeta por servicio (nombre, monto, día del mes en que se cobra, en pesos o en dólares), que se pueden editar y pausar. Arriba, **Se va apenas ingresa** suma lo que se cobra por mes y, con tu ingreso cargado (**Cambiar ingreso**), cuánto te queda libre y cuál es el próximo cobro. **Fantasmas** son secciones con cuadros sueltos que armás con **Nueva sección** (por ejemplo «Para este año»): muestran su propia suma y no cuentan en el total mensual. Los montos son a mano: la app no se conecta con ningún banco.
+
+**Historial de consultas (Médico Clínico):** dentro de cada disciplina, una consulta agrupa las notas y preguntas que llevabas, la **Respuesta** que te dieron y el turno vinculado. Si desvinculás el turno, o ya no existe, las notas de esa consulta vuelven a pendientes.
+
+**En el celular:** abajo flota una barra con Inicio, Eventos y Buscar. El botón **+** despliega un menú con todas las secciones y **Nueva nota**; en Inicio, el botón de al lado abre el historial de objetivos. La barra flotante acompaña en todas las secciones.
 
 **Actualización:** la app consulta de a un pedido por cambio de sección y se refresca sola cada minuto mientras la usás. Si pasan 3 minutos sin tocarla, deja de consultar hasta que vuelvas: así la base de Neon puede descansar.
 
@@ -242,7 +349,7 @@ Los atajos también se pueden deshacer con Ctrl + Z. Los campos de nombres (carp
 - Las carpetas con contraseña **ocultan** las notas dentro de la app, pero no las **cifran**: en la base de Neon el texto está en claro. Sirve para que nadie las vea desde la web, no contra alguien con acceso a tu cuenta de Neon o Vercel.
 - Una subcarpeta con contraseña también esconde sus notas en la carpeta de arriba: no salen en su lista, su búsqueda ni sus conteos hasta que la desbloqueás.
 - Los intentos fallidos de contraseña solo se frenan con una espera de menos de un segundo. Usá contraseñas largas.
-- No subas nunca `.env.local` a GitHub (ya está ignorado).
+- No subas nunca `.env.local` a GitHub (ya está ignorado). Lo mismo vale para `XAI_API_KEY`, `VAPID_PRIVATE_KEY` y `CRON_SECRET`: se cargan solo en Vercel y en tu `.env.local`.
 - La clave de Google (`GOOGLE_SERVICE_ACCOUNT_JSON`) vive solo en las variables de Vercel. Da acceso al calendario que compartiste con esa cuenta y a nada más de tu cuenta de Google; si se filtra, borrala en Google Cloud. El texto completo de cada nota con fecha viaja a Google como descripción del evento, y lo ve quien tenga acceso a ese calendario. Las notas de carpetas con contraseña nunca se envían.
 
 ## 10. Límites que conviene conocer
@@ -257,17 +364,30 @@ Los atajos también se pueden deshacer con Ctrl + Z. Los campos de nombres (carp
 - Compartir una grabación desde la app Grabadora hacia la app instalada solo funciona en Android y con la app instalada; se probó simulando el envío en Chrome de escritorio, no en un teléfono real. Subir audios necesita conexión.
 - Desarrollar una frase, marcarla como revisada y editar o borrar una barra suelta requieren conexión; agregar una barra o una frase sí funciona sin internet.
 - Redes: los números de Seguimiento se cargan a mano, la app no los lee de Instagram ni de LinkedIn. Son números enteros (hasta mil millones), uno por plataforma y por día; la web trae los últimos 600 registros. Agregar ideas, referentes u observaciones funciona sin internet; tildar «Publicada» o un casillero de Por mejorar, registrar y borrar números requieren conexión. El gráfico y el resto de la pantalla se probaron en Chrome (escritorio y celular simulado), no en un teléfono real.
-- Proyectos: la transcripción y los dos lados del brief se guardan aparte de la nota (hasta 400.000 caracteres la transcripción, 30.000 cada lado y 12.000 la plantilla del prompt; una reunión de 40 minutos ronda los 40.000). **No entran en la búsqueda general** ni en los conteos: solo se ven dentro de su reunión, y heredan la contraseña de la carpeta del cliente. Si te pasás del máximo, la app avisa y no guarda ese campo (nunca corta el texto en silencio). Abrir y guardar una reunión requiere conexión; sin internet podés seguir escribiendo y queda como borrador en ese dispositivo. La app no transcribe audio ni usa IA: la transcripción tiene que venir de otra herramienta (la de tu videollamada, por ejemplo) como texto o subtítulos. «Lado A» y «Lado B» se interpretaron como «lo que pidió el cliente» y «lo que hay que resolver»; si querés otro sentido, cambialo en el prompt desde **Editar plantilla** (los títulos de la respuesta tienen que seguir siendo «Lado A» y «Lado B» para que la app los separe). Se probó con archivos de ejemplo en Chrome (escritorio y celular simulado), no con tus transcripciones reales ni en un teléfono.
+- Proyectos: la transcripción y los dos lados del brief se guardan aparte de la nota (hasta 400.000 caracteres la transcripción, 30.000 cada lado y 12.000 la plantilla del prompt; una reunión de 40 minutos ronda los 40.000). **No entran en la búsqueda general** ni en los conteos: solo se ven dentro de su reunión, y heredan la contraseña de la carpeta del cliente. Si te pasás del máximo, la app avisa y no guarda ese campo (nunca corta el texto en silencio). Abrir y guardar una reunión requiere conexión; sin internet podés seguir escribiendo y queda como borrador en ese dispositivo. La app no transcribe audio y solo usa IA si vos cargás `XAI_API_KEY`: la transcripción tiene que venir de otra herramienta (la de tu videollamada, por ejemplo) como texto o subtítulos. «Lado A» y «Lado B» se interpretaron como «lo que pidió el cliente» y «lo que hay que resolver»; si querés otro sentido, cambialo en el prompt desde **Editar plantilla** (los títulos de la respuesta tienen que seguir siendo «Lado A» y «Lado B» para que la app los separe). Se probó con archivos de ejemplo en Chrome (escritorio y celular simulado), no con tus transcripciones reales ni en un teléfono.
 - Las notas internas de los ejercicios y los temas requieren conexión, no se guardan para verlas sin internet y no entran en la búsqueda general (es a propósito: solo se ven dentro de su ejercicio o tema).
 - El nombre de un audio no entra en la búsqueda general: la canción se encuentra por su nombre, su letra y sus acordes. Al actualizar desde una versión anterior, el audio que ya tenía cada canción pasa solo a ser su «Audio 1» (no se copia ni se borra nada).
 - Las colecciones de Links son de un solo nivel: una carpeta creada dentro de una colección se ve como una carpeta común. La foto de cada colección sale del link más reciente que tenga imagen, así que depende de lo que publique el sitio (ver las vistas previas, más abajo); crear, mover y eliminar colecciones requiere conexión.
 - Las notas de Médico Clínico y los turnos se asignan a una disciplina agregada por vos solo si el texto contiene su nombre completo, tal como lo escribiste al crearla.
 - Las vistas previas dependen de lo que publique cada sitio: muchas redes sociales y páginas con login no entregan datos. La lectura la hace el servidor, con un límite de 6 segundos, y no entra a direcciones privadas. Los links dentro de las notas internas usan el mismo método.
+- Recordatorios: sin las claves de avisos, el recordatorio aparece cuando abrís la app. Con claves, el aviso con la app cerrada depende de que algo llame a `/api/reminders/run` (sección 11); el plan gratis de Vercel solo permite una tarea programada por día. Crear o quitar un recordatorio requiere conexión.
+- Gastos: los montos se cargan a mano, no hay conversión automática de dólares a pesos ni conexión con bancos.
 - Lo borrado se puede recuperar con «Deshacer» durante unos minutos; después se elimina para siempre.
 - Google Calendar: se sincroniza un solo calendario. La ventana va de 45 días atrás a 180 días adelante. De un evento tuyo, Google solo le devuelve a la nota el día, la hora y el borrado: si cambiás el título en Google, la app no lo toma (el título sale de la nota). Si después editás el texto de la nota, la fecha se vuelve a leer de ese texto. Los eventos de varios días se ven solo en el día en que empiezan. Los eventos se crean sin invitados ni avisos. Con la app cerrada, lo que cambiás en Google se trae recién al abrirla.
 - Los colores de Google son los 11 de la paleta de eventos; un color personalizado que armes en Google no llega por la API, y el color del calendario completo tampoco: se elige a mano en Ajustes.
 - Google Calendar se probó con un servidor de Google simulado, no con Google real: la primera conexión real se valida con **Probar conexión**.
 - Todo está probado con tests y una base local; la conexión real con Neon, Vercel y Google se valida recién con tu primer despliegue (por eso el paso de `/api/health`).
+
+## 11. Recordatorios y avisos al celular (opcional)
+
+Los recordatorios (menú de cada nota → **Recordarme…**) funcionan sin configurar nada: aparecen en una franja arriba cuando abrís la app. Para que además lleguen como notificación, con la app cerrada, hacen falta claves de avisos y alguien que le toque la puerta al servidor.
+
+1. **Generá las claves.** En tu compu: `npm run push:keys`. Imprime `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` y `CRON_SECRET`. Cambiá `VAPID_SUBJECT` por tu correo (`mailto:tu@email.com`).
+2. **Cargalas en Vercel** (Settings → Environment Variables) y **redesplegá**. La clave privada y `CRON_SECRET` son secretas: no las pegues en chats ni las subas a GitHub.
+3. **Activá los avisos en cada dispositivo.** Al crear un recordatorio, el diálogo ofrece **Activar avisos**. En el iPhone hace falta tener la app instalada (sección 5).
+4. **Programá el disparo.** El servidor revisa los recordatorios vencidos cada vez que recibe un pedido de la app, pero con la app cerrada necesita que algo lo llame: un servicio de tareas programadas externo (por ejemplo cron-job.org, GitHub Actions o similar) que cada minuto o cada pocos minutos haga un `GET` o `POST` a `https://tu-app.vercel.app/api/reminders/run` con el encabezado `Authorization: Bearer TU_CRON_SECRET`. El plan gratis de Vercel solo deja una tarea programada por día, así que no alcanza para esto.
+
+Sin `CRON_SECRET`, ese endpoint rechaza todos los pedidos.
 
 ## Variables de entorno
 
@@ -280,6 +400,11 @@ Los atajos también se pueden deshacer con Ctrl + Z. Los campos de nombres (carp
 | `NEXT_PUBLIC_APP_NAME` | no | Nombre visible (por defecto "Mis notas") |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | para Google Calendar | Contenido completo del archivo JSON de la cuenta de servicio |
 | `GOOGLE_CALENDAR_ID` | para Google Calendar | Calendario a sincronizar (tu correo de Google, para el principal) |
+| `XAI_API_KEY` | para Grok | Clave de xAI; habilita **Generar con Grok** en las reuniones |
+| `XAI_MODEL` | no | Modelo de Grok a usar (por defecto `grok-4.3`) |
+| `XAI_BASE_URL` | no | Dirección de la API de xAI (por defecto `https://api.x.ai/v1`) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | para avisos al celular | Claves de las notificaciones (se generan con `npm run push:keys`) |
+| `CRON_SECRET` | para avisos al celular | Contraseña del disparador `/api/reminders/run` |
 
 Para forzar la base local aunque tengas `DATABASE_URL` en `.env.local`: `MN_DB=pglite npm run dev` (en Windows PowerShell: `$env:MN_DB="pglite"; npm run dev`).
 
@@ -292,6 +417,9 @@ Para forzar la base local aunque tengas `DATABASE_URL` en `.env.local`: `MN_DB=p
 | `npm test` | Tests (lógica y base de datos) |
 | `npm run typecheck` | Verifica tipos |
 | `npm run db:migrate` | Crea tablas en la base de `DATABASE_URL` (opcional: se hace sola) |
+| `npm run push:keys` | Genera las claves de los avisos al celular y el `CRON_SECRET` |
+| `npm run demo` | Levanta la app en http://localhost:3100 con una base local aparte (`.data/demo`) |
+| `npm run demo:seed` | Carga datos de ejemplo en la demo (solo contra `localhost`) |
 
 ## Estructura
 
@@ -309,6 +437,8 @@ src/lib/format.ts  lectura del formato (negrita, cursiva, listas…); `formatEdi
 src/proxy.ts       contraseña global opcional
 public/sw.js       service worker (modo sin conexión y recepción de audios compartidos desde el celular)
 tests              tests con Vitest
+scripts            migración, claves de avisos y la demo con datos de ejemplo (`demo.ts`, `demo-seed.ts`)
+docs/screenshots   capturas de este README (salen de la demo)
 ```
 
 Los temas viven en `src/app/globals.css` (variables CSS) y `src/lib/themes.ts`. Las carpetas iniciales, en `src/lib/seed.ts`; las reglas de clasificación, en `src/lib/classify.ts`; las notas internas de los ejercicios, en `src/lib/entries.ts` y `src/components/Exercise.tsx`; el dibujo del texto con formato, en `src/components/Rich.tsx`, y los atajos de teclado, en `src/components/FormatKeys.tsx` (para que un campo no los use, agregale `data-plain`).
