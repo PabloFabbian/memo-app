@@ -1429,7 +1429,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
   return (
     <NoteToolsContext.Provider value={tools}>
-      <div className="flex h-dvh flex-col overflow-hidden bg-bg">
+      <div className="fixed inset-0 flex flex-col overflow-hidden bg-bg" onScroll={(e) => { if (e.currentTarget.scrollTop) e.currentTarget.scrollTop = 0; }}>
         <header className="hidden flex-none md:block">
           <div className="flex h-16 items-center gap-6 border-b border-line px-6">
             <div className="flex w-[240px] flex-none items-center gap-1">
@@ -1467,7 +1467,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
             />
           </aside>
 
-          <main className="flex min-w-0 flex-1 flex-col">
+          <main className="relative flex min-w-0 flex-1 flex-col">
             <MonthBar now={now} className="md:hidden" />
             <HabitLine habit={home?.habit ?? null} today={habitToday} live={habitLive} className="md:hidden" onOpen={() => home && setHabitOpen(true)} />
             {!online && (
@@ -1494,6 +1494,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                   fade={navigated}
                   now={now}
                   folders={folders}
+                  onNew={newNote}
                   stats={stats}
                   home={home}
                   anyUnlocked={anyUnlocked}
@@ -1730,8 +1731,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
               </>
             )}
 
-            <div className="flex-none bg-bg px-4 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden">
-              <nav aria-label="Secciones" className="tabbar">
+            <div className={view.home ? 'pointer-events-none absolute inset-x-0 bottom-0 z-40 px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden' : 'flex-none bg-bg px-4 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden'}>
+              <nav aria-label="Secciones" className="tabbar pointer-events-auto">
                 <button type="button" className="tab" aria-current={view.home} onClick={openHome}>
                   <IconHome width={24} height={24} />
                   Inicio

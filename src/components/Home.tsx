@@ -4,7 +4,6 @@ import { todayOf } from '@/lib/client/picks';
 import { UNFILED_COLOR } from '@/lib/seed';
 import { longDate } from '@/lib/time';
 import type { FolderDto, HomeDto, NoteDto, PickDto, StatsDto } from '@/lib/types';
-import { Composer } from './Composer';
 import { FolderIcon } from './folderIcon';
 import { GoalSection, hasGoalContent } from './GoalSection';
 import { HistoryFloat } from './HistoryFloat';
@@ -22,6 +21,7 @@ export interface HomeProps {
   queued: Record<number, string[]>;
   celebration: number;
   onSubmit: (body: string) => void;
+  onNew: () => void;
   onToggleGoal: (note: NoteDto) => void;
   onPickGoal: (note: NoteDto) => void;
   onUnpickGoal: (pick: PickDto) => void;
@@ -77,7 +77,7 @@ export function Home(p: HomeProps) {
     return (
       <>
         <div className="relative flex min-h-0 flex-1 flex-col">
-          <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto p-5 pb-24 ${p.fade ? 'vfade' : ''}`}>
+          <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto p-5 pb-44 ${p.fade ? 'vfade' : ''}`}>
             <h1 className="sr-only">Inicio</h1>
             {showHero ? <div className="pb-5">{hero('text-[26px] leading-tight')}</div> : null}
             {goalSection}
@@ -134,8 +134,10 @@ export function Home(p: HomeProps) {
             </div>
           </div>
           {history}
+          <button type="button" className="fab" aria-label="Nueva nota" onClick={p.onNew}>
+            <IconPlus width={22} height={22} />
+          </button>
         </div>
-        <Composer placeholder="Escribí una nota…" onSubmit={p.onSubmit} />
       </>
     );
   }
