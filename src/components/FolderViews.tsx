@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { inkOn } from '@/lib/color';
+import { eventTitle } from '@/lib/eventTitle';
 import { stripMarks } from '@/lib/format';
+import { noteAnchor } from '@/lib/links';
 import { AUDIO_ACCEPT } from '@/lib/audioFile';
 import { audioCount, audioLabel, audioUrl } from '@/lib/audios';
 import { chordCells, chordRows, songOfNote, songTitle, type SongFields } from '@/lib/song';
@@ -10,7 +12,10 @@ import { normalize } from '@/lib/text';
 import { eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
 import type { FolderDto, GcalDto, NoteDto } from '@/lib/types';
 import { BarrasPanel } from './Barras';
+import { DateTile } from './DateTile';
+import { EventDialog } from './EventDialog';
 import { IconBack, IconBriefcase, IconCheck, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconUpload } from './icons';
+import { NoteLinks } from './LinkedNotes';
 import { Inline, Rich } from './Rich';
 import { PlayBar, PlayButton, useSongPlayer } from './SongPlayer';
 import { Stars } from './Stars';
@@ -88,6 +93,9 @@ export interface FolderViewProps {
   onGcalSync: () => void;
   onGcalOpen: () => void;
   queued: Record<number, string[]>;
+  links: ReadonlyMap<string, NoteDto[]>;
+  onLinkNote: (anchor: string, label: string) => void;
+  onUnlinkNote: (anchor: string, note: NoteDto) => void;
   onChanged: () => void;
 }
 
@@ -229,7 +237,7 @@ function Turno({ note, now, onOpenKey, onPatch, online }: { note: NoteDto | null
       <section className="tint mb-5 flex flex-col gap-1.5 rounded-[var(--r)] p-5 md:p-6">
         <span className="ink text-[13px]">Turno</span>
         <span className="text-[20px] leading-tight font-bold tracking-tight">Sin turno agendado</span>
-        <span className="text-[14px] text-muted">Escribí una nota con fecha y hora, por ejemplo “turno jueves 15:30”.</span>
+        <span className="text-[14px] text-muted">Agregá una fecha o escribí una nota con fecha y hora, por ejemplo “turno jueves 15:30”.</span>
       </section>
     );
   }
@@ -349,19 +357,45 @@ export function AddDiscipline({
   );
 }
 
+function DateRow({ note, now, color, place, source }: { note: NoteDto; now: Date; color: string; place: string | null; source: FolderViewProps }) {
+  const at = new Date(note.eventAt!);
+  const title = eventTitle(note.body);
+  return (
+    <SwipeRow className={rowBorder} onEdit={() => source.onEdit(note)} onDelete={() => source.onDelete(note)}>
+      <div className="flex items-start gap-4 py-3.5">
+        <DateTile at={at} color={color} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="text-[16px] leading-snug font-semibold break-words">{title}</span>
+          <span className="text-[13px] text-muted">
+            {eventWhen(at, note.eventHasTime, now)} · {untilLabel(at, now)}
+            {place ? ` · ${place}` : ''}
+          </span>
+          <NoteLinks source={source} anchor={noteAnchor(note.id)} label={title} />
+        </div>
+      </div>
+    </SwipeRow>
+  );
+}
+
 export function MedicoView(p: FolderViewProps) {
   const root = p.folders.find((f) => f.key === 'medico');
   const specialties = useMemo(() => p.folders.filter((f) => root && f.parentId === root.id).sort((a, b) => a.position - b.position), [p.folders, root]);
-  const upcoming = useMemo(() => {
+  const [dialog, setDialog] = useState(false);
+  const [showPast, setShowPast] = useState(false);
+  const dates = useMemo(() => {
     const limit = p.now.getTime() - 6 * 3600 * 1000;
-    return p.notes.filter((n) => n.eventAt && new Date(n.eventAt).getTime() >= limit).sort((a, b) => new Date(a.eventAt!).getTime() - new Date(b.eventAt!).getTime())[0] ?? null;
+    const dated = p.notes.filter((n) => n.eventAt).sort((a, b) => new Date(a.eventAt!).getTime() - new Date(b.eventAt!).getTime());
+    return { coming: dated.filter((n) => new Date(n.eventAt!).getTime() >= limit), past: dated.filter((n) => new Date(n.eventAt!).getTime() < limit).reverse() };
   }, [p.notes, p.now]);
+  const upcoming = dates.coming[0] ?? null;
 
   const tasks = p.notes.filter((n) => n.isTask && !isQuestion(n));
   const questions = p.notes.filter(isQuestion);
-  const notes = p.notes.filter((n) => !n.isTask && !isQuestion(n));
+  const notes = p.notes.filter((n) => !n.isTask && !isQuestion(n) && !n.eventAt);
   const ready = tasks.filter((n) => n.done).length;
   const isRoot = root?.id === p.folder.id;
+  const color = p.folder.color;
+  const placeOf = (n: NoteDto) => (isRoot && n.folderId !== null && n.folderId !== root?.id ? (p.folders.find((f) => f.id === n.folderId)?.name ?? null) : null);
 
   return (
     <Shell
@@ -400,6 +434,44 @@ export function MedicoView(p: FolderViewProps) {
       </div>
 
       <Turno note={upcoming} now={p.now} onOpenKey={p.onOpenKey} onPatch={p.onPatch} online={p.online} />
+
+      <section aria-label="Fechas" className="mb-5 flex min-w-0 flex-col gap-3 rounded-[var(--r)] border border-line p-5 md:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-[17px] leading-tight font-bold tracking-tight">Fechas</h2>
+            <span className="text-[13px] text-muted">
+              {dates.coming.length} {dates.coming.length === 1 ? 'próxima' : 'próximas'} · se ven en el calendario
+            </span>
+          </div>
+          <button type="button" className="btn-line gap-2" disabled={!p.online} onClick={() => setDialog(true)}>
+            <IconPlus width={16} height={16} />
+            Agregar fecha
+          </button>
+        </div>
+        {dates.coming.length === 0 ? (
+          <p className="m-0 text-[15px] leading-snug text-muted">{p.loading ? 'Cargando…' : 'No hay fechas próximas. Agregá un turno, un estudio o un control.'}</p>
+        ) : (
+          <div className="flex flex-col">
+            {dates.coming.map((n) => (
+              <DateRow key={n.clientId} note={n} now={p.now} color={color} place={placeOf(n)} source={p} />
+            ))}
+          </div>
+        )}
+        {dates.past.length > 0 && (
+          <>
+            <button type="button" className="btn-line self-start" aria-expanded={showPast} onClick={() => setShowPast((v) => !v)}>
+              {showPast ? 'Ocultar fechas pasadas' : `Ver fechas pasadas (${dates.past.length})`}
+            </button>
+            {showPast && (
+              <div className="flex flex-col opacity-80">
+                {dates.past.map((n) => (
+                  <DateRow key={n.clientId} note={n} now={p.now} color={color} place={placeOf(n)} source={p} />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </section>
 
       <div className="grid items-start gap-5 lg:grid-cols-3">
         <section className="flex min-w-0 flex-col gap-3 rounded-[var(--r)] border border-line p-5 md:p-6">
@@ -468,6 +540,19 @@ export function MedicoView(p: FolderViewProps) {
       </div>
       <MoreButton p={p} />
       <p className="pt-5 text-[13px] text-muted">Escribí una nota con “#medico” y el nombre de la disciplina y cae en esa carpeta.</p>
+      {dialog && (
+        <EventDialog
+          heading="Nueva fecha"
+          placeholder="Ej: Control con el cardiólogo"
+          submit="Agregar fecha"
+          choices={isRoot ? specialties.map((f) => ({ id: f.id, name: f.name })) : undefined}
+          onClose={() => setDialog(false)}
+          onSave={(body, folderId) => {
+            p.onAdd(folderId ?? p.folder.id, body);
+            setDialog(false);
+          }}
+        />
+      )}
     </Shell>
   );
 }

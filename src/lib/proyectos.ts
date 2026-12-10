@@ -32,6 +32,15 @@ export interface DocBrief extends DocSummary {
   sideB: string;
 }
 
+export interface BriefDto {
+  sideA: string;
+  sideB: string;
+  foundA: boolean;
+  foundB: boolean;
+  text: string;
+  model: string;
+}
+
 export interface DocPatch {
   transcript?: string;
   sideA?: string;
@@ -69,6 +78,16 @@ Respondé en español rioplatense y sin inventar nada que no esté en la transcr
 - Riesgos y supuestos.
 - Preguntas para el cliente.
 - Próximos pasos, con responsable y fecha si se nombraron.`;
+
+export const BRIEF_HISTORY = 5;
+
+export const slashDate = (key: string): string => key.split('-').reverse().join('/');
+
+export const earlierBriefs = (list: DocBrief[], noteId: number, date: string, limit: number = BRIEF_HISTORY): DocBrief[] =>
+  list
+    .filter((d) => d.noteId !== noteId && d.hasBrief && d.date <= date)
+    .slice(0, limit)
+    .reverse();
 
 export const PLACEHOLDERS = ['cliente', 'reunion', 'fecha', 'transcripcion', 'anteriores', 'brief_actual', 'lado_a', 'lado_b'] as const;
 export type Placeholder = (typeof PLACEHOLDERS)[number];

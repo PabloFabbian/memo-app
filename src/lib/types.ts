@@ -98,6 +98,11 @@ export interface GcalEventDto {
   color: string;
 }
 
+export interface LinkDto {
+  anchor: string;
+  note: NoteDto;
+}
+
 export interface PickDto {
   note: NoteDto;
   listKey: string;

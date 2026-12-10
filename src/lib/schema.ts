@@ -280,4 +280,14 @@ export const MIGRATIONS: string[][] = [
       created_at timestamptz NOT NULL DEFAULT now()
     )`,
   ],
+  [
+    `CREATE TABLE IF NOT EXISTS note_links (
+      id serial PRIMARY KEY,
+      anchor text NOT NULL,
+      note_id integer NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (anchor, note_id)
+    )`,
+    `CREATE INDEX IF NOT EXISTS note_links_note_idx ON note_links (note_id)`,
+  ],
 ];

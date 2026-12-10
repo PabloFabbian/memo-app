@@ -2,10 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '@/lib/client/api';
-import { approxTokens, buildPrompt, DEFAULT_PROMPT, splitBrief, templateProblems, TEMPLATE_MAX, type DocBrief } from '@/lib/proyectos';
+import { approxTokens, buildPrompt, DEFAULT_PROMPT, earlierBriefs, slashDate, splitBrief, templateProblems, TEMPLATE_MAX, type DocBrief } from '@/lib/proyectos';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
 
-const PREVIOUS_LIMIT = 5;
 const area = `${fieldClass} font-mono text-[12.5px] leading-relaxed`;
 const heading = 'm-0 text-[15px] leading-tight font-bold tracking-tight';
 const PLACEHOLDER_HELP = ['cliente', 'reunion', 'fecha', 'transcripcion', 'lado_a', 'lado_b', 'anteriores', 'brief_actual'];
@@ -20,11 +19,11 @@ export interface PromptDialogProps {
   sideA: string;
   sideB: string;
   online: boolean;
+  initialAnswer?: string;
   onApply: (brief: { sideA?: string; sideB?: string }) => void;
   onClose: () => void;
 }
 
-const slashDate = (key: string) => key.split('-').reverse().join('/');
 const number = (n: number) => n.toLocaleString('es-AR');
 
 async function copyFrom(text: string, field: HTMLTextAreaElement | null): Promise<boolean> {
@@ -50,7 +49,7 @@ export function PromptDialog(p: PromptDialogProps) {
   const [editText, setEditText] = useState('');
   const [savingTpl, setSavingTpl] = useState(false);
   const [tplNote, setTplNote] = useState('');
-  const [answer, setAnswer] = useState('');
+  const [answer, setAnswer] = useState(p.initialAnswer ?? '');
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -90,14 +89,7 @@ export function PromptDialog(p: PromptDialogProps) {
   );
 
   const template = tpl?.template ?? DEFAULT_PROMPT;
-  const earlier = useMemo(
-    () =>
-      previous
-        .filter((d) => d.noteId !== p.noteId && d.hasBrief && d.date <= p.date)
-        .slice(0, PREVIOUS_LIMIT)
-        .reverse(),
-    [previous, p.noteId, p.date],
-  );
+  const earlier = useMemo(() => earlierBriefs(previous, p.noteId, p.date), [previous, p.noteId, p.date]);
 
   const prompt = useMemo(
     () =>

@@ -12,8 +12,9 @@ import { clampText, escapeLike, extractUrls, normalize } from './text';
 import { AUDIO_DIRECT_MAX_BYTES, AUDIO_MAX_BYTES, AUDIO_MAX_PARTS, AUDIO_UPLOAD_ID, cleanSong, composeSong, isEmptySong, parseSong, type SongFields } from './song';
 import { cleanImageUrl, IMAGE_MAX_BYTES, IMAGE_TYPE, LINK_MAX, parseStoredLink, searchable, toPreview, type StoredLink } from './linkmeta';
 import { fetchPreview } from './preview';
+import { anchorKey, LINKS_LIMIT, LINKS_PER_ANCHOR, parseAnchor } from './links';
 import { addDays, dayKey, dayLabel, DAYS_SHORT, fromLocal, startOfDay, toLocal } from './time';
-import type { GoalHistoryDay, GoalListDto, ObjetivosDto, CreateResult, FolderDto, FolderSource, HomeDto, HomeList, ImportsDto, MetricDto, NoteDto, NoteFilter, NotesPage, PickDto, Source, TodayDto } from './types';
+import type { GoalHistoryDay, GoalListDto, ObjetivosDto, CreateResult, FolderDto, FolderSource, HomeDto, HomeList, ImportsDto, LinkDto, MetricDto, NoteDto, NoteFilter, NotesPage, PickDto, Source, TodayDto } from './types';
 
 export class RepoError extends Error {
   constructor(
@@ -127,6 +128,13 @@ export async function purgeTrash(force = false, now = Date.now()): Promise<void>
   await query(
     `DELETE FROM note_docs d
      WHERE NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = d.note_id) AND NOT EXISTS (SELECT 1 FROM notes_trash t WHERE t.id = d.note_id)`,
+  );
+  await query(
+    `DELETE FROM note_links l
+     WHERE (NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = l.note_id) AND NOT EXISTS (SELECT 1 FROM notes_trash t WHERE t.id = l.note_id))
+        OR (l.anchor LIKE 'note:%'
+            AND NOT EXISTS (SELECT 1 FROM notes n WHERE 'note:' || n.id::text = l.anchor)
+            AND NOT EXISTS (SELECT 1 FROM notes_trash t WHERE 'note:' || t.id::text = l.anchor))`,
   );
 }
 
@@ -1376,4 +1384,50 @@ export async function setIncome(value: unknown, unlocked: ReadonlySet<number>): 
   if (amount === null) throw new RepoError('invalid', 'income');
   await setSetting(INCOME_SETTING, String(amount));
   return readGastos();
+}
+
+export async function listLinks(unlocked: ReadonlySet<number>): Promise<LinkDto[]> {
+  const locked = lockedIds(await loadFolders(), unlocked);
+  const columns = NOTE_COLUMNS.split(', ')
+    .map((c) => `n.${c}`)
+    .join(', ');
+  const rows = await query(
+    `SELECT l.anchor, a.folder_id AS anchor_folder, ${columns}
+     FROM note_links l
+     JOIN notes n ON n.id = l.note_id
+     LEFT JOIN notes a ON l.anchor = 'note:' || a.id::text
+     ORDER BY l.created_at DESC, l.id DESC
+     LIMIT ${LINKS_LIMIT}`,
+  );
+  return rows
+    .filter((r) => (r.folder_id === null || !locked.has(Number(r.folder_id))) && (r.anchor_folder === null || r.anchor_folder === undefined || !locked.has(Number(r.anchor_folder))))
+    .map((r) => ({ anchor: String(r.anchor), note: toNote(r) }));
+}
+
+export async function addLink(anchor: unknown, noteId: unknown, unlocked: ReadonlySet<number>): Promise<LinkDto[]> {
+  const parsed = parseAnchor(anchor);
+  if (!parsed) throw new RepoError('invalid', 'anchor');
+  if (typeof noteId !== 'number' || !Number.isInteger(noteId) || noteId < 1) throw new RepoError('invalid', 'noteId');
+  const folders = await loadFolders();
+  await assertNoteAccess(noteId, unlocked, folders);
+  if (parsed.kind === 'note') {
+    if (parsed.id === noteId) throw new RepoError('invalid', 'anchor');
+    await assertNoteAccess(parsed.id, unlocked, folders);
+  }
+  const key = anchorKey(parsed);
+  const known = await query('SELECT 1 AS found FROM note_links WHERE anchor = $1 AND note_id = $2', [key, noteId]);
+  if (!known[0]) {
+    const count = await query('SELECT count(*)::int AS n FROM note_links WHERE anchor = $1', [key]);
+    if (Number(count[0]?.n ?? 0) >= LINKS_PER_ANCHOR) throw new RepoError('conflict', 'too many links');
+    await query('INSERT INTO note_links (anchor, note_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [key, noteId]);
+  }
+  return listLinks(unlocked);
+}
+
+export async function removeLink(anchor: unknown, noteId: unknown, unlocked: ReadonlySet<number>): Promise<LinkDto[]> {
+  const parsed = parseAnchor(anchor);
+  if (!parsed) throw new RepoError('invalid', 'anchor');
+  if (typeof noteId !== 'number' || !Number.isInteger(noteId) || noteId < 1) throw new RepoError('invalid', 'noteId');
+  await query('DELETE FROM note_links WHERE anchor = $1 AND note_id = $2', [anchorKey(parsed), noteId]);
+  return listLinks(unlocked);
 }

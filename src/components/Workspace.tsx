@@ -8,17 +8,19 @@ import { addPick, flipPick, giveBackToLists, PICKS_MAX, removePick, swapPick, ta
 import { takeSharedFiles } from '@/lib/client/share';
 import { clearPageCache, clearSnapshots, newClientId, readOutbox, readSnapshot, saveSnapshot, writeOutbox, type OutboxItem } from '@/lib/client/storage';
 import { editorKind } from '@/lib/editor';
+import { groupLinks, linkedIds, noteAnchor, withNoteLink, withoutNoteLink } from '@/lib/links';
 import { reportText } from '@/lib/gcal/messages';
 import { SEED_FOLDERS, UNFILED_COLOR } from '@/lib/seed';
 import { cleanSong } from '@/lib/song';
 import { normalize } from '@/lib/text';
 import { dayKey, dayLabel, formatTime } from '@/lib/time';
-import type { ObjetivosDto, FolderDto, GcalDto, GcalSyncReportDto, GcalTestDto, HomeDto, NoteDto, PickDto, StateDto, StatsDto } from '@/lib/types';
+import type { ObjetivosDto, FolderDto, GcalDto, GcalSyncReportDto, GcalTestDto, HomeDto, LinkDto, NoteDto, PickDto, StateDto, StatsDto } from '@/lib/types';
 import { EMPTY_VIEW, HOME_VIEW, itemOnly, parseView, sameBase, viewUrl, type View } from '@/lib/view';
 import { AudioImportDialog, type AudioImportResult } from './AudioImport';
 import { DayBurst } from './DayBurst';
 import { folderKind, MedicoView, MusicaView, type NotePatch } from './FolderViews';
 import { GoogleDialog } from './GoogleDialog';
+import { LinkPicker } from './LinkPicker';
 import { LinksView } from './LinksView';
 import { LockedScreen } from './LockedScreen';
 import { GastosView } from './GastosView';
@@ -152,6 +154,9 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const [googleOpen, setGoogleOpen] = useState(false);
   const [gcal, setGcal] = useState<GcalDto | null>(null);
   const [gcalBusy, setGcalBusy] = useState(false);
+  const [links, setLinks] = useState<LinkDto[]>([]);
+  const [linksTick, setLinksTick] = useState(0);
+  const [linking, setLinking] = useState<{ anchor: string; label: string } | null>(null);
   const [folderDialog, setFolderDialog] = useState<{ editing: FolderDto | null; parent: number | null } | null>(null);
   const [moveTarget, setMoveTarget] = useState<NoteDto | null>(null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
@@ -191,6 +196,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     const of = (key: string) => folders.find((f) => f.key === key)?.color ?? seedColor(key);
     return { links: of('links'), music: of('musica'), events: of('eventos') };
   }, [folders]);
+
+  const linkMap = useMemo(() => groupLinks(links), [links]);
 
   const checklistFolderIds = useMemo(() => new Set(folders.filter((f) => f.key === 'psicologa.ejercicios' || f.key === 'psicologa.temas').map((f) => f.id)), [folders]);
 
@@ -627,18 +634,24 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     return () => watcher.disconnect();
   }, [next, notes.length, view.home]);
 
-  const replaceNote = (note: NoteDto) => setNotes((prev) => prev.map((n) => (n.id === note.id ? note : n)));
+  const refreshLinked = useCallback((note: NoteDto) => setLinks((prev) => (prev.some((l) => l.note.id === note.id) ? prev.map((l) => (l.note.id === note.id ? { ...l, note } : l)) : prev)), []);
+
+  const replaceNote = (note: NoteDto) => {
+    setNotes((prev) => prev.map((n) => (n.id === note.id ? note : n)));
+    refreshLinked(note);
+  };
 
   const swapNote = useCallback((note: NoteDto) => {
     const same = (n: NoteDto) => (n.id === note.id ? note : n);
     setNotes((prev) => prev.map(same));
+    refreshLinked(note);
     setGoals((prev) => (prev ? { ...prev, today: swapPick(todayOf(prev), note), lists: prev.lists.map((l) => ({ ...l, items: l.items.map(same) })) } : prev));
     setHome((prev) =>
       prev
         ? { ...prev, today: swapPick(todayOf(prev), note), session: prev.session?.id === note.id ? note : prev.session, lists: prev.lists.map((l) => ({ ...l, items: l.items.map(same) })) }
         : prev,
     );
-  }, []);
+  }, [refreshLinked]);
 
   const audioDone = useCallback(
     (result: AudioImportResult) => {
@@ -665,6 +678,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       return items.length === l.items.length ? l : { ...l, items, total: Math.max(0, l.total - 1), done: Math.max(0, l.done - (note.done ? 1 : 0)) };
     };
     setNotes((prev) => prev.filter(keep));
+    setLinks((prev) => prev.filter((l) => l.note.id !== note.id && l.anchor !== noteAnchor(note.id)));
     setGoals((prev) => (prev ? { ...prev, today: removePick(todayOf(prev), note.id), lists: prev.lists.map(shrink) } : prev));
     setHome((prev) =>
       prev ? { ...prev, today: removePick(todayOf(prev), note.id), session: prev.session?.id === note.id ? null : prev.session, lists: prev.lists.map(shrink) } : prev,
@@ -799,6 +813,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       touch();
       reinsert(back);
       void refresh();
+      void reloadLinks();
       showToast(note.song ? 'Canción restaurada.' : 'Nota restaurada.');
     } catch (e) {
       showToast(e instanceof ApiError && e.code === 'not_found' ? 'Ya no se puede restaurar.' : errorText(e));
@@ -836,6 +851,31 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       if (e.code === 'invalid') return 'Revisá los datos ingresados.';
     }
     return 'No se pudo completar la acción.';
+  };
+
+  const reloadLinks = useCallback(() => api.fetchLinks().then(setLinks).catch(() => {}), []);
+
+  const addLinkTo = async (target: { anchor: string; label: string }, note: NoteDto) => {
+    setLinking(null);
+    setLinks((prev) => withNoteLink(prev, target.anchor, note));
+    try {
+      setLinks(await api.linkNote(target.anchor, note.id));
+      showToast('Nota vinculada.', () => void removeLinkOf(target.anchor, note));
+    } catch (e) {
+      void reloadLinks();
+      showToast(e instanceof ApiError && e.code === 'conflict' ? 'Ya hay demasiadas notas vinculadas ahí.' : errorText(e));
+    }
+  };
+
+  const removeLinkOf = async (anchor: string, note: NoteDto) => {
+    setLinks((prev) => withoutNoteLink(prev, anchor, note.id));
+    try {
+      setLinks(await api.unlinkNote(anchor, note.id));
+      showToast('Vínculo quitado.', () => void addLinkTo({ anchor, label: '' }, note));
+    } catch (e) {
+      void reloadLinks();
+      showToast(errorText(e));
+    }
   };
 
   const folderApi = {
@@ -912,6 +952,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     }
     touch();
     await refreshFolders();
+    setLinksTick((t) => t + 1);
     const v = viewRef.current;
     setView({ ...EMPTY_VIEW, folderId: v.folderId });
     return true;
@@ -928,6 +969,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     touch();
     void clearPageCache();
     setGoals(null);
+    setLinks([]);
+    setLinksTick((t) => t + 1);
     setNotes([]);
     setQInput('');
     setView(HOME_VIEW);
@@ -1102,6 +1145,19 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       return null;
     }
   }, [loadGcal]);
+
+  const watchLinks = kind === 'eventos' || kind === 'medico';
+  useEffect(() => {
+    if (!watchLinks) return;
+    let live = true;
+    api
+      .fetchLinks()
+      .then((list) => live && setLinks(list))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [watchLinks, linksTick]);
 
   const watchGcal = kind === 'eventos' || googleOpen;
   useEffect(() => {
@@ -1396,6 +1452,9 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                 onGcalSync: () => void syncGcal().then((report) => showToast(report ? reportText(report) : 'No se pudo sincronizar.')),
                 onGcalOpen: () => setGoogleOpen(true),
                 queued,
+                links: linkMap,
+                onLinkNote: (anchor: string, label: string) => setLinking({ anchor, label }),
+                onUnlinkNote: (anchor: string, note: NoteDto) => void removeLinkOf(anchor, note),
                 onChanged: () => {
                   touch();
                   void refresh();
@@ -1592,6 +1651,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
           onDelete={folderApi.remove}
         />
       )}
+      {linking && <LinkPicker target={linking.label} exclude={linkedIds(linkMap, linking.anchor)} folders={folders} now={now} onPick={(note) => void addLinkTo(linking, note)} onClose={() => setLinking(null)} />}
       {moveTarget && <MoveDialog note={moveTarget} folders={folders} onClose={() => setMoveTarget(null)} onPick={pickFolder} />}
       {editor && (
         <NoteEditor

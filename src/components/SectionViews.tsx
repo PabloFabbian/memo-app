@@ -5,15 +5,19 @@ import { subtreeIds } from '@/lib/access';
 import * as api from '@/lib/client/api';
 import { inkOn } from '@/lib/color';
 import { eventTitle } from '@/lib/eventTitle';
+import { dayAnchor, gcalAnchor, noteAnchor } from '@/lib/links';
 import { stripMarks } from '@/lib/format';
 import { REFLECTION_MAX } from '@/lib/phrase';
 import { suggest } from '@/lib/suggest';
 import { addDays, DAYS_SHORT, dayKey, eventWhen, fromLocal, MONTHS, sessionLabel, shortWhen, startOfDay, toLocal, untilLabel } from '@/lib/time';
 import type { FolderDto, GcalEventDto, NoteDto } from '@/lib/types';
-import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
+import { DateTile } from './DateTile';
+import { fieldClass } from './Dialog';
+import { EventDialog } from './EventDialog';
 import { ExerciseDetail, type ExerciseNoun } from './Exercise';
 import { flatTree } from './FolderDialog';
 import { GcalStrip } from './GcalStrip';
+import { NoteLinks } from './LinkedNotes';
 import { AddLine, Empty, Shell, rowBorder, type FolderViewProps } from './FolderViews';
 import { IconCalendar, IconCheck, IconChat, IconChevron, IconClose, IconLock, IconPlus, IconQuote } from './icons';
 import { Inline, Rich } from './Rich';
@@ -536,50 +540,6 @@ export function PsicologaView(p: FolderViewProps) {
 
 const WEEK = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
-function EventDialog({ onClose, onSave }: { onClose: () => void; onSave: (body: string) => void }) {
-  const [title, setTitle] = useState('');
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('');
-  const ready = title.trim().length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date);
-
-  return (
-    <Dialog title="Nuevo evento" onClose={onClose}>
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!ready) return;
-          const [y, m, d] = date.split('-');
-          onSave(`${title.trim().replace(/\s+/g, ' ')} ${d}/${m}/${y}${time ? ` ${time}` : ''}`);
-        }}
-      >
-        <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
-          Qué es
-          <input autoFocus value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className={fieldClass} placeholder="Ej: Turno de oftalmología" />
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
-            Fecha
-            <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className={fieldClass} />
-          </label>
-          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
-            Hora (opcional)
-            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={fieldClass} />
-          </label>
-        </div>
-        <div className="flex gap-2">
-          <button type="submit" disabled={!ready} className={`${primaryButton} flex-1`}>
-            Crear evento
-          </button>
-          <button type="button" onClick={onClose} className={quietButton}>
-            Cancelar
-          </button>
-        </div>
-      </form>
-    </Dialog>
-  );
-}
-
 type TimeFilter = 'all' | 'time' | 'free';
 
 type Entry =
@@ -638,6 +598,7 @@ export function EventosView(p: FolderViewProps) {
     return map;
   }, [events]);
 
+  const selLabel = sel ? `${Number(sel.slice(8))} de ${MONTHS[Number(sel.slice(5, 7)) - 1]}` : '';
   const startToday = startOfDay(p.now).getTime();
   const upcoming = events.filter((e) => e.at.getTime() >= startToday);
   const todays = events.filter((e) => dayKey(e.at) === dayKey(p.now));
@@ -746,7 +707,6 @@ export function EventosView(p: FolderViewProps) {
                   <button
                     key={key}
                     type="button"
-                    disabled={count === 0}
                     aria-label={`${parts.d} de ${MONTHS[parts.m - 1]}${count ? `, ${count} ${count === 1 ? 'evento' : 'eventos'}: ${names}${count > 4 ? '…' : ''}` : ''}`}
                     aria-pressed={on}
                     onClick={() => setSel(on ? null : key)}
@@ -837,6 +797,12 @@ export function EventosView(p: FolderViewProps) {
                   </button>
                 )}
               </div>
+              {sel && (
+                <div className="flex flex-col gap-2 border-b border-line pb-4">
+                  <span className="text-[13px] text-muted">Notas del {selLabel}</span>
+                  <NoteLinks source={p} anchor={dayAnchor(sel)} label={selLabel} />
+                </div>
+              )}
               <div className="flex flex-wrap gap-2">
                 {filters.map(([key, label]) => (
                   <button key={key} type="button" aria-pressed={filter === key} className={`btn-line ${filter === key ? 'tint font-bold' : ''}`} style={filter === key ? { borderColor: 'var(--a)' } : undefined} onClick={() => setFilter(key)}>
@@ -847,15 +813,7 @@ export function EventosView(p: FolderViewProps) {
               <div className="flex flex-col">
                 {listed.length === 0 && <Empty loading={p.loading} text={sel ? 'No hay eventos ese día.' : 'No hay eventos próximos.'} />}
                 {listed.map((e) => {
-                  const parts = toLocal(e.at);
-                  const tile = (
-                    <div className="flex w-[52px] flex-none flex-col items-center overflow-hidden rounded-[var(--rc)] border border-line">
-                      <span className="w-full py-0.5 text-center text-[12px] font-bold tracking-[0.08em] uppercase" style={{ background: e.color, color: inkOn(e.color) }}>
-                        {DAYS_SHORT[parts.dow]}
-                      </span>
-                      <span className="pt-0.5 pb-1 text-[22px] leading-tight font-bold">{parts.d}</span>
-                    </div>
-                  );
+                  const tile = <DateTile at={e.at} color={e.color} />;
                   if (e.kind === 'google') {
                     return (
                       <div key={entryKey(e)} className={rowBorder}>
@@ -865,6 +823,7 @@ export function EventosView(p: FolderViewProps) {
                             <span className="text-[16px] leading-snug font-semibold break-words">{e.event.title}</span>
                             <span className="text-[13px] text-muted">{whenOf(e)}</span>
                             <GoogleTag link={e.event.link} />
+                            <NoteLinks source={p} anchor={gcalAnchor(e.event.id)} label={e.event.title} />
                           </div>
                         </div>
                       </div>
@@ -880,6 +839,7 @@ export function EventosView(p: FolderViewProps) {
                             <Inline text={firstLine(e.note.body)} />
                           </span>
                           <span className="text-[13px] text-muted">{whenOf(e)}</span>
+                          <NoteLinks source={p} anchor={noteAnchor(e.note.id)} label={e.title} />
                           {where && (
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="rounded-[var(--rc)] bg-surface px-3 py-1.5 text-[13px] font-medium text-muted">Detectado de una nota</span>

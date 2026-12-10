@@ -1,7 +1,7 @@
 import { AUDIO_DIRECT_MAX_BYTES, AUDIO_PART_BYTES, type SongFields } from '../song';
 import type { ExpenseInput, GastosDto } from '../gastos';
-import type { DocBrief, DocDto, DocPatch, DocSummary, PromptTemplateDto } from '../proyectos';
-import type { CreateResult, EntriesDto, EntryDto, GcalDto, GcalSyncDto, GcalTestDto, MetricDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto, TodayDto } from '../types';
+import type { BriefDto, DocBrief, DocDto, DocPatch, DocSummary, PromptTemplateDto } from '../proyectos';
+import type { CreateResult, EntriesDto, EntryDto, GcalDto, GcalSyncDto, GcalTestDto, LinkDto, MetricDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto, TodayDto } from '../types';
 
 export class ApiError extends Error {
   constructor(
@@ -278,6 +278,9 @@ export const fetchDocs = (folderId: number) => request<{ docs: DocSummary[] }>(`
 
 export const fetchBriefs = (folderId: number) => request<{ docs: DocBrief[] }>(`/api/docs?folder=${folderId}&briefs=1`).then((r) => r.docs);
 
+export const requestBrief = (noteId: number, input: { transcript: string; sideA: string; sideB: string; heldOn: string }) =>
+  request<BriefDto>(`/api/notes/${noteId}/brief`, { method: 'POST', body: JSON.stringify(input) });
+
 export const fetchPromptTemplate = () => request<PromptTemplateDto>('/api/proyectos/prompt');
 
 export const savePromptTemplate = (template: string) => request<PromptTemplateDto>('/api/proyectos/prompt', { method: 'PUT', body: JSON.stringify({ template }) });
@@ -287,3 +290,9 @@ export const addExpense = (input: Partial<ExpenseInput>) => request<GastosDto>('
 export const saveExpense = (id: number, input: Partial<ExpenseInput>) => request<GastosDto>(`/api/gastos/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
 export const removeExpense = (id: number) => request<GastosDto>(`/api/gastos/${id}`, { method: 'DELETE' });
 export const saveIncome = (income: number | null) => request<GastosDto>('/api/gastos/income', { method: 'PUT', body: JSON.stringify({ income }) });
+
+export const fetchLinks = () => request<{ links: LinkDto[] }>('/api/links').then((r) => r.links);
+
+export const linkNote = (anchor: string, noteId: number) => request<{ links: LinkDto[] }>('/api/links', { method: 'POST', body: JSON.stringify({ anchor, noteId }) }).then((r) => r.links);
+
+export const unlinkNote = (anchor: string, noteId: number) => request<{ links: LinkDto[] }>('/api/links', { method: 'DELETE', body: JSON.stringify({ anchor, noteId }) }).then((r) => r.links);

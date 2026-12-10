@@ -1,5 +1,7 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { GrokError } from './grok';
+import { GROK_STATUS } from './grokCodes';
 import { IMAGE_MAX_BYTES } from './linkmeta';
 import { RepoError } from './repo';
 import { UNLOCK_COOKIE, UNLOCK_TTL, sealUnlocked, unlockedFrom } from './session';
@@ -15,6 +17,7 @@ const STATUS: Record<RepoError['code'], number> = { locked: 423, not_found: 404,
 
 export function fail(error: unknown): NextResponse {
   if (error instanceof RepoError) return NextResponse.json({ error: error.code, message: error.message }, { status: STATUS[error.code] });
+  if (error instanceof GrokError) return NextResponse.json({ error: error.code, message: error.message }, { status: GROK_STATUS[error.code] });
   console.error(error);
   return NextResponse.json({ error: 'server' }, { status: 500 });
 }

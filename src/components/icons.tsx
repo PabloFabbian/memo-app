@@ -265,3 +265,9 @@ export const IconStar = (p: SVGProps<SVGSVGElement>) => (
     <path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8L12 3.6z" />
   </Svg>
 );
+export const IconSpark = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M10.5 4.5l1.6 4.9 4.9 1.6-4.9 1.6-1.6 4.9-1.6-4.9L4 11l4.9-1.6 1.6-4.9z" />
+    <path d="M18 3.5v3M16.5 5h3M18 16.5v3M16.5 18h3" />
+  </Svg>
+);

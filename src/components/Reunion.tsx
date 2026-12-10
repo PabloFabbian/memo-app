@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState, type DragEvent } from 'react';
+import * as api from '@/lib/client/api';
 import { useDoc, type DocField, type DocState } from '@/lib/client/useDoc';
+import { GROK_MESSAGES, isGrokCode } from '@/lib/grokCodes';
 import { BRIEF_MAX, cleanTranscript, countWords, decodeTranscript, isTranscriptFile, parseHeldOn, TRANSCRIPT_ACCEPT, TRANSCRIPT_FILE_MAX, TRANSCRIPT_MAX } from '@/lib/proyectos';
 import { dayKey } from '@/lib/time';
 import type { FolderDto, NoteDto } from '@/lib/types';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
-import { IconBack, IconCheck, IconClipboard, IconPencil, IconSearch, IconUpload } from './icons';
+import { IconBack, IconCheck, IconClipboard, IconPencil, IconSearch, IconSpark, IconSync, IconUpload } from './icons';
 import { PromptDialog } from './PromptDialog';
 import { Inline, Rich } from './Rich';
 
@@ -36,6 +38,19 @@ const STATUS: Record<DocState, string> = {
   retrying: 'No se pudo guardar: reintentando…',
   failed: '',
 };
+
+function grokMessage(error: unknown): string {
+  if (error instanceof api.ApiError) {
+    if (isGrokCode(error.code)) return GROK_MESSAGES[error.code];
+    if (error.status === 504) return GROK_MESSAGES.timeout;
+    if (error.code === 'invalid') return 'Pegá o importá la transcripción antes de generar.';
+    if (error.code === 'locked') return 'La carpeta está bloqueada.';
+    if (error.code === 'too_large') return 'La transcripción o el brief superan el máximo permitido.';
+    if (error.code === 'not_found') return 'La reunión ya no existe.';
+  }
+  if (error instanceof api.NetworkError) return 'Sin conexión: no se pudo consultar a Grok.';
+  return 'No se pudo generar el brief. Probá de nuevo o usá el prompt para copiar.';
+}
 
 function Counter({ value, max, label }: { value: number; max: number; label: string }) {
   const over = value > max;
@@ -76,6 +91,11 @@ export function Reunion(p: ReunionProps) {
   const { transcript, sideA, sideB, heldOn } = doc.values;
   const picker = useRef<HTMLInputElement>(null);
   const [prompting, setPrompting] = useState(false);
+  const [pasted, setPasted] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [grokIssue, setGrokIssue] = useState<{ message: string; text?: string } | null>(null);
+  const run = useRef(0);
+  const latest = useRef({ sideA: '', sideB: '' });
   const [incoming, setIncoming] = useState<{ text: string; name: string } | null>(null);
   const [notice, setNotice] = useState('');
   const [dragging, setDragging] = useState(false);
@@ -93,6 +113,17 @@ export function Reunion(p: ReunionProps) {
   useEffect(() => {
     if (ready) setDateText(heldOn ?? created);
   }, [ready, heldOn, created]);
+
+  useEffect(() => {
+    latest.current = { sideA, sideB };
+  });
+
+  useEffect(
+    () => () => {
+      run.current += 1;
+    },
+    [],
+  );
 
   const setTranscript = (next: string, message: string, previous: string) => {
     doc.set({ transcript: next });
@@ -142,7 +173,7 @@ export function Reunion(p: ReunionProps) {
   };
 
   const applyBrief = (brief: { sideA?: string; sideB?: string }) => {
-    const before = { sideA, sideB };
+    const before = { ...latest.current };
     const patch: { sideA?: string; sideB?: string } = {};
     if (brief.sideA !== undefined) patch.sideA = brief.sideA;
     if (brief.sideB !== undefined) patch.sideB = brief.sideB;
@@ -151,13 +182,30 @@ export function Reunion(p: ReunionProps) {
     p.onToast(which, () => doc.set({ sideA: before.sideA, sideB: before.sideB }));
   };
 
+  const generate = async () => {
+    if (!ready || generating) return;
+    const mine = run.current;
+    setGenerating(true);
+    setGrokIssue(null);
+    try {
+      const brief = await api.requestBrief(p.id, { transcript, sideA, sideB, heldOn: effective });
+      if (run.current !== mine) return;
+      if (!brief.foundA && !brief.foundB) setGrokIssue({ message: 'Grok respondió, pero sin los títulos «Lado A» y «Lado B».', text: brief.text });
+      else applyBrief({ sideA: brief.foundA ? brief.sideA : undefined, sideB: brief.foundB ? brief.sideB : undefined });
+    } catch (error) {
+      if (run.current === mine) setGrokIssue({ message: grokMessage(error) });
+    } finally {
+      if (run.current === mine) setGenerating(false);
+    }
+  };
+
   return (
     <div className="scroll-thin vfade min-h-0 flex-1 overflow-y-auto" style={{ ['--a' as string]: p.folder.color }}>
       <header className="flex items-center gap-2 border-b border-line px-3 pt-[env(safe-area-inset-top)] md:hidden" style={{ minHeight: 56 }}>
         <button type="button" onClick={p.onBack} aria-label={`Volver a ${p.folder.name}`} className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface">
           <IconBack />
         </button>
-        <h1 className="min-w-0 flex-1 truncate text-[20px] font-bold tracking-tight">Reunión</h1>
+        <p className="m-0 min-w-0 flex-1 truncate text-[20px] font-bold tracking-tight">Reunión</p>
         <button type="button" onClick={p.onSearch} aria-label="Buscar" className="grid h-10 w-10 flex-none place-items-center rounded-full hover:bg-surface">
           <IconSearch />
         </button>
@@ -171,9 +219,9 @@ export function Reunion(p: ReunionProps) {
               {p.folder.name}
             </button>
             <span className="ink text-[13px]">Reunión · {clientName}</span>
-            <h2 className="m-0 text-[28px] leading-tight font-bold tracking-[-0.03em] break-words md:text-[36px]">
+            <h1 className="m-0 text-[28px] leading-tight font-bold tracking-[-0.03em] break-words md:text-[36px]">
               <Inline text={title} />
-            </h2>
+            </h1>
             {description && (
               <div className="m-0 text-[15px] leading-snug break-words text-muted">
                 <Rich text={description} />
@@ -198,11 +246,45 @@ export function Reunion(p: ReunionProps) {
                 <IconPencil width={16} height={16} />
                 Editar título
               </button>
-              <button type="button" className="btn-dark gap-2" disabled={!ready} onClick={() => setPrompting(true)}>
+              <button
+                type="button"
+                className="btn-line gap-2"
+                disabled={!ready}
+                onClick={() => {
+                  setPasted('');
+                  setPrompting(true);
+                }}
+              >
                 <IconClipboard width={16} height={16} />
                 Armar prompt para la IA
               </button>
+              <button type="button" className="btn-dark gap-2" disabled={!ready || !p.online || generating || transcript.trim() === ''} aria-busy={generating} onClick={() => void generate()}>
+                {generating ? <IconSync width={16} height={16} className="animate-spin" /> : <IconSpark width={16} height={16} />}
+                {generating ? 'Generando…' : 'Generar con Grok'}
+              </button>
             </div>
+            {generating && (
+              <p role="status" aria-live="polite" className="m-0 text-[13px] text-muted">
+                Grok está leyendo la transcripción. Puede tardar hasta un minuto.
+              </p>
+            )}
+            {grokIssue && (
+              <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+                <span style={{ color: 'var(--danger)' }}>{grokIssue.message}</span>
+                {grokIssue.text && (
+                  <button
+                    type="button"
+                    className="underline underline-offset-2"
+                    onClick={() => {
+                      setPasted(grokIssue.text ?? '');
+                      setPrompting(true);
+                    }}
+                  >
+                    Ver la respuesta
+                  </button>
+                )}
+              </div>
+            )}
             <div role="status" aria-live="polite" className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
               {ready && doc.state !== 'failed' && (
                 <span className="inline-flex items-center gap-1.5">
@@ -359,6 +441,7 @@ export function Reunion(p: ReunionProps) {
           sideA={sideA}
           sideB={sideB}
           online={p.online}
+          initialAnswer={pasted}
           onApply={applyBrief}
           onClose={() => setPrompting(false)}
         />
