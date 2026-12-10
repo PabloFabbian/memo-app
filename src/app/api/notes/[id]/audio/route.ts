@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { asInt, asString, fail, readJson, unlockedSet } from '@/lib/http';
-import { RepoError, removeAudio, renameAudio, saveAudio } from '@/lib/repo';
+import { RepoError, removeAudio, renameAudio, reorderAudios, saveAudio } from '@/lib/repo';
 import { AUDIO_DIRECT_MAX_BYTES } from '@/lib/song';
 
 export const dynamic = 'force-dynamic';
@@ -30,6 +30,12 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   try {
     const id = await noteId(ctx);
     const body = await readJson(req);
+    if (Array.isArray(body.order)) {
+      const order = body.order.map(asInt);
+      if (order.some((n) => n === null)) throw new RepoError('invalid', 'order');
+      const note = await reorderAudios(id, order as number[], await unlockedSet());
+      return NextResponse.json({ note });
+    }
     const audioId = asInt(body.audio);
     const name = asString(body.name);
     if (audioId === null || name === null) throw new RepoError('invalid', 'audio');

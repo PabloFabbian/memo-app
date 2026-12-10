@@ -1,7 +1,7 @@
 import { stripMarks } from './format';
 import { stripUrls } from './text';
 
-const TITLE_MAX = 120;
+export const TITLE_MAX = 120;
 
 const MONTHS = 'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre';
 const DAYS = 'lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo';
@@ -31,4 +31,12 @@ export function eventTitle(body: string): string {
   const clean = /\p{L}/u.test(text) && text.length >= 2 ? text : line;
   const out = (clean || body.trim()).slice(0, TITLE_MAX).trim();
   return out || 'Evento';
+}
+
+export function withoutWhen(line: string): string {
+  const text = line
+    .split(/(https?:\/\/[^\s<>"]+)/i)
+    .map((part, i) => (i % 2 === 1 ? part : WHEN.reduce((acc, pattern) => acc.replace(pattern, ' '), part)))
+    .join('');
+  return text.replace(/[ \t]+/g, ' ').replace(EDGES, '').trim();
 }

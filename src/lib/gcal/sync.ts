@@ -1,15 +1,17 @@
 import { randomBytes } from 'node:crypto';
 import { lockedIds } from '../access';
 import { query, type Row } from '../db';
-import { loadFolders, setSetting } from '../repo';
-import { startOfDay } from '../time';
-import type { GcalAccess, GcalDto, GcalErrorCode, GcalStatusDto, GcalSyncReportDto, GcalTestDto } from '../types';
+import { loadWishes, settleWishes } from '../eventColors';
+import { editedTime } from '../events';
+import { RepoError, loadFolders, setSetting } from '../repo';
+import { addDays, dayKey, startOfDay } from '../time';
+import type { GcalAccess, GcalDto, GcalErrorCode, GcalEventDto, GcalStatusDto, GcalSyncReportDto, GcalTestDto } from '../types';
 import { createClient, errorCode, GcalError, type GcalClient, type GEvent, type GEventInput, type GList } from './client';
 import { isHex } from '../color';
-import { colorOf, DEFAULT_CALENDAR_COLOR } from './colors';
+import { colorOf, DEFAULT_CALENDAR_COLOR, isColorId } from './colors';
 import { readConfig } from './config';
-import { colorIdOf, DEFAULT_MS, durationOf, eventKey, keyToTime, mirrorOf, noteKey, signature, tagOf, toInsert, toTextPatch, toTimePatch, type NoteEvent } from './map';
-import { mirrorEvents, windowOf } from './mirror';
+import { colorIdOf, DEFAULT_MS, durationOf, eventKey, keyToTime, mirrorOf, noteKey, signature, slots, tagOf, toInsert, toTextPatch, toTimePatch, type NoteEvent } from './map';
+import { mirrorEvents, mirrorOne, windowOf } from './mirror';
 
 const PULL_TTL_MS = 50 * 1000;
 const ERROR_BACKOFF_MS = 2 * 60 * 1000;
@@ -42,6 +44,7 @@ export { windowOf };
 export interface PushNote extends NoteEvent {
   updatedAt: Date;
   folderId: number | null;
+  wish?: string | null;
 }
 
 export interface Link {
@@ -49,9 +52,10 @@ export interface Link {
   eventId: string;
   sig: string;
   startKey: string;
+  colorId?: string | null;
 }
 
-export type Op = { kind: 'create'; note: PushNote } | { kind: 'update'; note: PushNote; link: Link; text: boolean; time: boolean } | { kind: 'remove'; link: Link };
+export type Op = { kind: 'create'; note: PushNote } | { kind: 'update'; note: PushNote; link: Link; text: boolean; time: boolean; color?: boolean } | { kind: 'remove'; link: Link };
 
 export type TimeMerge = { action: 'none' } | { action: 'adopt'; key: string } | { action: 'apply'; key: string } | { action: 'push' };
 
@@ -67,7 +71,8 @@ export function planPush(notes: PushNote[], links: Link[], today: Date): Op[] {
     }
     const text = signature(note.body) !== link.sig;
     const time = noteKey(note.at, note.hasTime) !== link.startKey;
-    if (text || time) ops.push({ kind: 'update', note, link, text, time });
+    const color = note.wish !== undefined && note.wish !== (link.colorId ?? null);
+    if (text || time || color) ops.push({ kind: 'update', note, link, text, time, ...(color ? { color } : {}) });
   }
   for (const link of links) if (!alive.has(link.noteId)) ops.push({ kind: 'remove', link });
   return ops;
@@ -152,15 +157,16 @@ const release = () => setSetting(KEY.lease, '0');
 const bumpRev = () => query(`INSERT INTO settings (key, value) VALUES ($1, '1') ON CONFLICT (key) DO UPDATE SET value = (settings.value::bigint + 1)::text`, [KEY.rev]);
 
 async function loadLinks(): Promise<Link[]> {
-  const rows = await query('SELECT note_id, event_id, sig, start_key FROM gcal_links ORDER BY note_id');
-  return rows.map((r) => ({ noteId: Number(r.note_id), eventId: String(r.event_id), sig: String(r.sig), startKey: String(r.start_key) }));
+  const rows = await query('SELECT note_id, event_id, sig, start_key, color_id FROM gcal_links ORDER BY note_id');
+  return rows.map((r) => ({ noteId: Number(r.note_id), eventId: String(r.event_id), sig: String(r.sig), startKey: String(r.start_key), colorId: r.color_id ? String(r.color_id) : null }));
 }
 
-async function saveLink(noteId: number, eventId: string, sig: string, startKey: string): Promise<void> {
+async function saveLink(noteId: number, eventId: string, sig: string, startKey: string, colorId?: string | null): Promise<void> {
   await query(
-    `INSERT INTO gcal_links (note_id, event_id, sig, start_key, synced_at) VALUES ($1, $2, $3, $4, now())
-     ON CONFLICT (note_id) DO UPDATE SET event_id = EXCLUDED.event_id, sig = EXCLUDED.sig, start_key = EXCLUDED.start_key, synced_at = now()`,
-    [noteId, eventId, sig, startKey],
+    `INSERT INTO gcal_links (note_id, event_id, sig, start_key, color_id, synced_at) VALUES ($1, $2, $3, $4, $5, now())
+     ON CONFLICT (note_id) DO UPDATE SET event_id = EXCLUDED.event_id, sig = EXCLUDED.sig, start_key = EXCLUDED.start_key,
+       color_id = CASE WHEN $6::boolean THEN EXCLUDED.color_id ELSE gcal_links.color_id END, synced_at = now()`,
+    [noteId, eventId, sig, startKey, colorId ?? null, colorId !== undefined],
   );
 }
 
@@ -174,6 +180,7 @@ function toPushNote(r: Row): PushNote {
     hasTime: Boolean(r.event_has_time),
     updatedAt: asDate(r.updated_at),
     folderId: r.folder_id === null ? null : Number(r.folder_id),
+    ...(r.has_wish ? { wish: r.wish ? String(r.wish) : null } : {}),
   };
 }
 
@@ -185,9 +192,10 @@ async function openFilter(): Promise<(n: PushNote) => boolean> {
 async function loadNotes(since: Date): Promise<PushNote[]> {
   const open = await openFilter();
   const rows = await query(
-    `SELECT id, body, event_at, event_has_time, updated_at, folder_id FROM notes
-     WHERE event_at IS NOT NULL AND (event_at >= $1 OR id IN (SELECT note_id FROM gcal_links))
-     ORDER BY event_at ASC, id ASC LIMIT ${NOTE_LIMIT}`,
+    `SELECT n.id, n.body, n.event_at, n.event_has_time, n.updated_at, n.folder_id, w.color_id AS wish, (w.note_id IS NOT NULL) AS has_wish
+     FROM notes n LEFT JOIN event_colors w ON w.note_id = n.id
+     WHERE n.event_at IS NOT NULL AND (n.event_at >= $1 OR n.id IN (SELECT note_id FROM gcal_links))
+     ORDER BY n.event_at ASC, n.id ASC LIMIT ${NOTE_LIMIT}`,
     [since],
   );
   return rows.map(toPushNote).filter(open);
@@ -196,7 +204,12 @@ async function loadNotes(since: Date): Promise<PushNote[]> {
 async function notesById(ids: number[]): Promise<Map<number, PushNote>> {
   if (ids.length === 0) return new Map();
   const open = await openFilter();
-  const rows = await query('SELECT id, body, event_at, event_has_time, updated_at, folder_id FROM notes WHERE id = ANY($1::int[]) AND event_at IS NOT NULL', [ids]);
+  const rows = await query(
+    `SELECT n.id, n.body, n.event_at, n.event_has_time, n.updated_at, n.folder_id, w.color_id AS wish, (w.note_id IS NOT NULL) AS has_wish
+     FROM notes n LEFT JOIN event_colors w ON w.note_id = n.id
+     WHERE n.id = ANY($1::int[]) AND n.event_at IS NOT NULL`,
+    [ids],
+  );
   return new Map(rows.map(toPushNote).filter(open).map((n) => [n.id, n]));
 }
 
@@ -380,8 +393,8 @@ async function runPull(client: GcalClient, now: Date, instance: string, mode: { 
 }
 
 async function recreate(client: GcalClient, note: PushNote, instance: string): Promise<void> {
-  const event = await client.insert(toInsert(note, instance));
-  await saveLink(note.id, event.id, signature(note.body), noteKey(note.at, note.hasTime));
+  const event = await client.insert(toInsert(note, instance, note.wish));
+  await saveLink(note.id, event.id, signature(note.body), noteKey(note.at, note.hasTime), note.wish);
 }
 
 async function apply(client: GcalClient, op: Op, instance: string, report: SyncReport): Promise<void> {
@@ -424,12 +437,13 @@ async function apply(client: GcalClient, op: Op, instance: string, report: SyncR
     }
   }
   if (op.text) Object.assign(patch, toTextPatch(note));
+  if (op.color) patch.colorId = note.wish ?? null;
   if (Object.keys(patch).length > 0 && !(await client.patch(link.eventId, patch))) {
     await recreate(client, note, instance);
     report.created += 1;
     return;
   }
-  await saveLink(note.id, link.eventId, signature(note.body), key);
+  await saveLink(note.id, link.eventId, signature(note.body), key, op.color ? (note.wish ?? null) : undefined);
   report.updated += 1;
 }
 
@@ -467,6 +481,7 @@ export async function sync(options: SyncOptions = {}): Promise<SyncReport> {
     if (stale) await runPull(client, now, instance, { mirror: state.pull, reconcile: state.push }, report);
     if (state.push) {
       const finished = await runPush(client, now, instance, deadline, report);
+      await settleWishes();
       if (!finished && !state.more) await setSetting(KEY.more, '1');
       if (finished && state.more) await forget(KEY.more);
     }
@@ -543,15 +558,75 @@ export async function calendarColor(): Promise<string> {
   return isHex(value) ? value.toUpperCase() : DEFAULT_CALENDAR_COLOR;
 }
 
-async function linkColors(fallback: string): Promise<Record<string, string>> {
-  const rows = await query('SELECT note_id, color_id FROM gcal_links');
+async function noteColors(push: boolean, fallback: string): Promise<Record<string, string>> {
   const colors: Record<string, string> = {};
-  for (const r of rows) colors[String(r.note_id)] = colorOf(r.color_id ? String(r.color_id) : null, fallback);
+  if (push) {
+    const rows = await query('SELECT note_id, color_id FROM gcal_links');
+    for (const r of rows) colors[String(r.note_id)] = colorOf(r.color_id ? String(r.color_id) : null, fallback);
+  }
+  for (const [id, wish] of await loadWishes()) {
+    if (wish === null) delete colors[String(id)];
+    else colors[String(id)] = colorOf(wish, fallback);
+  }
   return colors;
 }
 
 export async function overview(now: Date = new Date()): Promise<GcalDto> {
   const [current, color] = await Promise.all([status(now), calendarColor()]);
-  const [events, noteColors] = await Promise.all([current.pull ? mirrorEvents(now, color) : Promise.resolve([]), current.push ? linkColors(color) : Promise.resolve({})]);
-  return { status: current, events, calendarColor: color, noteColors };
+  const [events, colors] = await Promise.all([current.pull ? mirrorEvents(now, color) : Promise.resolve([]), noteColors(current.push, color)]);
+  return { status: current, events, calendarColor: color, noteColors: colors };
+}
+
+export interface MirrorEdit {
+  title?: string;
+  date?: string;
+  time?: string | null;
+  color?: string | null;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MIRROR_TITLE_MAX = 200;
+
+export async function editMirror(id: string, edit: MirrorEdit, options: { client?: GcalClient } = {}): Promise<GcalEventDto> {
+  const config = readConfig();
+  const state = await readState();
+  if (!config.ok || !state.push || (state.access !== 'owner' && state.access !== 'writer')) throw new RepoError('invalid', 'read only');
+  const rows = await query('SELECT start_at, end_at, all_day FROM gcal_events WHERE id = $1', [id]);
+  if (!rows[0]) throw new RepoError('not_found', 'event');
+  const title = edit.title === undefined ? undefined : edit.title.replace(/\s+/g, ' ').trim().slice(0, MIRROR_TITLE_MAX);
+  if (title === '') throw new RepoError('invalid', 'title');
+  if (edit.color !== undefined && edit.color !== null && !isColorId(edit.color)) throw new RepoError('invalid', 'color');
+  const start = asDate(rows[0].start_at);
+  const end = rows[0].end_at ? asDate(rows[0].end_at) : null;
+  const allDay = Boolean(rows[0].all_day);
+  const patch: GEventInput = {};
+  if (title !== undefined) patch.summary = title;
+  if (edit.color !== undefined) patch.colorId = edit.color;
+  if (edit.date !== undefined || edit.time !== undefined) {
+    const when = editedTime(start.toISOString(), !allDay, edit);
+    if (!when) throw new RepoError('invalid', 'when');
+    if (when.hasTime) {
+      const span = !allDay && end ? end.getTime() - start.getTime() : DEFAULT_MS;
+      Object.assign(patch, slots(when.at, true, span > 0 ? span : DEFAULT_MS, true));
+    } else {
+      const days = allDay && end ? Math.max(1, Math.round((end.getTime() - start.getTime()) / DAY_MS)) : 1;
+      const base = slots(when.at, false, DEFAULT_MS, true);
+      patch.start = base.start;
+      patch.end = { ...base.end, date: dayKey(addDays(when.at, days)) };
+    }
+  }
+  try {
+    const event = await (options.client ?? createClient(config.config)).patch(id, patch);
+    if (!event) {
+      await query('DELETE FROM gcal_events WHERE id = $1', [id]);
+      throw new RepoError('not_found', 'event');
+    }
+    await storeMirror([event], await ensureInstance(state), false);
+  } catch (e) {
+    if (e instanceof GcalError) throw new RepoError('unreachable', errorCode(e));
+    throw e;
+  }
+  const saved = await mirrorOne(id, await calendarColor());
+  if (!saved) throw new RepoError('not_found', 'event');
+  return saved;
 }

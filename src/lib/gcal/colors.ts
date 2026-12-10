@@ -27,3 +27,9 @@ export const isColorId = (value: unknown): value is string => typeof value === '
 export function colorOf(colorId: string | null | undefined, fallback: string): string {
   return (colorId ? BY_ID.get(colorId)?.hex : undefined) ?? fallback;
 }
+
+export function idOfColor(hex: string, fallback: string): string | null {
+  const wanted = hex.toLowerCase();
+  if (wanted === fallback.toLowerCase()) return null;
+  return PALETTE.find((c) => c.hex.toLowerCase() === wanted)?.id ?? null;
+}

@@ -1,16 +1,17 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { inkOn } from '@/lib/color';
+import type { EventEdit } from '@/lib/events';
 import { eventTitle } from '@/lib/eventTitle';
 import { stripMarks } from '@/lib/format';
 import { noteAnchor } from '@/lib/links';
 import { AUDIO_ACCEPT } from '@/lib/audioFile';
 import { audioCount, audioLabel, audioUrl } from '@/lib/audios';
-import { chordCells, chordRows, isSongOrder, SONG_ORDER_DEFAULT, SONG_ORDERS, songOfNote, songTitle, sortSongs, type SongFields, type SongOrder } from '@/lib/song';
+import { chordCells, chordRows, isSongOrder, neighbour, SONG_ORDER_DEFAULT, SONG_ORDERS, songOfNote, songTitle, sortSongs, swipeOf, type SongFields, type SongOrder, type SwipeDirection } from '@/lib/song';
 import { normalize } from '@/lib/text';
 import { eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
-import type { FolderDto, GcalDto, NoteDto } from '@/lib/types';
+import type { FolderDto, GcalDto, GcalEventDto, NoteDto } from '@/lib/types';
 import { BarrasPanel } from './Barras';
 import { DateTile } from './DateTile';
 import { EventDialog } from './EventDialog';
@@ -76,6 +77,8 @@ export interface FolderViewProps {
   onOpenKey: (key: string) => void;
   onMove: (note: NoteDto, folderId: number | null) => void;
   onEdit: (note: NoteDto) => void;
+  onEditEvent: (note: NoteDto, edit: EventEdit) => void;
+  onEditGoogle: (event: GcalEventDto, edit: EventEdit) => void;
   onDelete: (note: NoteDto) => void;
   onNewSong: () => void;
   onImportAudio: (files: File[]) => void;
@@ -618,9 +621,38 @@ function useRoom(): [RefObject<HTMLDivElement | null>, number] {
   return [ref, room];
 }
 
+const SWIPE_SKIP = 'input, textarea, select, audio, [data-noswipe]';
+const SWIPE_VERTICAL = 24;
+
+function useSwipe(onSwipe: (direction: SwipeDirection) => void) {
+  const start = useRef<{ x: number; y: number; at: number; id: number } | null>(null);
+  return {
+    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
+      const blocked = e.pointerType !== 'touch' || !e.isPrimary || (e.target instanceof Element && e.target.closest(SWIPE_SKIP) !== null);
+      start.current = blocked ? null : { x: e.clientX, y: e.clientY, at: e.timeStamp, id: e.pointerId };
+    },
+    onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
+      const from = start.current;
+      if (!from || e.pointerId !== from.id) return;
+      const dy = Math.abs(e.clientY - from.y);
+      if (dy > SWIPE_VERTICAL && dy > Math.abs(e.clientX - from.x)) start.current = null;
+    },
+    onPointerUp: (e: ReactPointerEvent<HTMLElement>) => {
+      const from = start.current;
+      start.current = null;
+      if (!from || e.pointerId !== from.id) return;
+      const direction = swipeOf(e.clientX - from.x, e.clientY - from.y, e.timeStamp - from.at);
+      if (direction) onSwipe(direction);
+    },
+    onPointerCancel: () => {
+      start.current = null;
+    },
+  };
+}
+
 const CHORD_COLUMNS = 'grid-cols-[minmax(0,1fr)_6rem] @md/song:grid-cols-[minmax(0,1fr)_9.5rem] @xl/song:grid-cols-[minmax(0,1fr)_13rem] @2xl/song:grid-cols-[minmax(0,1fr)_16rem]';
 
-function SongDetail({ song, online, onEdit, onRate }: { song: Song; online: boolean; onEdit: () => void; onRate: (rating: number) => void }) {
+function SongDetail({ song, online, enter, onEdit, onRate }: { song: Song; online: boolean; enter: SwipeDirection | null; onEdit: () => void; onRate: (rating: number) => void }) {
   const { note, fields } = song;
   const { audios } = note;
   const [picked, setPicked] = useState<number | null>(null);
@@ -649,7 +681,7 @@ function SongDetail({ song, online, onEdit, onRate }: { song: Song; online: bool
   const tags = [tonic ? `Tono ${tonic}` : null, fields.fret ? `Traste ${fields.fret}` : capo ? `Capo ${capo}` : null, bpm ? `${bpm} bpm` : null].filter((t): t is string => t !== null);
 
   return (
-    <div ref={root} className="@container/song flex min-w-0 flex-col gap-5" style={room > 0 ? { ['--room' as string]: `${room}px` } : undefined}>
+    <div ref={root} data-enter={enter ?? undefined} className="@container/song flex min-w-0 flex-col gap-5" style={room > 0 ? { ['--room' as string]: `${room}px` } : undefined}>
       <section className="flex flex-col gap-4 rounded-[var(--r)] border border-line p-5 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1.5">
@@ -716,7 +748,7 @@ function SongDetail({ song, online, onEdit, onRate }: { song: Song; online: bool
           <div className="min-w-0">
             <section
               aria-label="Acordes"
-              className="scroll-thin sticky top-3 flex max-h-[calc(var(--room,100dvh)-6rem)] flex-col gap-2 overflow-y-auto rounded-[var(--r)] border border-line p-2 @md/song:gap-2.5 @md/song:p-3 @xl/song:p-4 @2xl/song:top-6 @2xl/song:gap-3 @2xl/song:p-5"
+              className="scroll-thin sticky top-3 flex max-h-[calc(var(--room,100dvh)-6rem)] flex-col gap-2 overflow-y-auto rounded-[var(--r)] border border-line p-2 pointer-coarse:touch-pan-y pointer-coarse:touch-pinch-zoom @md/song:gap-2.5 @md/song:p-3 @xl/song:p-4 @2xl/song:top-6 @2xl/song:gap-3 @2xl/song:p-5"
             >
               <h2 className="text-[14px] leading-tight font-bold tracking-tight @2xl/song:text-[17px]">Acordes</h2>
               <div className="flex flex-col gap-3 @md/song:gap-2.5 @2xl/song:gap-2">
@@ -756,7 +788,9 @@ export function MusicaView(p: FolderViewProps) {
   const [selected, setSelected] = useState<number | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
   const asked = useRef(-1);
+  const [enter, setEnter] = useState<SwipeDirection | null>(null);
   const active = songs.find((s) => s.note.id === selected) ?? songs[0] ?? null;
   const topId = songs[0]?.note.id ?? null;
   const previousTop = useRef(topId);
@@ -804,6 +838,31 @@ export function MusicaView(p: FolderViewProps) {
     }
   }, [topId]);
 
+  const reveal = (id: number) => {
+    const nav = list.current;
+    const row = nav?.querySelector<HTMLElement>(`[data-song="${id}"]`);
+    if (!nav || !row) return;
+    const box = nav.getBoundingClientRect();
+    const at = row.getBoundingClientRect();
+    if (at.top < box.top) nav.scrollTop -= box.top - at.top + 8;
+    else if (at.bottom > box.bottom) nav.scrollTop += at.bottom - box.bottom + 8;
+  };
+
+  const go = (direction: SwipeDirection) => {
+    const target = neighbour(
+      visible.map((s) => ({ id: s.note.id })),
+      active?.note.id ?? null,
+      direction,
+    );
+    if (!target) return;
+    setEnter(direction);
+    setSelected(target.id);
+    reveal(target.id);
+    const pane = detail.current;
+    if (pane && pane.getBoundingClientRect().top < 0) pane.scrollIntoView({ block: 'start' });
+  };
+
+  const swipe = useSwipe(go);
   const recorded = songs.filter((s) => s.note.hasAudio).length;
 
   const chooseAudio = () => {
@@ -882,7 +941,16 @@ export function MusicaView(p: FolderViewProps) {
                 const hit = needle ? lyricHit(s, needle) : null;
                 return (
                   <SwipeRow key={s.note.clientId} onEdit={() => p.onEdit(s.note)} onDelete={() => p.onDelete(s.note)}>
-                    <button type="button" aria-current={on} onClick={() => setSelected(s.note.id)} className={`flex w-full flex-col gap-0.5 rounded-[var(--rc)] px-3.5 py-3 text-left ${on ? 'tint' : 'hover:bg-surface'}`}>
+                    <button
+                      type="button"
+                      data-song={s.note.id}
+                      aria-current={on}
+                      onClick={() => {
+                        setEnter(null);
+                        setSelected(s.note.id);
+                      }}
+                      className={`flex w-full flex-col gap-0.5 rounded-[var(--rc)] px-3.5 py-3 text-left ${on ? 'tint' : 'hover:bg-surface'}`}
+                    >
                       <span className="flex items-baseline justify-between gap-2">
                         <span className={`min-w-0 truncate text-[16px] ${on ? 'font-bold' : 'font-medium'}`}>{s.title}</span>
                         {s.rating > 0 && (
@@ -901,7 +969,9 @@ export function MusicaView(p: FolderViewProps) {
             </nav>
 
             {active ? (
-              <SongDetail key={active.note.id} song={active} online={p.online} onEdit={() => p.onEdit(active.note)} onRate={(rating) => p.onPatch(active.note, { song: { ...active.fields, rating } })} />
+              <div ref={detail} className="min-w-0 pointer-coarse:touch-pan-y pointer-coarse:touch-pinch-zoom" {...swipe}>
+                <SongDetail key={active.note.id} song={active} online={p.online} enter={enter} onEdit={() => p.onEdit(active.note)} onRate={(rating) => p.onPatch(active.note, { song: { ...active.fields, rating } })} />
+              </div>
             ) : (
               <Empty loading={p.loading} text="Elegí o creá una canción." />
             )}

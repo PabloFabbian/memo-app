@@ -1,5 +1,6 @@
+import { eventTitle, TITLE_MAX, withoutWhen } from './eventTitle';
 import { stripMarks } from './format';
-import { normalize } from './text';
+import { extractUrls, normalize } from './text';
 import { addDays, fromLocal, startOfDay, toLocal } from './time';
 
 export interface ParsedEvent {
@@ -37,7 +38,7 @@ function valid(hh: number, mm: number) {
   return hh < 24 && mm < 60 ? { hh, mm } : null;
 }
 
-function validDate(y: number, m: number, d: number): boolean {
+export function validDate(y: number, m: number, d: number): boolean {
   if (m < 1 || m > 12 || d < 1 || d > 31) return false;
   const t = new Date(Date.UTC(y, m - 1, d));
   return t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
@@ -123,4 +124,65 @@ export function parseEvent(text: string, now: Date): ParsedEvent | null {
   if (!explicit && at.getTime() < startOfDay(now).getTime()) return null;
 
   return { at, hasTime: Boolean(time) };
+}
+
+const two = (n: number) => String(n).padStart(2, '0');
+const DAY_INPUT = /^(\d{4})-(\d{2})-(\d{2})$/;
+const TIME_INPUT = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export interface EventInput {
+  title?: string;
+  date?: string;
+  time?: string | null;
+}
+
+export interface EventEdit extends EventInput {
+  color?: string | null;
+}
+
+export function editedTime(startIso: string, hasTime: boolean, input: Pick<EventInput, 'date' | 'time'>): { at: Date; hasTime: boolean } | null {
+  const was = new Date(startIso);
+  if (Number.isNaN(was.getTime())) return null;
+  if (input.date === undefined && input.time === undefined) return { at: was, hasTime };
+  const p = toLocal(was);
+  const day = DAY_INPUT.exec(input.date ?? `${p.y}-${two(p.m)}-${two(p.d)}`);
+  if (!day || !validDate(Number(day[1]), Number(day[2]), Number(day[3]))) return null;
+  const clock = input.time === undefined ? (hasTime ? `${two(p.hh)}:${two(p.mm)}` : '') : (input.time ?? '');
+  const hm = clock === '' ? null : TIME_INPUT.exec(clock);
+  if (clock !== '' && !hm) return null;
+  return { at: fromLocal(Number(day[1]), Number(day[2]), Number(day[3]), hm ? Number(hm[1]) : 0, hm ? Number(hm[2]) : 0), hasTime: hm !== null };
+}
+
+export function eventStamp(at: Date, hasTime: boolean): string {
+  const p = toLocal(at);
+  return `${two(p.d)}/${two(p.m)}/${p.y}${hasTime ? ` ${two(p.hh)}:${two(p.mm)}` : ''}`;
+}
+
+export function rewriteEvent(body: string, edit: { title: string; at: Date; hasTime: boolean }): string {
+  const lines = body.split('\n');
+  const index = Math.max(0, lines.findIndex((l) => l.trim() !== ''));
+  const old = lines[index] ?? '';
+  const title = edit.title.replace(/\s+/g, ' ').trim();
+  const head = title === '' || title === eventTitle(old) ? withoutWhen(old) : [withoutWhen(title) || title, ...extractUrls(old)].join(' ');
+  lines[index] = [head, eventStamp(edit.at, edit.hasTime)].filter(Boolean).join(' ');
+  return lines.join('\n');
+}
+
+export interface EditedEvent {
+  body: string;
+  at: Date;
+  hasTime: boolean;
+  moved: boolean;
+  renamed: boolean;
+}
+
+export function editedEvent(current: { body: string; eventAt: string; eventHasTime: boolean }, input: EventInput): EditedEvent | null {
+  const when = editedTime(current.eventAt, current.eventHasTime, input);
+  if (!when) return null;
+  const was = eventTitle(current.body);
+  const title = input.title === undefined ? was : input.title.replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX);
+  if (!title) return null;
+  const moved = when.at.getTime() !== new Date(current.eventAt).getTime() || when.hasTime !== current.eventHasTime;
+  const renamed = title !== was;
+  return { body: moved || renamed ? rewriteEvent(current.body, { title, at: when.at, hasTime: when.hasTime }) : current.body, ...when, moved, renamed };
 }

@@ -1,7 +1,8 @@
 import { AUDIO_DIRECT_MAX_BYTES, AUDIO_PART_BYTES, type SongFields } from '../song';
 import type { ExpenseInput, GastosDto } from '../gastos';
 import type { BriefDto, DocBrief, DocDto, DocPatch, DocSummary, PromptTemplateDto } from '../proyectos';
-import type { CreateResult, EntriesDto, EntryDto, GcalDto, GcalSyncDto, GcalTestDto, LinkDto, MetricDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto, TodayDto } from '../types';
+import type { EventEdit } from '../events';
+import type { CreateResult, EntriesDto, EntryDto, GcalDto, GcalEventDto, GcalSyncDto, GcalTestDto, LinkDto, MetricDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto, TodayDto } from '../types';
 
 export class ApiError extends Error {
   constructor(
@@ -80,6 +81,12 @@ export const postNote = (item: { clientId: string; body: string; folderId: numbe
 
 export const patchNote = (id: number, patch: Record<string, unknown>) =>
   request<{ note: NoteDto }>(`/api/notes/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }).then((r) => r.note);
+
+export const editEvent = (id: number, edit: EventEdit) =>
+  request<{ note: NoteDto }>(`/api/notes/${id}/event`, { method: 'PATCH', body: JSON.stringify(edit) }).then((r) => r.note);
+
+export const editGoogleEvent = (id: string, edit: EventEdit) =>
+  request<{ event: GcalEventDto }>(`/api/gcal/events/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(edit) }).then((r) => r.event);
 
 export const removeNote = (id: number) => request<{ ok: true }>(`/api/notes/${id}`, { method: 'DELETE' });
 
@@ -228,6 +235,9 @@ export async function putEntryImage(id: number, blob: Blob): Promise<EntryDto> {
 
 export const renameAudio = (id: number, audioId: number, name: string) =>
   request<{ note: NoteDto }>(`/api/notes/${id}/audio`, { method: 'PATCH', body: JSON.stringify({ audio: audioId, name }) }).then((r) => r.note);
+
+export const reorderAudios = (id: number, order: number[]) =>
+  request<{ note: NoteDto }>(`/api/notes/${id}/audio`, { method: 'PATCH', body: JSON.stringify({ order }) }).then((r) => r.note);
 
 export const deleteAudio = (id: number, audioId: number) => request<{ note: NoteDto }>(`/api/notes/${id}/audio?a=${audioId}`, { method: 'DELETE' }).then((r) => r.note);
 

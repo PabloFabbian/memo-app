@@ -87,7 +87,7 @@ describe('picks of the day', () => {
     expect(h.today.picks.length).toBeGreaterThan(0);
   });
 
-  it('starts a fresh day empty and keeps yesterday in the history', async () => {
+  it('starts a fresh day with the pending picks and keeps yesterday in the history', async () => {
     const a = await goal(diarios, 'Dia uno A');
     const b = await goal(diarios, 'Dia uno B');
     const d1 = new Date('2026-12-10T15:00:00Z');
@@ -95,7 +95,11 @@ describe('picks of the day', () => {
     await repo.pickGoal(b.id, none, d1);
     await repo.updateNote(a.id, { done: true, now: d1, unlocked: none });
     const nextDay = new Date('2026-12-11T15:00:00Z');
-    expect((await repo.todayPicks(none, nextDay)).picks).toEqual([]);
+    const carried = (await repo.todayPicks(none, nextDay)).picks;
+    const ids = carried.map((p) => p.note.id);
+    expect(ids).toContain(b.id);
+    expect(ids).not.toContain(a.id);
+    expect(carried.every((p) => p.doneAt === null)).toBe(true);
     const data = await repo.objetivos(none, nextDay);
     const entry = data.history.find((d) => d.day === '2026-12-10');
     expect(entry).toBeDefined();
@@ -126,12 +130,12 @@ describe('picks of the day', () => {
     await repo.updateNote(a.id, { done: true, now: day, unlocked: none });
     await repo.deleteNote(a.id, none);
     const data = await repo.objetivos(none, new Date('2026-12-15T15:00:00Z'));
-    expect(data.history.find((d) => d.day === '2026-11-25')?.items[0].body).toBe('Efímero');
+    expect(data.history.find((d) => d.day === '2026-11-25')?.items.map((i) => i.body)).toContain('Efímero');
     expect((await repo.todayPicks(none, day)).picks.some((p) => p.note.id === a.id)).toBe(false);
   });
 
   it('caps the picks of one day', async () => {
-    const day = new Date('2026-12-20T15:00:00Z');
+    const day = new Date('2026-10-01T15:00:00Z');
     const made = [];
     for (let i = 0; i < 12; i += 1) made.push(await goal(diarios, `cap ${i}`));
     for (const n of made) await repo.pickGoal(n.id, none, day);
@@ -145,7 +149,7 @@ describe('picks of the day', () => {
     expect(label === undefined || label === 'Ayer').toBe(true);
   });
 
-  it('takes today picks out of the home lists and returns them the next day', async () => {
+  it('takes today picks out of the home lists and keeps the pending ones in the panel the next day', async () => {
     const day = new Date('2026-12-28T15:00:00Z');
     const before = await repo.homeSummary(none, day);
     const list = (h: typeof before) => h.lists.find((l) => l.key === 'objetivos.materiales')!;
@@ -158,8 +162,9 @@ describe('picks of the day', () => {
     expect(list(during).items.some((x) => x.id === n.id)).toBe(false);
     expect(during.today.picks.some((p) => p.note.id === n.id)).toBe(true);
     const next = await repo.homeSummary(none, new Date('2026-12-29T15:00:00Z'));
-    expect(list(next).total).toBe(total);
-    expect(list(next).items.some((x) => x.id === n.id)).toBe(true);
+    expect(list(next).total).toBe(total - 1);
+    expect(list(next).items.some((x) => x.id === n.id)).toBe(false);
+    expect(next.today.picks.some((p) => p.note.id === n.id)).toBe(true);
   });
 
   it('puts an unpicked goal back in its list', async () => {

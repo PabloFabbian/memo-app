@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AUDIO_ACCEPT, audioTypeOf, titleFromFileName } from '@/lib/audioFile';
-import { AUDIO_MAX_COUNT, AUDIO_NAME_MAX, audioLabel, audioUrl, cleanAudioName } from '@/lib/audios';
+import { AUDIO_MAX_COUNT, AUDIO_NAME_MAX, audioLabel, audioUrl, cleanAudioName, isMainAudio } from '@/lib/audios';
 import * as api from '@/lib/client/api';
 import { ApiError, NetworkError } from '@/lib/client/api';
 import { audioFailure, durationOf, megabytes } from '@/lib/client/audio';
@@ -14,8 +14,9 @@ import { AUDIO_MAX_BYTES, AUDIO_MAX_LABEL, SONG_FRET_MAX, cleanSong, isEmptySong
 import { extractUrls } from '@/lib/text';
 import { formatDuration } from '@/lib/time';
 import type { NoteDto } from '@/lib/types';
+import { AutoGrow } from './AutoGrow';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
-import { IconMic, IconStop, IconTrash, IconUpload } from './icons';
+import { IconChevron, IconMic, IconStop, IconTrash, IconUpload } from './icons';
 import { LinkPreviewCard } from './LinkPreviewCard';
 import { PlayBar, PlayButton, useSongPlayer } from './SongPlayer';
 import { Stars } from './Stars';
@@ -145,12 +146,33 @@ const isKept = (item: AudioItem) => item.kind === 'new' || !item.removed;
 
 const renamed = (item: AudioItem) => item.kind === 'saved' && !item.removed && cleanAudioName(item.name) !== item.original;
 
+function hoist(list: AudioItem[], keys: string[]): AudioItem[] {
+  const moving = list.filter((item) => keys.includes(item.key) && isKept(item) && isMainAudio(item.name));
+  return moving.length === 0 ? list : [...moving, ...list.filter((item) => !moving.includes(item))];
+}
+
+function shift(list: AudioItem[], key: string, direction: -1 | 1): AudioItem[] {
+  const from = list.findIndex((item) => item.key === key);
+  if (from < 0) return list;
+  let to = from + direction;
+  while (to >= 0 && to < list.length && !isKept(list[to])) to += direction;
+  if (to < 0 || to >= list.length) return list;
+  const next = [...list];
+  [next[from], next[to]] = [next[to], next[from]];
+  return next;
+}
+
 function AudioRow({
   item,
   position,
   src,
   disabled,
+  ordering,
+  canUp,
+  canDown,
   onRename,
+  onSettle,
+  onMove,
   onRemove,
   onRestore,
 }: {
@@ -158,7 +180,12 @@ function AudioRow({
   position: number;
   src: string;
   disabled: boolean;
+  ordering: boolean;
+  canUp: boolean;
+  canDown: boolean;
   onRename: (name: string) => void;
+  onSettle: () => void;
+  onMove: (direction: -1 | 1) => void;
   onRemove: () => void;
   onRestore: () => void;
 }) {
@@ -182,7 +209,7 @@ function AudioRow({
     .join(' · ');
 
   return (
-    <li className="flex flex-col gap-2 rounded-[var(--r)] border border-line p-3">
+    <li data-audio={item.key} className="flex flex-col gap-2 rounded-[var(--r)] border border-line p-3">
       <div className="flex items-center gap-2.5">
         <PlayButton player={player} seconds={item.seconds} label={label} />
         <input
@@ -194,6 +221,7 @@ function AudioRow({
           aria-label={`Nombre del audio ${position + 1}`}
           placeholder={`Audio ${position + 1}`}
           onChange={(e) => onRename(e.target.value)}
+          onBlur={onSettle}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;
             e.preventDefault();
@@ -214,7 +242,35 @@ function AudioRow({
       </div>
       <audio {...player.audioProps} aria-label={label} />
       <PlayBar player={player} label={label} />
-      {meta && <span className="text-[12px] text-faint">{meta}</span>}
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 truncate text-[12px] text-faint">{meta}</span>
+        {ordering && (
+          <span role="group" aria-label={`Orden de ${label}`} className="-my-1 flex flex-none gap-1">
+            <button
+              type="button"
+              data-move="up"
+              aria-label={`Subir ${label}`}
+              title="Subir"
+              disabled={disabled || !canUp}
+              onClick={() => onMove(-1)}
+              className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface hover:text-fg disabled:opacity-30"
+            >
+              <IconChevron width={18} height={18} className="-rotate-90" />
+            </button>
+            <button
+              type="button"
+              data-move="down"
+              aria-label={`Bajar ${label}`}
+              title="Bajar"
+              disabled={disabled || !canDown}
+              onClick={() => onMove(1)}
+              className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface hover:text-fg disabled:opacity-30"
+            >
+              <IconChevron width={18} height={18} className="rotate-90" />
+            </button>
+          </span>
+        )}
+      </div>
     </li>
   );
 }
@@ -223,16 +279,22 @@ function AudioField({
   note,
   items,
   disabled,
+  status,
   onAdd,
   onRename,
+  onSettle,
+  onMove,
   onRemove,
   onRestore,
 }: {
   note: NoteDto | null;
   items: AudioItem[];
   disabled: boolean;
+  status: string;
   onAdd: (added: FreshAudio[]) => void;
   onRename: (key: string, name: string) => void;
+  onSettle: (key: string) => void;
+  onMove: (key: string, direction: -1 | 1) => void;
   onRemove: (key: string) => void;
   onRestore: (key: string) => void;
 }) {
@@ -244,7 +306,8 @@ function AudioField({
   const opening = useRef(false);
   const alive = useRef(true);
   const counter = useRef(0);
-  const kept = items.filter(isKept).length;
+  const keptItems = items.filter(isKept);
+  const kept = keptItems.length;
   const room = AUDIO_MAX_COUNT - kept;
 
   useEffect(() => {
@@ -369,6 +432,7 @@ function AudioField({
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {items.map((item) => {
             if (isKept(item)) position += 1;
+            const at = keptItems.indexOf(item);
             return (
               <AudioRow
                 key={item.key}
@@ -376,7 +440,12 @@ function AudioField({
                 position={Math.max(position, 0)}
                 src={item.kind === 'new' || !note ? (item.kind === 'new' ? item.url : '') : audioUrl(note.id, item.id, note.updatedAt)}
                 disabled={disabled}
+                ordering={kept > 1}
+                canUp={at > 0}
+                canDown={at >= 0 && at < kept - 1}
                 onRename={(name) => onRename(item.key, name)}
+                onSettle={() => onSettle(item.key)}
+                onMove={(direction) => onMove(item.key, direction)}
                 onRemove={() => onRemove(item.key)}
                 onRestore={() => onRestore(item.key)}
               />
@@ -410,6 +479,9 @@ function AudioField({
           </div>
         </>
       )}
+      <span role="status" className="sr-only">
+        {status}
+      </span>
       {error && (
         <p role="alert" className="m-0 text-[13px] font-medium" style={{ color: 'var(--danger)' }}>
           {error}
@@ -436,8 +508,10 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
   const [sent, setSent] = useState(0);
   const [stage, setStage] = useState<{ at: number; of: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState('');
   const latest = useRef(audios);
   latest.current = audios;
+  const refocus = useRef<{ key: string; move: 'up' | 'down' } | null>(null);
 
   useEffect(
     () => () => {
@@ -446,13 +520,40 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
     [],
   );
 
+  useEffect(() => {
+    const target = refocus.current;
+    if (!target) return;
+    refocus.current = null;
+    const row = document.querySelector<HTMLElement>(`[data-audio="${target.key}"]`);
+    const same = row?.querySelector<HTMLButtonElement>(`[data-move="${target.move}"]`);
+    const other = row?.querySelector<HTMLButtonElement>(`[data-move="${target.move === 'up' ? 'down' : 'up'}"]`);
+    (same && !same.disabled ? same : other)?.focus();
+  }, [audios]);
+
   const draft = cleanSong({ title, lyrics, chords, rating, fret });
-  const audioChanged = audios.some((item) => item.kind === 'new' || item.removed || renamed(item));
+  const keptIds = audios.filter((item): item is SavedAudio => item.kind === 'saved' && !item.removed).map((item) => item.id);
+  const reordered = keptIds.join(',') !== (note?.audios ?? []).map((a) => a.id).filter((id) => keptIds.includes(id)).join(',');
+  const audioChanged = reordered || audios.some((item) => item.kind === 'new' || item.removed || renamed(item));
   const fieldsChanged = !note || draft.title !== initial.title || draft.lyrics !== initial.lyrics || draft.chords !== initial.chords || (draft.rating ?? 0) !== (initial.rating ?? 0) || (draft.fret ?? 0) !== (initial.fret ?? 0);
   const changed = fieldsChanged || audioChanged;
   const ready = online && !busy && !isEmptySong(draft) && changed;
 
-  const addAudios = (added: FreshAudio[]) => setAudios((list) => [...list, ...added]);
+  const addAudios = (added: FreshAudio[]) => setAudios((list) => hoist([...list, ...added], added.map((item) => item.key)));
+  const settleAudio = (key: string) =>
+    setAudios((list) => {
+      const item = list.find((x) => x.key === key);
+      return !item || (item.kind === 'saved' && !renamed(item)) ? list : hoist(list, [key]);
+    });
+  const moveAudio = (key: string, direction: -1 | 1) => {
+    const kept = audios.filter(isKept);
+    const at = kept.findIndex((item) => item.key === key);
+    const to = at + direction;
+    if (at < 0 || to < 0 || to >= kept.length) return;
+    const label = audioLabel({ name: cleanAudioName(kept[at].name) }, at);
+    refocus.current = { key, move: direction < 0 ? 'up' : 'down' };
+    setStatus(`«${label}» pasó al lugar ${to + 1} de ${kept.length}.`);
+    setAudios((list) => shift(list, key, direction));
+  };
   const renameAudio = (key: string, name: string) => setAudios((list) => list.map((item) => (item.key === key ? { ...item, name } : item)));
   const restoreAudio = (key: string) => setAudios((list) => list.map((item) => (item.key === key && item.kind === 'saved' ? { ...item, removed: false } : item)));
   const removeAudio = (key: string) => {
@@ -481,6 +582,7 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
     }
     const created = !note;
     const uploads = audios.filter((item): item is FreshAudio => item.kind === 'new');
+    const uploaded = new Map<string, number>();
     try {
       for (const item of audios) if (item.kind === 'saved' && item.removed) saved = await api.deleteAudio(saved.id, item.id);
       for (const item of audios) if (item.kind === 'saved' && renamed(item)) saved = await api.renameAudio(saved.id, item.id, cleanAudioName(item.name));
@@ -488,7 +590,13 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
         setStage({ at: index + 1, of: uploads.length });
         setSent(0);
         saved = await api.putAudio(saved.id, item.blob, item.seconds, cleanAudioName(item.name), setSent);
+        uploaded.set(item.key, Math.max(...saved.audios.map((a) => a.id)));
       }
+      const order = audios.filter(isKept).flatMap((item) => {
+        const id = item.kind === 'saved' ? item.id : uploaded.get(item.key);
+        return id === undefined ? [] : [id];
+      });
+      if (order.length > 1 && order.join(',') !== saved.audios.map((a) => a.id).join(',')) saved = await api.reorderAudios(saved.id, order);
     } catch (e) {
       onSaved(saved, { created, warning: `Se guardó la canción, pero no todos los audios: ${audioFailure(e, 'falló la subida.').replace(/\.$/, '')}.` });
       return;
@@ -511,13 +619,7 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
         </label>
         <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
           Letra
-          <textarea
-            value={lyrics}
-            rows={Math.min(16, Math.max(8, lyrics.split('\n').length + 1))}
-            onChange={(e) => setLyrics(e.target.value)}
-            className={`${fieldClass} resize-y leading-relaxed`}
-            placeholder="Escribí o pegá la letra"
-          />
+          <AutoGrow value={lyrics} minRows={8} onChange={(e) => setLyrics(e.target.value)} className={`${fieldClass} leading-relaxed`} placeholder="Escribí o pegá la letra" />
         </label>
         <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
           Acordes
@@ -558,7 +660,7 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
         </div>
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium text-muted">Audios</span>
-          <AudioField note={note} items={audios} disabled={busy} onAdd={addAudios} onRename={renameAudio} onRemove={removeAudio} onRestore={restoreAudio} />
+          <AudioField note={note} items={audios} disabled={busy} status={status} onAdd={addAudios} onRename={renameAudio} onSettle={settleAudio} onMove={moveAudio} onRemove={removeAudio} onRestore={restoreAudio} />
         </div>
         {!online && <p className="m-0 text-[13px] text-muted">Necesitás conexión para guardar canciones.</p>}
         {error && (

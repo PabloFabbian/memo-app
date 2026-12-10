@@ -364,7 +364,7 @@ describe('migration', () => {
   it('adds the links table as its own group and can run twice', async () => {
     const group = MIGRATIONS.find((m) => m.join('\n').includes('note_links'))!;
     expect(MIGRATIONS.indexOf(group)).toBe(17);
-    expect(MIGRATIONS).toHaveLength(18);
+    expect(MIGRATIONS.length).toBeGreaterThanOrEqual(18);
     const { query } = await import('@/lib/db');
     for (const statement of group) await query(statement);
     const rows = await query("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_name = 'note_links'");

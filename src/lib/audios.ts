@@ -1,5 +1,8 @@
+import { normalize } from './text';
+
 export const AUDIO_MAX_COUNT = 10;
 export const AUDIO_NAME_MAX = 60;
+export const MAIN_AUDIO_NAME = 'Canción';
 
 export interface NoteAudio {
   id: number;
@@ -50,6 +53,8 @@ export function parseAudios(value: unknown): StoredAudio[] {
   }
   return list;
 }
+
+export const isMainAudio = (name: string): boolean => normalize(cleanAudioName(name)) === 'cancion';
 
 export const publicAudio = (audio: StoredAudio): NoteAudio => ({ id: audio.id, name: audio.name, seconds: audio.seconds, size: audio.size > 0 ? audio.size : null });
 

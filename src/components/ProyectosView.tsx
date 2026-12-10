@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '@/lib/client/api';
 import { heldLabel, type DocSummary } from '@/lib/proyectos';
 import { dayKey } from '@/lib/time';
@@ -17,7 +17,7 @@ const badge = 'inline-flex items-center gap-1 rounded-[var(--rc)] bg-surface px-
 
 const firstLine = (text: string) => text.split('\n')[0];
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const RECENT = 8;
+const PER_CLIENT = 5;
 
 function useDocs(folderId: number, online: boolean, key: string): DocSummary[] {
   const [list, setList] = useState<DocSummary[]>([]);
@@ -47,12 +47,11 @@ function Queued({ items }: { items: string[] }) {
   );
 }
 
-function MeetingRow({ p, note, doc, caption }: { p: FolderViewProps; note: NoteDto; doc: DocSummary | undefined; caption?: string }) {
+function MeetingRow({ p, note, doc }: { p: FolderViewProps; note: NoteDto; doc: DocSummary | undefined }) {
   const date = doc?.date ?? dayKey(new Date(note.createdAt));
   const sent = note.id > 0;
   const meta = (
     <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-muted">
-      {caption && <span className="ink font-medium">{caption}</span>}
       <span>{sent ? heldLabel(date, p.now) : 'Sin enviar'}</span>
       {doc && doc.transcriptChars > 0 && (
         <span className={badge}>
@@ -99,21 +98,30 @@ function ProyectosList(p: FolderViewProps) {
   const idsKey = p.notes.map((n) => n.id).join(',');
   const docList = useDocs(p.folder.id, p.online, idsKey);
   const docs = useMemo(() => new Map(docList.map((d) => [d.noteId, d])), [docList]);
-  const clientOf = useMemo(() => new Map(p.folders.map((f) => [f.id, f])), [p.folders]);
+  const asked = useRef(-1);
+
+  useEffect(() => {
+    if (!isRoot || !p.hasMore || p.loadingMore || asked.current === p.notes.length) return;
+    asked.current = p.notes.length;
+    p.onMore();
+  }, [isRoot, p.hasMore, p.loadingMore, p.notes.length]);
 
   const meetings = useMemo(() => {
     const dateOf = (n: NoteDto) => docs.get(n.id)?.date ?? dayKey(new Date(n.createdAt));
     return [...p.notes].sort((a, b) => dateOf(b).localeCompare(dateOf(a)) || b.id - a.id);
   }, [p.notes, docs]);
+  const byClient = useMemo(() => {
+    const map = new Map<number, NoteDto[]>();
+    for (const n of meetings) {
+      if (n.folderId === null) continue;
+      map.set(n.folderId, [...(map.get(n.folderId) ?? []), n]);
+    }
+    return map;
+  }, [meetings]);
   const unassigned = isRoot ? meetings.filter((n) => n.folderId === root?.id) : [];
   const total = isRoot ? clients.reduce((sum, c) => sum + c.count, 0) + unassigned.length : p.folder.count;
   const withBrief = docList.filter((d) => d.hasBrief).length;
   const queued = p.queued[p.folder.id] ?? [];
-
-  const nameOf = (n: NoteDto) => {
-    const f = n.folderId === null ? undefined : clientOf.get(n.folderId);
-    return f && f.id !== root?.id ? f.name : 'Sin cliente';
-  };
 
   const statsOf = (client: FolderDto) => {
     const own = docList.filter((d) => d.folderId === client.id);
@@ -161,32 +169,41 @@ function ProyectosList(p: FolderViewProps) {
       </div>
 
       {isRoot ? (
-        <div className="flex flex-col gap-5">
+        <div className="flex max-w-3xl flex-col gap-5">
           {clients.length === 0 ? (
             <section className={panel}>
               <h2 className={heading}>Todavía no hay clientes</h2>
               <p className="m-0 text-[15px] leading-snug text-muted">Agregá el primero con “Agregar cliente”. Cada cliente guarda sus reuniones con la transcripción, el brief y el prompt para la IA.</p>
             </section>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {clients.map((f) => {
-                const s = statsOf(f);
-                return (
-                  <button key={f.id} type="button" onClick={() => p.onOpenFolder(f)} className="flex min-w-0 flex-col gap-3 rounded-[var(--r)] border border-line p-5 text-left hover:border-fg md:p-6">
-                    <span className="flex items-center gap-3">
-                      <span className="kd flex-none" style={{ background: f.color }} />
-                      <span className="min-w-0 flex-1 truncate text-[17px] leading-tight font-bold tracking-tight">{f.name}</span>
-                      <IconChevron width={16} height={16} className="flex-none text-faint" />
-                    </span>
-                    <span className="flex flex-col gap-0.5 text-[13px] text-muted">
-                      <span>{plural(f.count, 'reunión', 'reuniones')}</span>
-                      <span>{s.last ? `Última: ${heldLabel(s.last, p.now)}` : 'Sin reuniones todavía'}</span>
-                      {s.briefs > 0 && <span>{s.briefs} con brief</span>}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            clients.map((f) => {
+              const own = byClient.get(f.id) ?? [];
+              const stats = statsOf(f);
+              const detail = [plural(f.count, 'reunión', 'reuniones'), stats.last ? `Última: ${heldLabel(stats.last, p.now)}` : null, stats.briefs > 0 ? `${stats.briefs} con brief` : null].filter(Boolean).join(' · ');
+              return (
+                <section key={f.id} aria-labelledby={`client-${f.id}`} className={panel} style={{ ['--a' as string]: f.color }}>
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <h2 id={`client-${f.id}`} className={`${heading} m-0`}>
+                      <button type="button" onClick={() => p.onOpenFolder(f)} className="max-w-full truncate text-left">
+                        {f.name}
+                      </button>
+                    </h2>
+                    <span className="text-[13px] text-muted">{detail}</span>
+                  </div>
+                  <div className="flex flex-col">
+                    {own.length === 0 && <p className="m-0 text-[14px] text-faint">{p.loading || p.hasMore ? 'Cargando…' : 'Todavía no hay reuniones.'}</p>}
+                    {own.slice(0, PER_CLIENT).map((n) => (
+                      <MeetingRow key={n.clientId} p={p} note={n} doc={docs.get(n.id)} />
+                    ))}
+                  </div>
+                  {f.count > PER_CLIENT && (
+                    <button type="button" className="self-start text-[13px] text-muted underline underline-offset-2" onClick={() => p.onOpenFolder(f)}>
+                      Ver las {f.count} reuniones
+                    </button>
+                  )}
+                </section>
+              );
+            })
           )}
 
           {unassigned.length > 0 && (
@@ -200,22 +217,6 @@ function ProyectosList(p: FolderViewProps) {
                   <MeetingRow key={n.clientId} p={p} note={n} doc={docs.get(n.id)} />
                 ))}
               </div>
-            </section>
-          )}
-
-          {(clients.length > 0 || meetings.length > 0) && (
-            <section className={panel}>
-              <div className="flex flex-col gap-1">
-                <h2 className={heading}>Reuniones recientes</h2>
-                <span className="text-[13px] text-muted">{meetings.length === 0 ? 'Sin reuniones' : 'De todos tus clientes'}</span>
-              </div>
-              <div className="flex flex-col">
-                {meetings.length === 0 && <p className="m-0 text-[14px] text-faint">{p.loading ? 'Cargando…' : 'Todavía no hay reuniones.'}</p>}
-                {meetings.slice(0, RECENT).map((n) => (
-                  <MeetingRow key={n.clientId} p={p} note={n} doc={docs.get(n.id)} caption={nameOf(n)} />
-                ))}
-              </div>
-              <MoreButton p={p} />
             </section>
           )}
         </div>

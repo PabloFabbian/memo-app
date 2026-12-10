@@ -42,6 +42,7 @@ export interface GList {
 export interface GEventInput {
   summary?: string;
   description?: string;
+  colorId?: string | null;
   start?: GDate;
   end?: GDate;
   extendedProperties?: { private: Record<string, string> };

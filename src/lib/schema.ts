@@ -290,4 +290,19 @@ export const MIGRATIONS: string[][] = [
     )`,
     `CREATE INDEX IF NOT EXISTS note_links_note_idx ON note_links (note_id)`,
   ],
+  [
+    `ALTER TABLE goal_picks ADD COLUMN IF NOT EXISTS moved boolean NOT NULL DEFAULT false`,
+    `UPDATE notes SET audios = (
+       SELECT jsonb_agg(e.value ORDER BY CASE WHEN lower(translate(e.value->>'name', 'ÓóÔô', 'oooo')) = 'cancion' THEN 0 ELSE 1 END, e.ordinality)
+       FROM jsonb_array_elements(audios) WITH ORDINALITY AS e(value, ordinality))
+     WHERE jsonb_array_length(audios) > 1
+       AND lower(translate(audios->0->>'name', 'ÓóÔô', 'oooo')) <> 'cancion'
+       AND EXISTS (SELECT 1 FROM jsonb_array_elements(audios) AS e WHERE lower(translate(e.value->>'name', 'ÓóÔô', 'oooo')) = 'cancion')`,
+  ],
+  [
+    `CREATE TABLE IF NOT EXISTS event_colors (
+      note_id integer PRIMARY KEY,
+      color_id text
+    )`,
+  ],
 ];

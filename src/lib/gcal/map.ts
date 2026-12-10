@@ -82,11 +82,11 @@ export function durationOf(e: GEvent): number | null {
   return Number.isFinite(ms) && ms > 0 ? ms : null;
 }
 
-export function toInsert(n: NoteEvent, instance: string): GEventInput {
+export function toInsert(n: NoteEvent, instance: string, colorId?: string | null): GEventInput {
   const summary = eventTitle(n.body);
   const description = detail(n.body, summary);
   const { start, end } = slots(n.at, n.hasTime, DEFAULT_MS, false);
-  return { summary, ...(description ? { description } : {}), start, end, extendedProperties: { private: { [TAG]: String(n.id), [INSTANCE_TAG]: instance } } };
+  return { summary, ...(description ? { description } : {}), ...(colorId ? { colorId } : {}), start, end, extendedProperties: { private: { [TAG]: String(n.id), [INSTANCE_TAG]: instance } } };
 }
 
 export function toTextPatch(n: NoteEvent): GEventInput {

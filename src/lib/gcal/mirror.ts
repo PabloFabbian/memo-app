@@ -32,3 +32,8 @@ export async function mirrorEvents(now: Date, fallback: string = DEFAULT_CALENDA
   const rows = await query(`SELECT ${COLUMNS} FROM gcal_events WHERE start_at >= $1 AND start_at < $2 ORDER BY start_at ASC, id ASC LIMIT 1500`, [from, to]);
   return rows.map((r) => toDto(r, fallback));
 }
+
+export async function mirrorOne(id: string, fallback: string = DEFAULT_CALENDAR_COLOR): Promise<GcalEventDto | null> {
+  const rows = await query(`SELECT ${COLUMNS} FROM gcal_events WHERE id = $1`, [id]);
+  return rows[0] ? toDto(rows[0], fallback) : null;
+}

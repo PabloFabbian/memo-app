@@ -141,7 +141,7 @@ function Body({ list, queued, dragId, draggable, swallowed, onBegin, onToggle, o
 }
 
 export function GoalSection(p: GoalSectionProps) {
-  const [open, setOpen] = useState<Record<string, boolean>>({ 'objetivos.diarios': true });
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   const { drag, begin, swallowed } = useGoalDrag((id, from) => {
     if (from === 'list') {
       const note = p.lists.flatMap((l) => l.items).find((n) => n.id === id);
@@ -217,7 +217,7 @@ export function GoalSection(p: GoalSectionProps) {
           </div>
           <div className="flex flex-col gap-2.5">
             {shown.map((list) => {
-              const isOpen = open[list.key] === true;
+              const isOpen = open[list.key] !== false;
               return (
                 <div key={list.key} className="gcard" style={{ ['--a' as string]: list.color }}>
                   <button

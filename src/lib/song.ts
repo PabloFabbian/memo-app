@@ -159,6 +159,25 @@ const COMPARATORS: Record<SongOrder, (a: SongSortKey, b: SongSortKey) => number>
   'traste-desc': byValue((s) => s.fret, -1),
 };
 
+export const SWIPE_MIN_DISTANCE = 64;
+export const SWIPE_MAX_MS = 900;
+export const SWIPE_RATIO = 1.6;
+
+export type SwipeDirection = 'next' | 'prev';
+
+export function swipeOf(dx: number, dy: number, ms: number): SwipeDirection | null {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy) || !Number.isFinite(ms)) return null;
+  if (ms > SWIPE_MAX_MS || Math.abs(dx) < SWIPE_MIN_DISTANCE || Math.abs(dx) < Math.abs(dy) * SWIPE_RATIO) return null;
+  return dx < 0 ? 'next' : 'prev';
+}
+
+export function neighbour<T extends { id: number }>(items: readonly T[], currentId: number | null, direction: SwipeDirection): T | null {
+  if (items.length === 0) return null;
+  const at = items.findIndex((item) => item.id === currentId);
+  if (at < 0) return direction === 'next' ? items[0] : items[items.length - 1];
+  return items[at + (direction === 'next' ? 1 : -1)] ?? null;
+}
+
 export const sortSongs = <T extends SongSortKey>(songs: readonly T[], order: SongOrder): T[] => [...songs].sort(COMPARATORS[order]);
 
 export function parseSong(value: unknown): SongFields | null {

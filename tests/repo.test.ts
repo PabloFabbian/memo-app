@@ -215,7 +215,7 @@ describe('repo (pglite)', () => {
     expect(materiales.items.every((n) => n.isTask)).toBe(true);
   });
 
-  it('shows only today for finished daily goals and caps each list', async () => {
+  it('shows only today for finished daily goals and lists every pending goal', async () => {
     const { query } = await import('@/lib/db');
     const folders = await repo.listFolders(none);
     const diarios = folders.find((f) => f.key === 'objetivos.diarios')!;
@@ -228,7 +228,8 @@ describe('repo (pglite)', () => {
 
     for (let i = 0; i < 8; i += 1) await repo.createNote({ clientId: `cap-${i}`, body: `Meta social ${i}`, source: 'web', folderId: folders.find((f) => f.key === 'objetivos.sociales')!.id, unlocked: none });
     const capped = (await repo.homeSummary(none)).lists.find((l) => l.key === 'objetivos.sociales')!;
-    expect(capped.items.length).toBe(6);
+    expect(capped.items.filter((n) => !n.done)).toHaveLength(capped.total - capped.done);
+    expect(capped.items.length).toBeGreaterThanOrEqual(8);
     expect(capped.total).toBeGreaterThanOrEqual(8);
   });
 

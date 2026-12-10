@@ -23,7 +23,7 @@
   --bg: #ffffff;
   --fg: #111111;
   --muted: #5e5e5e;
-  --faint: #737373;
+  --faint: #6e6e6e;
   --line: #eaeaea;
   --line-strong: #cfcfcf;
   --surface: #f4f4f4;
@@ -794,6 +794,28 @@ dialog {
   }
 }
 
+@keyframes songnext {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes songprev {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .hl {
   padding: 0 1px;
   background: color-mix(in srgb, var(--fg) 16%, transparent);
@@ -838,6 +860,12 @@ dialog {
   }
   .nrise {
     animation: nrise 0.18s ease-out;
+  }
+  [data-enter='next'] {
+    animation: songnext 0.2s ease-out;
+  }
+  [data-enter='prev'] {
+    animation: songprev 0.2s ease-out;
   }
   dialog[open] {
     animation: dlgin 0.16s ease-out;

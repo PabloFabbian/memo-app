@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { subtreeIds } from '@/lib/access';
 import * as api from '@/lib/client/api';
 import { inkOn } from '@/lib/color';
 import { eventTitle } from '@/lib/eventTitle';
+import { idOfColor } from '@/lib/gcal/colors';
 import { dayAnchor, gcalAnchor, noteAnchor } from '@/lib/links';
 import { stripMarks } from '@/lib/format';
 import { REFLECTION_MAX } from '@/lib/phrase';
@@ -14,6 +15,7 @@ import type { FolderDto, GcalEventDto, NoteDto } from '@/lib/types';
 import { DateTile } from './DateTile';
 import { fieldClass } from './Dialog';
 import { EventDialog } from './EventDialog';
+import { EventEditor, editOf, type EventDraft } from './EventEditor';
 import { ExerciseDetail, type ExerciseNoun } from './Exercise';
 import { flatTree } from './FolderDialog';
 import { GcalStrip } from './GcalStrip';
@@ -557,10 +559,15 @@ function Swatch({ color, size = 'h-2.5 w-2.5' }: { color: string; size?: string 
   return <span aria-hidden="true" className={`flex-none rounded-full ${size}`} style={{ background: color }} />;
 }
 
-function GoogleTag({ link }: { link: string | null }) {
+function GoogleTag({ link, onEdit }: { link: string | null; onEdit?: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2 pt-1">
       <span className="rounded-[var(--rc)] bg-surface px-3 py-1.5 text-[13px] font-medium text-muted">Google Calendar</span>
+      {onEdit && (
+        <button type="button" className="inline-flex min-h-9 items-center px-2 text-[14px] text-muted underline underline-offset-2" onClick={onEdit}>
+          Editar
+        </button>
+      )}
       {link && (
         <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center px-2 text-[14px] text-muted underline underline-offset-2">
           Abrir en Google ↗
@@ -570,16 +577,29 @@ function GoogleTag({ link }: { link: string | null }) {
   );
 }
 
+const pad = (n: number) => String(n).padStart(2, '0');
+
 export function EventosView(p: FolderViewProps) {
   const today = toLocal(p.now);
   const [ym, setYm] = useState({ y: today.y, m: today.m });
   const [sel, setSel] = useState<string | null>(null);
   const [filter, setFilter] = useState<TimeFilter>('all');
   const [dialog, setDialog] = useState(false);
+  const [editing, setEditing] = useState<Entry | null>(null);
 
   const linked = useMemo(() => new Set(p.gcal?.status.push ? p.gcal.status.linked : []), [p.gcal]);
   const fallback = p.gcal?.status.configured ? p.gcal.calendarColor : p.folder.color;
   const noteColors = p.gcal?.noteColors;
+  const canEditGoogle = Boolean(p.gcal?.status.push && (p.gcal.status.access === 'owner' || p.gcal.status.access === 'writer'));
+  const editable = (e: Entry) => e.kind === 'note' || canEditGoogle;
+  const open = (e: Entry, ev: ReactMouseEvent) => {
+    if (!editable(e) || (ev.target as Element).closest('a, button, input, select, textarea, [data-noswipe]') || window.getSelection()?.toString()) return;
+    setEditing(e);
+  };
+  const draftOf = (e: Entry): EventDraft => {
+    const at = toLocal(e.at);
+    return { title: e.title, date: dayKey(e.at), time: entryTimed(e) ? `${pad(at.hh)}:${pad(at.mm)}` : '', color: idOfColor(e.color, fallback) };
+  };
   const events = useMemo<Entry[]>(() => {
     const own = p.notes
       .filter((n) => n.eventAt)
@@ -709,7 +729,12 @@ export function EventosView(p: FolderViewProps) {
                     type="button"
                     aria-label={`${parts.d} de ${MONTHS[parts.m - 1]}${count ? `, ${count} ${count === 1 ? 'evento' : 'eventos'}: ${names}${count > 4 ? '…' : ''}` : ''}`}
                     aria-pressed={on}
-                    onClick={() => setSel(on ? null : key)}
+                    onClick={(ev) => {
+                      const pill = (ev.target as Element).closest<HTMLElement>('[data-entry]');
+                      const hit = pill ? list.find((x) => entryKey(x) === pill.dataset.entry) : undefined;
+                      if (hit) setEditing(hit);
+                      else setSel(on ? null : key);
+                    }}
                     className={`flex min-h-14 min-w-0 flex-col items-center gap-1 overflow-hidden border-t border-line pt-1.5 md:min-h-[108px] md:items-stretch md:gap-1.5 md:border-l md:px-1.5 md:pt-2 md:pb-1.5 md:[&:nth-child(-n+7)]:border-t-0 md:[&:nth-child(7n+1)]:border-l-0 ${on ? 'tint' : ''}`}
                   >
                     <span
@@ -728,7 +753,13 @@ export function EventosView(p: FolderViewProps) {
                     {count > 0 && (
                       <span aria-hidden="true" className={`hidden min-w-0 flex-col gap-[3px] md:flex ${inMonth ? '' : 'opacity-75'}`}>
                         {shown.map((e) => (
-                          <span key={entryKey(e)} title={e.title} className="block truncate rounded-[5px] px-1.5 py-[2px] text-left text-[12px] leading-4 font-medium" style={{ background: e.color, color: inkOn(e.color) }}>
+                          <span
+                            key={entryKey(e)}
+                            title={e.title}
+                            data-entry={editable(e) ? entryKey(e) : undefined}
+                            className={`block truncate rounded-[5px] px-1.5 py-[2px] text-left text-[12px] leading-4 font-medium ${editable(e) ? 'cursor-pointer' : ''}`}
+                            style={{ background: e.color, color: inkOn(e.color) }}
+                          >
                             {e.title}
                           </span>
                         ))}
@@ -753,8 +784,8 @@ export function EventosView(p: FolderViewProps) {
                 <div className="flex flex-col">
                   {todays.map((e) =>
                     e.kind === 'note' ? (
-                      <SwipeRow key={entryKey(e)} className={rowBorder} onEdit={() => p.onEdit(e.note)} onDelete={() => p.onDelete(e.note)}>
-                        <div className="flex items-start gap-3 py-2.5">
+                      <SwipeRow key={entryKey(e)} className={rowBorder} onEdit={() => setEditing(e)} onDelete={() => p.onDelete(e.note)}>
+                        <div className="flex cursor-pointer items-start gap-3 py-2.5" onClick={(ev) => open(e, ev)}>
                           <span className="pt-[7px]">
                             <Swatch color={e.color} />
                           </span>
@@ -768,14 +799,14 @@ export function EventosView(p: FolderViewProps) {
                       </SwipeRow>
                     ) : (
                       <div key={entryKey(e)} className={rowBorder}>
-                        <div className="flex items-start gap-3 py-2.5">
+                        <div className={`flex items-start gap-3 py-2.5 ${canEditGoogle ? 'cursor-pointer' : ''}`} onClick={(ev) => open(e, ev)}>
                           <span className="pt-[7px]">
                             <Swatch color={e.color} />
                           </span>
                           <div className="flex min-w-0 flex-col gap-0.5">
                             <span className="text-[16px] leading-snug font-semibold break-words">{e.event.title}</span>
                             <span className="text-[13px] text-muted">{whenOf(e)}</span>
-                            <GoogleTag link={e.event.link} />
+                            <GoogleTag link={e.event.link} onEdit={canEditGoogle ? () => setEditing(e) : undefined} />
                           </div>
                         </div>
                       </div>
@@ -817,12 +848,12 @@ export function EventosView(p: FolderViewProps) {
                   if (e.kind === 'google') {
                     return (
                       <div key={entryKey(e)} className={rowBorder}>
-                        <div className="flex items-start gap-4 py-3.5">
+                        <div className={`flex items-start gap-4 py-3.5 ${canEditGoogle ? 'cursor-pointer' : ''}`} onClick={(ev) => open(e, ev)}>
                           {tile}
                           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                             <span className="text-[16px] leading-snug font-semibold break-words">{e.event.title}</span>
                             <span className="text-[13px] text-muted">{whenOf(e)}</span>
-                            <GoogleTag link={e.event.link} />
+                            <GoogleTag link={e.event.link} onEdit={canEditGoogle ? () => setEditing(e) : undefined} />
                             <NoteLinks source={p} anchor={gcalAnchor(e.event.id)} label={e.event.title} />
                           </div>
                         </div>
@@ -831,8 +862,8 @@ export function EventosView(p: FolderViewProps) {
                   }
                   const where = placeOf(e.note);
                   return (
-                    <SwipeRow key={entryKey(e)} className={rowBorder} onEdit={() => p.onEdit(e.note)} onDelete={() => p.onDelete(e.note)}>
-                      <div className="flex items-start gap-4 py-3.5">
+                    <SwipeRow key={entryKey(e)} className={rowBorder} onEdit={() => setEditing(e)} onDelete={() => p.onDelete(e.note)}>
+                      <div className="flex cursor-pointer items-start gap-4 py-3.5" onClick={(ev) => open(e, ev)}>
                         {tile}
                         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                           <span className="text-[16px] leading-snug font-semibold break-words">
@@ -872,6 +903,42 @@ export function EventosView(p: FolderViewProps) {
           onSave={(body) => {
             p.onAdd(p.folder.id, body);
             setDialog(false);
+          }}
+        />
+      )}
+      {editing && (
+        <EventEditor
+          key={entryKey(editing)}
+          heading={editing.kind === 'note' ? 'Editar evento' : 'Editar evento de Google'}
+          initial={draftOf(editing)}
+          fallback={fallback}
+          extra={
+            editing.kind === 'note' ? (
+              <button
+                type="button"
+                className="min-h-9 px-2 text-[14px] text-muted underline underline-offset-2"
+                onClick={() => {
+                  const note = editing.note;
+                  setEditing(null);
+                  p.onEdit(note);
+                }}
+              >
+                Abrir la nota completa
+              </button>
+            ) : editing.event.link ? (
+              <a href={editing.event.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center px-2 text-[14px] text-muted underline underline-offset-2">
+                Abrir en Google ↗
+              </a>
+            ) : undefined
+          }
+          onClose={() => setEditing(null)}
+          onSave={(draft, changes) => {
+            const target = editing;
+            setEditing(null);
+            const edit = editOf(draft, changes);
+            if (Object.keys(edit).length === 0) return;
+            if (target.kind === 'note') p.onEditEvent(target.note, edit);
+            else p.onEditGoogle(target.event, edit);
           }}
         />
       )}

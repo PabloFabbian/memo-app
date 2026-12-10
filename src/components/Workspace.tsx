@@ -4,17 +4,19 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { lockedIds, scopeIds, subtreeIds } from '@/lib/access';
 import * as api from '@/lib/client/api';
 import { ApiError, NetworkError } from '@/lib/client/api';
+import { editedMirror, paintedNotes } from '@/lib/client/eventEdit';
 import { addPick, flipPick, giveBackToLists, PICKS_MAX, removePick, swapPick, takeFromLists, todayOf } from '@/lib/client/picks';
 import { takeSharedFiles } from '@/lib/client/share';
 import { clearPageCache, clearSnapshots, newClientId, readOutbox, readSnapshot, saveSnapshot, writeOutbox, type OutboxItem } from '@/lib/client/storage';
 import { editorKind } from '@/lib/editor';
+import { editedEvent, type EventEdit } from '@/lib/events';
 import { groupLinks, linkedIds, noteAnchor, withNoteLink, withoutNoteLink } from '@/lib/links';
 import { reportText } from '@/lib/gcal/messages';
 import { SEED_FOLDERS, UNFILED_COLOR } from '@/lib/seed';
 import { cleanSong } from '@/lib/song';
 import { normalize } from '@/lib/text';
 import { dayKey, dayLabel, formatTime } from '@/lib/time';
-import type { ObjetivosDto, FolderDto, GcalDto, GcalSyncReportDto, GcalTestDto, HomeDto, LinkDto, NoteDto, PickDto, StateDto, StatsDto } from '@/lib/types';
+import type { ObjetivosDto, FolderDto, GcalDto, GcalEventDto, GcalSyncReportDto, GcalTestDto, HomeDto, LinkDto, NoteDto, PickDto, StateDto, StatsDto } from '@/lib/types';
 import { EMPTY_VIEW, HOME_VIEW, itemOnly, parseView, sameBase, viewUrl, type View } from '@/lib/view';
 import { AudioImportDialog, type AudioImportResult } from './AudioImport';
 import { DayBurst } from './DayBurst';
@@ -1219,6 +1221,37 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       }
     });
 
+  const editEvent = (note: NoteDto, edit: EventEdit) =>
+    mutate(async () => {
+      const before = gcal;
+      const color = edit.color;
+      const next = note.eventAt ? editedEvent({ body: note.body, eventAt: note.eventAt, eventHasTime: note.eventHasTime }, edit) : null;
+      if (next) swapNote({ ...note, body: next.body, eventAt: next.at.toISOString(), eventHasTime: next.hasTime });
+      if (color !== undefined) setGcal((g) => (g ? { ...g, noteColors: paintedNotes(g.noteColors, note.id, color, g.calendarColor) } : g));
+      try {
+        swapNote(await api.editEvent(note.id, edit));
+        void refresh();
+        void loadGcal();
+      } catch (e) {
+        swapNote(note);
+        setGcal(before);
+        throw e;
+      }
+    });
+
+  const editGoogleEvent = (event: GcalEventDto, edit: EventEdit) =>
+    mutate(async () => {
+      const before = gcal;
+      setGcal((g) => (g ? { ...g, events: g.events.map((x) => (x.id === event.id ? editedMirror(x, edit, g.calendarColor) : x)) } : g));
+      try {
+        const saved = await api.editGoogleEvent(event.id, edit);
+        setGcal((g) => (g ? { ...g, events: g.events.map((x) => (x.id === saved.id ? saved : x)) } : g));
+      } catch (e) {
+        setGcal(before);
+        throw e;
+      }
+    });
+
   const ordered = [...notes].reverse();
   const pending: RowNote[] = outbox
     .filter((i) => !view.q && !view.filter && (view.unfiled ? i.folderId === null : view.folderId === null || i.folderId === view.folderId))
@@ -1435,6 +1468,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                 onOpenKey: openKey,
                 onMove: (n: NoteDto, folderId: number | null) => void moveFromView(n, folderId),
                 onEdit: openEditor,
+                onEditEvent: (n: NoteDto, edit: EventEdit) => void editEvent(n, edit),
+                onEditGoogle: (event: GcalEventDto, edit: EventEdit) => void editGoogleEvent(event, edit),
                 onDelete: (n: NoteDto) => void deleteNote(n),
                 onNewSong: openNewSong,
                 onImportAudio: setAudioFiles,

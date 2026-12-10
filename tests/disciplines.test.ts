@@ -75,7 +75,7 @@ describe('adding a discipline (pglite)', () => {
     const tagged = await repo.createNote({ clientId: 'disc-1', body: '#medico cardiología pedir ecocardiograma', source: 'web', unlocked: none });
     expect(tagged.note!.folderId).toBe(folder.id);
     expect(tagged.note!.folderSource).toBe('tag');
-    const auto = await repo.createNote({ clientId: 'disc-2', body: 'turno cardiología el 4/12 a las 10hs', source: 'web', unlocked: none });
+    const auto = await repo.createNote({ clientId: 'disc-2', body: 'turno cardiología el 4/12/2030 a las 10hs', source: 'web', unlocked: none });
     expect(auto.note!.folderId).toBe(folder.id);
     expect(auto.note!.folderSource).toBe('auto');
     expect(auto.note!.eventAt).not.toBeNull();

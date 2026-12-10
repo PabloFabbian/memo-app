@@ -2,7 +2,7 @@ import type { HomeDto, HomeList, NoteDto, PickDto, TodayDto } from '@/lib/types'
 
 export const PICKS_MAX = 12;
 export const DAY_TARGET = 3;
-const HOME_LIST_LIMIT = 6;
+const HOME_DONE_LIMIT = 6;
 
 export const EMPTY_TODAY: TodayDto = { day: '', picks: [] };
 
@@ -51,8 +51,9 @@ export function takeFromLists(h: HomeDto, pick: PickDto): HomeDto {
 export function giveBackToLists(h: HomeDto, pick: PickDto): HomeDto {
   const lists = h.lists.map((l): HomeList => {
     if (l.key !== pick.listKey || l.items.some((n) => n.id === pick.note.id)) return l;
-    const items = [...l.items, pick.note].sort(bySlot);
-    return { ...l, total: l.total + 1, items: items.slice(0, HOME_LIST_LIMIT) };
+    let done = 0;
+    const items = [...l.items, pick.note].sort(bySlot).filter((n) => !n.done || (done += 1) <= HOME_DONE_LIMIT);
+    return { ...l, total: l.total + 1, items };
   });
   return { ...h, lists, today: removePick(todayOf(h), pick.note.id) };
 }

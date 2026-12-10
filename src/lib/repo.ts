@@ -1,7 +1,8 @@
 import { folderMode, isAside, lockedIds, scopeIds, subtreeIds, type FolderAccessRow } from './access';
-import { AUDIO_MAX_COUNT, audioBlobKind, cleanAudioName, parseAudios, publicAudio } from './audios';
+import { AUDIO_MAX_COUNT, audioBlobKind, cleanAudioName, isMainAudio, parseAudios, publicAudio } from './audios';
 import { classify, customClientId, customCollectionId, customDisciplineId, type Classified } from './classify';
-import { parseEvent } from './events';
+import { editedEvent, parseEvent, type EventEdit } from './events';
+import { setWish } from './eventColors';
 import { cleanColor, cleanPayUrl, EXPENSE_LIMIT, EXPENSE_NAME_MAX, INCOME_SETTING, isCurrency, parseAmount, parseDay, type ExpenseDto, type ExpenseInput, type GastosDto } from './gastos';
 import { REFLECTION_MAX } from './phrase';
 import { BRIEF_MAX, DEFAULT_PROMPT, normalizeDocText, parseHeldOn, PROMPT_SETTING, TEMPLATE_MAX, TRANSCRIPT_MAX, type DocBrief, type DocDto, type DocSummary, type PromptTemplateDto } from './proyectos';
@@ -11,6 +12,7 @@ import { hashPassword, verifyPassword } from './session';
 import { clampText, escapeLike, extractUrls, normalize } from './text';
 import { AUDIO_DIRECT_MAX_BYTES, AUDIO_MAX_BYTES, AUDIO_MAX_PARTS, AUDIO_UPLOAD_ID, cleanSong, composeSong, isEmptySong, parseSong, type SongFields } from './song';
 import { cleanImageUrl, IMAGE_MAX_BYTES, IMAGE_TYPE, LINK_MAX, parseStoredLink, searchable, toPreview, type StoredLink } from './linkmeta';
+import { isColorId } from './gcal/colors';
 import { fetchPreview } from './preview';
 import { anchorKey, LINKS_LIMIT, LINKS_PER_ANCHOR, parseAnchor } from './links';
 import { addDays, dayKey, dayLabel, DAYS_SHORT, fromLocal, startOfDay, toLocal } from './time';
@@ -28,7 +30,8 @@ export class RepoError extends Error {
 const MAX_BODY = 20000;
 const DEFAULT_COLOR = '#6B6B6B';
 const GOAL_LISTS = ['diarios', 'materiales', 'sociales', 'anuales'];
-const GOAL_LIST_LIMIT = 6;
+const GOAL_PENDING_LIMIT = 100;
+const GOAL_DONE_LIMIT = 6;
 const PICKS_MAX = 12;
 const HISTORY_DAYS = 60;
 const HISTORY_ROWS = 600;
@@ -128,6 +131,10 @@ export async function purgeTrash(force = false, now = Date.now()): Promise<void>
   await query(
     `DELETE FROM note_docs d
      WHERE NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = d.note_id) AND NOT EXISTS (SELECT 1 FROM notes_trash t WHERE t.id = d.note_id)`,
+  );
+  await query(
+    `DELETE FROM event_colors c
+     WHERE NOT EXISTS (SELECT 1 FROM notes n WHERE n.id = c.note_id) AND NOT EXISTS (SELECT 1 FROM notes_trash t WHERE t.id = c.note_id)`,
   );
   await query(
     `DELETE FROM note_links l
@@ -236,6 +243,7 @@ export async function stats(unlocked: ReadonlySet<number>, folderId?: FolderScop
 }
 
 export async function homeSummary(unlocked: ReadonlySet<number>, now: Date = new Date()): Promise<HomeDto> {
+  await carryOver(dayKey(now));
   const folders = await loadFolders();
   const locked = lockedIds(folders, unlocked);
   const visible = (key: string): number[] | null => {
@@ -267,8 +275,13 @@ export async function homeSummary(unlocked: ReadonlySet<number>, now: Date = new
       scope += ' AND (done = false OR updated_at >= $3)';
     }
     const rows = await query(
-      `SELECT ${NOTE_COLUMNS}, (count(*) OVER ())::int AS total, (count(*) FILTER (WHERE done) OVER ())::int AS done_count
-       FROM notes WHERE ${scope} ORDER BY done ASC, created_at DESC, id DESC LIMIT ${GOAL_LIST_LIMIT}`,
+      `SELECT ${NOTE_COLUMNS}, total, done_count FROM (
+         SELECT *, (count(*) OVER ())::int AS total, (count(*) FILTER (WHERE done) OVER ())::int AS done_count,
+                row_number() OVER (PARTITION BY done ORDER BY created_at DESC, id DESC) AS slot
+         FROM notes WHERE ${scope}
+       ) goals
+       WHERE (NOT done AND slot <= ${GOAL_PENDING_LIMIT}) OR (done AND slot <= ${GOAL_DONE_LIMIT})
+       ORDER BY done ASC, created_at DESC, id DESC`,
       args,
     );
     return {
@@ -288,8 +301,24 @@ export async function homeSummary(unlocked: ReadonlySet<number>, now: Date = new
   return { session, goals: { done: daily?.done ?? 0, total: daily?.total ?? 0 }, lists, today: await loadToday(locked, now) };
 }
 
+async function carryOver(day: string): Promise<void> {
+  await query(
+    `WITH moved AS (
+       UPDATE goal_picks SET moved = true
+       WHERE day = (SELECT max(day) FROM goal_picks WHERE day < $1::date) AND done_at IS NULL AND moved = false
+       RETURNING note_id, position, list_key, list_name, color
+     )
+     INSERT INTO goal_picks (day, note_id, position, body, list_key, list_name, color)
+     SELECT $1::date, m.note_id, m.position, n.body, m.list_key, m.list_name, m.color
+     FROM moved m JOIN notes n ON n.id = m.note_id AND n.is_task = true AND n.done = false
+     ON CONFLICT (day, note_id) DO NOTHING`,
+    [day],
+  );
+}
+
 async function loadToday(locked: ReadonlySet<number>, now: Date): Promise<TodayDto> {
   const day = dayKey(now);
+  await carryOver(day);
   const picks = await query('SELECT note_id, list_key, list_name, color, done_at FROM goal_picks WHERE day = $1::date ORDER BY position ASC, id ASC', [day]);
   if (picks.length === 0) return { day, picks: [] };
   const rows = await query(`SELECT ${NOTE_COLUMNS} FROM notes WHERE id = ANY($1::int[])`, [picks.map((r) => Number(r.note_id))]);
@@ -323,6 +352,7 @@ export async function pickGoal(noteId: number, unlocked: ReadonlySet<number>, no
   }
   if (!list) throw new RepoError('invalid', 'note is not a pending goal');
   const day = dayKey(now);
+  await carryOver(day);
   const count = await query('SELECT count(*)::int AS n, COALESCE(max(position), -1)::int AS last FROM goal_picks WHERE day = $1::date', [day]);
   if (Number(count[0].n) >= PICKS_MAX) throw new RepoError('too_large', 'too many picks');
   await query(
@@ -336,6 +366,7 @@ export async function pickGoal(noteId: number, unlocked: ReadonlySet<number>, no
 
 export async function unpickGoal(noteId: number, unlocked: ReadonlySet<number>, now: Date = new Date()): Promise<TodayDto> {
   const day = dayKey(now);
+  await carryOver(day);
   const found = await query('SELECT done_at FROM goal_picks WHERE day = $1::date AND note_id = $2', [day, noteId]);
   if (found[0]?.done_at) throw new RepoError('conflict', 'goal is already done');
   await query('DELETE FROM goal_picks WHERE day = $1::date AND note_id = $2', [day, noteId]);
@@ -482,6 +513,7 @@ export interface UpdateParams {
   done?: boolean;
   isTask?: boolean;
   eventAt?: string | null;
+  eventHasTime?: boolean;
   song?: SongFields;
   link?: LinkEdit;
   reflection?: string;
@@ -605,18 +637,34 @@ export async function updateNote(id: number, p: UpdateParams): Promise<NoteDto> 
       const d = new Date(p.eventAt);
       if (Number.isNaN(d.getTime())) throw new RepoError('invalid', 'eventAt');
       set('event_at', d);
-      set('event_has_time', true);
+      set('event_has_time', p.eventHasTime ?? true);
     }
   }
   if (sets.length === 0) return current;
   set('updated_at', new Date());
   args.push(id);
+  if (p.done !== undefined && p.done !== current.done) await carryOver(dayKey(p.now ?? new Date()));
   const rows = await query(`UPDATE notes SET ${sets.join(', ')} WHERE id = $${args.length} RETURNING ${NOTE_COLUMNS}`, args);
   const saved = toNote(rows[0]);
   if (p.done !== undefined && saved.done !== current.done) {
     const at = p.now ?? new Date();
     await query('UPDATE goal_picks SET done_at = $1, body = $2 WHERE day = $3::date AND note_id = $4', [saved.done ? at : null, saved.body, dayKey(at), id]);
   }
+  return saved;
+}
+
+export interface EventEditParams extends EventEdit {
+  unlocked: ReadonlySet<number>;
+}
+
+export async function editEvent(id: number, p: EventEditParams): Promise<NoteDto> {
+  const current = await assertNoteAccess(id, p.unlocked, await loadFolders());
+  if (!current.eventAt) throw new RepoError('invalid', 'event');
+  if (p.color !== undefined && p.color !== null && !isColorId(p.color)) throw new RepoError('invalid', 'color');
+  const next = editedEvent({ body: current.body, eventAt: current.eventAt, eventHasTime: current.eventHasTime }, p);
+  if (!next) throw new RepoError('invalid', 'event');
+  const saved = next.moved || next.renamed ? await updateNote(id, { body: next.body, eventAt: next.at.toISOString(), eventHasTime: next.hasTime, unlocked: p.unlocked }) : current;
+  if (p.color !== undefined) await setWish(id, p.color);
   return saved;
 }
 
@@ -688,10 +736,11 @@ const AUDIO_TYPE = /^(audio\/[a-z0-9.+-]+|video\/(webm|mp4)|application\/ogg)$/;
 const clampSeconds = (seconds: number | null): number | null => (seconds !== null && Number.isFinite(seconds) ? Math.min(Math.max(Math.round(seconds), 0), 86400) : null);
 
 async function reserveAudio(id: number, audio: { name: string; seconds: number | null; size: number; mime: string }): Promise<{ note: NoteDto; audioId: number }> {
-  const rows = await query(
-    `UPDATE notes SET audios = audios || jsonb_build_array(jsonb_build_object(
+  const entry = `jsonb_build_array(jsonb_build_object(
        'id', (SELECT COALESCE(max((e->>'id')::int), 0) + 1 FROM jsonb_array_elements(audios) AS e),
-       'name', $2::text, 'seconds', $3::int, 'size', $4::int, 'mime', $5::text, 'fileId', NULL::text)),
+       'name', $2::text, 'seconds', $3::int, 'size', $4::int, 'mime', $5::text, 'fileId', NULL::text))`;
+  const rows = await query(
+    `UPDATE notes SET audios = ${isMainAudio(audio.name) ? `${entry} || audios` : `audios || ${entry}`},
        updated_at = now()
      WHERE id = $1 AND jsonb_array_length(audios) < ${AUDIO_MAX_COUNT}
      RETURNING ${NOTE_COLUMNS}`,
@@ -699,7 +748,7 @@ async function reserveAudio(id: number, audio: { name: string; seconds: number |
   );
   if (!rows[0]) throw new RepoError('conflict', 'too many audios');
   const note = toNote(rows[0]);
-  return { note, audioId: note.audios[note.audios.length - 1].id };
+  return { note, audioId: Math.max(...note.audios.map((a) => a.id)) };
 }
 
 async function dropEntry(id: number, audioId: number): Promise<NoteDto | null> {
@@ -792,14 +841,31 @@ export async function finishAudio(id: number, f: FinishAudio, unlocked: Readonly
 
 export async function renameAudio(id: number, audioId: number, name: string, unlocked: ReadonlySet<number>): Promise<NoteDto> {
   await assertNoteAccess(id, unlocked, await loadFolders());
+  const clean = cleanAudioName(name);
   const rows = await query(
     `UPDATE notes SET audios = (
-       SELECT COALESCE(jsonb_agg(CASE WHEN (e.value->>'id')::int = $2 THEN jsonb_set(e.value, '{name}', to_jsonb($3::text)) ELSE e.value END ORDER BY e.ordinality), '[]'::jsonb)
+       SELECT COALESCE(jsonb_agg(CASE WHEN (e.value->>'id')::int = $2 THEN jsonb_set(e.value, '{name}', to_jsonb($3::text)) ELSE e.value END
+         ORDER BY CASE WHEN $4::boolean AND (e.value->>'id')::int = $2 THEN 0 ELSE 1 END, e.ordinality), '[]'::jsonb)
        FROM jsonb_array_elements(audios) WITH ORDINALITY AS e(value, ordinality)),
        updated_at = now()
      WHERE id = $1 AND audios @> jsonb_build_array(jsonb_build_object('id', $2::int))
      RETURNING ${NOTE_COLUMNS}`,
-    [id, audioId, cleanAudioName(name)],
+    [id, audioId, clean, isMainAudio(clean)],
+  );
+  if (!rows[0]) throw new RepoError('not_found', 'audio');
+  return toNote(rows[0]);
+}
+
+export async function reorderAudios(id: number, order: number[], unlocked: ReadonlySet<number>): Promise<NoteDto> {
+  await assertNoteAccess(id, unlocked, await loadFolders());
+  if (order.length === 0 || order.length > AUDIO_MAX_COUNT || new Set(order).size !== order.length || order.some((n) => !Number.isInteger(n) || n <= 0)) throw new RepoError('invalid', 'order');
+  const rows = await query(
+    `UPDATE notes SET audios = (
+       SELECT COALESCE(jsonb_agg(e.value ORDER BY COALESCE(array_position($2::int[], (e.value->>'id')::int), 2147483647), e.ordinality), '[]'::jsonb)
+       FROM jsonb_array_elements(audios) WITH ORDINALITY AS e(value, ordinality))
+     WHERE id = $1
+     RETURNING ${NOTE_COLUMNS}`,
+    [id, order],
   );
   if (!rows[0]) throw new RepoError('not_found', 'audio');
   return toNote(rows[0]);
