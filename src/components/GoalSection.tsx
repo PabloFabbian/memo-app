@@ -3,6 +3,7 @@
 import { useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { stripMarks } from '@/lib/format';
 import type { FolderDto, HomeList, NoteDto, PickDto, TodayDto } from '@/lib/types';
+import { GoalItem } from './GoalItem';
 import { IconCheck, IconChevron, IconPlus } from './icons';
 import { Inline } from './Rich';
 import { TodayCard } from './TodayCard';
@@ -22,6 +23,8 @@ export interface GoalSectionProps {
   onAdd: (folderId: number, body: string) => void;
   onOpen: (folder: FolderDto) => void;
   onOpenKey: (key: string) => void;
+  onEdit: (note: NoteDto) => void;
+  onDelete: (note: NoteDto) => void;
 }
 
 const OTHER_KEYS = ['objetivos.semanales', 'objetivos.mensuales', 'objetivos.extras'];
@@ -64,10 +67,12 @@ interface BodyProps {
   onToggle: (note: NoteDto) => void;
   onPick: (note: NoteDto) => void;
   onAdd: (folderId: number, body: string) => void;
+  onEdit: (note: NoteDto) => void;
+  onDelete: (note: NoteDto) => void;
   onMore: () => void;
 }
 
-function Body({ list, queued, dragId, draggable, swallowed, onBegin, onToggle, onPick, onAdd, onMore }: BodyProps) {
+function Body({ list, queued, dragId, draggable, swallowed, onBegin, onToggle, onPick, onAdd, onEdit, onDelete, onMore }: BodyProps) {
   const [value, setValue] = useState('');
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
@@ -76,7 +81,7 @@ function Body({ list, queued, dragId, draggable, swallowed, onBegin, onToggle, o
       ) : (
         <ul className="flex flex-col">
           {list.items.map((n) => (
-            <li key={n.id} className="grl" data-dragging={dragId === n.id || undefined} onPointerDown={draggable && !n.done ? (e) => onBegin(e, n.id, 'list', stripMarks(firstLine(n.body))) : undefined}>
+            <GoalItem key={n.id} note={n} onEdit={onEdit} onDelete={onDelete} className="grl" data-dragging={dragId === n.id || undefined} onPointerDown={draggable && !n.done ? (e) => onBegin(e, n.id, 'list', stripMarks(firstLine(n.body))) : undefined}>
               <button
                 type="button"
                 role="checkbox"
@@ -97,7 +102,7 @@ function Body({ list, queued, dragId, draggable, swallowed, onBegin, onToggle, o
                   Hoy
                 </button>
               )}
-            </li>
+            </GoalItem>
           ))}
           {queued.map((body, i) => (
             <li key={`queued-${i}`} className="gi pointer-events-none opacity-60">
@@ -170,6 +175,8 @@ export function GoalSection(p: GoalSectionProps) {
       onBegin={begin}
       onToggle={p.onToggle}
       onUnpick={p.onUnpick}
+      onEdit={p.onEdit}
+      onDelete={p.onDelete}
       onHistory={() => p.onOpenKey('objetivos')}
     />
   );
@@ -181,6 +188,8 @@ export function GoalSection(p: GoalSectionProps) {
     onToggle: p.onToggle,
     onPick: p.onPick,
     onAdd: p.onAdd,
+    onEdit: p.onEdit,
+    onDelete: p.onDelete,
   };
 
   const openList = (list: HomeList) => {

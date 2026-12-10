@@ -22,6 +22,8 @@ export interface HomeProps {
   celebration: number;
   onSubmit: (body: string) => void;
   onNew: () => void;
+  onEditNote: (note: NoteDto) => void;
+  onDeleteNote: (note: NoteDto) => void;
   onToggleGoal: (note: NoteDto) => void;
   onPickGoal: (note: NoteDto) => void;
   onUnpickGoal: (pick: PickDto) => void;
@@ -70,6 +72,8 @@ export function Home(p: HomeProps) {
       onAdd={p.onAddGoal}
       onOpen={p.onFolder}
       onOpenKey={p.onKey}
+      onEdit={p.onEditNote}
+      onDelete={p.onDeleteNote}
     />
   );
 

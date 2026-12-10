@@ -1866,6 +1866,13 @@ dialog {
     background: var(--surface);
     color: var(--fg);
   }
+  @media (pointer: coarse) {
+    .grl,
+    .hslot {
+      -webkit-touch-callout: none;
+      user-select: none;
+    }
+  }
   @media (max-width: 767px) {
     .hf {
       right: 70px;

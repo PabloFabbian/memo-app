@@ -5,6 +5,7 @@ import { DAY_TARGET, dayDone } from '@/lib/client/picks';
 import { stripMarks } from '@/lib/format';
 import type { NoteDto, PickDto, TodayDto } from '@/lib/types';
 import { IconCheck, IconClose } from './icons';
+import { GoalItem } from './GoalItem';
 import { Inline } from './Rich';
 import { useTooltip } from './tooltip';
 import type { DragSource } from './useGoalDrag';
@@ -22,6 +23,8 @@ export interface TodayCardProps {
   onBegin: (e: ReactPointerEvent<HTMLElement>, id: number, from: DragSource, label: string) => void;
   onToggle: (note: NoteDto) => void;
   onUnpick: (pick: PickDto) => void;
+  onEdit: (note: NoteDto) => void;
+  onDelete: (note: NoteDto) => void;
   onHistory: () => void;
 }
 
@@ -100,8 +103,11 @@ export function TodayCard(p: TodayCardProps) {
           const n = pick.note;
           const label = stripMarks(firstLine(n.body));
           return (
-            <li
+            <GoalItem
               key={n.id}
+              note={n}
+              onEdit={p.onEdit}
+              onDelete={p.onDelete}
               className="hslot"
               data-done={n.done || undefined}
               data-dragging={p.dragId === n.id || undefined}
@@ -129,7 +135,7 @@ export function TodayCard(p: TodayCardProps) {
                 </span>
               </button>
               {!n.done && <Remove label={`Sacar de Hoy: ${label}`} onClick={() => p.onUnpick(pick)} />}
-            </li>
+            </GoalItem>
           );
         })}
         {Array.from({ length: empties }, (_, i) => (

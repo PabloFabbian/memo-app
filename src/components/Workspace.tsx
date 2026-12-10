@@ -1495,6 +1495,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                   now={now}
                   folders={folders}
                   onNew={newNote}
+                  onEditNote={actions.edit}
+                  onDeleteNote={actions.remove}
                   stats={stats}
                   home={home}
                   anyUnlocked={anyUnlocked}

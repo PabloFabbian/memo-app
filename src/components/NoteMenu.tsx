@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { createContext, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { NoteDto } from '@/lib/types';
 
@@ -30,6 +30,9 @@ interface Placement {
 const EDGE = 8;
 const TOUCH_GAP_MS = 1500;
 const KEY_GAP_MS = 800;
+const LONG_PRESS_MS = 450;
+const PRESS_SLOP = 10;
+const SWALLOW_MS = 700;
 const NATIVE = 'input, textarea, select, audio, video, [contenteditable="true"], [data-noswipe]';
 
 let lastTouch = 0;
@@ -166,8 +169,10 @@ function ContextMenu({ place, onClose }: { place: Placement; onClose: () => void
   );
 }
 
-export function useContextMenu(entries: (selection: string) => MenuEntry[], disabled = false) {
+export function useContextMenu(entries: (selection: string) => MenuEntry[], disabled = false, longPress = false) {
   const [place, setPlace] = useState<Placement | null>(null);
+  const press = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const swallowAt = useRef(0);
   const build = useRef(entries);
   build.current = entries;
 
@@ -180,7 +185,11 @@ export function useContextMenu(entries: (selection: string) => MenuEntry[], disa
       if (disabled || (e.target as HTMLElement).closest(NATIVE)) return;
       const native = e.nativeEvent as { pointerType?: string; button?: number };
       const kind = native.pointerType;
-      if (kind === 'touch' || (kind === undefined && Date.now() - lastTouch < TOUCH_GAP_MS)) return;
+      const touched = kind === 'touch' || (kind === undefined && Date.now() - lastTouch < TOUCH_GAP_MS);
+      if (touched) {
+        if (longPress) e.preventDefault();
+        return;
+      }
       e.preventDefault();
       const keyboard = kind === '' || native.button === -1 || Date.now() - lastKey < KEY_GAP_MS || (e.clientX === 0 && e.clientY === 0);
       const box = (e.target as HTMLElement).getBoundingClientRect();
@@ -188,8 +197,44 @@ export function useContextMenu(entries: (selection: string) => MenuEntry[], disa
       const picked = selected && !selected.isCollapsed && e.currentTarget.contains(selected.anchorNode) && e.currentTarget.contains(selected.focusNode) ? selected.toString().trim() : '';
       setPlace({ x: keyboard ? box.left + 12 : e.clientX, y: keyboard ? box.bottom : e.clientY, keyboard, host: e.currentTarget.closest('dialog[open], main'), entries: build.current(picked) });
     },
-    [disabled],
+    [disabled, longPress],
   );
 
-  return { onContextMenu, node: place ? <ContextMenu place={place} onClose={close} /> : null };
+  const cancel = useCallback(() => {
+    if (press.current) clearTimeout(press.current.timer);
+    press.current = null;
+  }, []);
+
+  useEffect(() => cancel, [cancel]);
+
+  const touch = {
+    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
+      cancel();
+      if (!longPress || disabled || e.pointerType !== 'touch' || (e.target as HTMLElement).closest(NATIVE)) return;
+      const el = e.currentTarget;
+      const x = e.clientX;
+      const y = e.clientY;
+      const timer = setTimeout(() => {
+        press.current = null;
+        swallowAt.current = Date.now();
+        navigator.vibrate?.(10);
+        setPlace({ x, y, keyboard: false, host: el.closest('dialog[open], main'), entries: build.current('') });
+      }, LONG_PRESS_MS);
+      press.current = { x, y, timer };
+    },
+    onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
+      const p = press.current;
+      if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > PRESS_SLOP) cancel();
+    },
+    onPointerUp: cancel,
+    onPointerCancel: cancel,
+    onClickCapture: (e: ReactMouseEvent<HTMLElement>) => {
+      if (Date.now() - swallowAt.current < SWALLOW_MS) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    },
+  };
+
+  return { onContextMenu, touch, node: place ? <ContextMenu place={place} onClose={close} /> : null };
 }
