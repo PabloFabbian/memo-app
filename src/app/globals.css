@@ -32,7 +32,7 @@
   --btn-fg: #ffffff;
   --ink-base: #111111;
   --tint-pct: 10%;
-  --sel-pct: 22%;
+  --sel-pct: 13%;
   --ink-pct: 45%;
   --row-line: #f0f0f0;
 }
@@ -51,7 +51,7 @@
   --btn-fg: #f1f4ec;
   --ink-base: #1c2a21;
   --tint-pct: 10%;
-  --sel-pct: 22%;
+  --sel-pct: 13%;
   --ink-pct: 45%;
   --row-line: #e2e8da;
 }
@@ -70,7 +70,7 @@
   --btn-fg: #fbf3ec;
   --ink-base: #35211a;
   --tint-pct: 9%;
-  --sel-pct: 22%;
+  --sel-pct: 13%;
   --ink-pct: 45%;
   --row-line: #f0e1d5;
 }
@@ -89,7 +89,7 @@
   --btn-fg: #0f1b16;
   --ink-base: #ffffff;
   --tint-pct: 19%;
-  --sel-pct: 30%;
+  --sel-pct: 19%;
   --ink-pct: 62%;
   --row-line: #192a21;
 }
@@ -108,7 +108,7 @@
   --btn-fg: #1a1221;
   --ink-base: #ffffff;
   --tint-pct: 21%;
-  --sel-pct: 30%;
+  --sel-pct: 19%;
   --ink-pct: 62%;
   --row-line: #271b30;
 }
@@ -127,7 +127,7 @@
   --btn-fg: #1a1411;
   --ink-base: #ffffff;
   --tint-pct: 19%;
-  --sel-pct: 30%;
+  --sel-pct: 19%;
   --ink-pct: 60%;
   --row-line: #291f18;
 }
@@ -511,7 +511,27 @@ dialog {
       0 18px 40px -14px rgb(0 0 0 / 0.35),
       0 3px 10px -3px rgb(0 0 0 / 0.14);
   }
+  .tabbar {
+    position: relative;
+  }
+  .tabbar::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: 6px;
+    width: calc((100% - 20px) / 3);
+    border-radius: 999px;
+    background: var(--fg);
+    opacity: 0;
+    transform: translateX(calc(var(--i, 0) * (100% + 4px)));
+  }
+  .tabbar[data-on]::before {
+    opacity: 1;
+  }
   .tab {
+    position: relative;
+    z-index: 1;
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -525,9 +545,42 @@ dialog {
     color: var(--muted);
   }
   .tab[aria-current='true'] {
-    background: var(--fg);
     color: var(--bg);
     font-weight: 700;
+  }
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .tabbar::before {
+    transition:
+      transform 0.42s cubic-bezier(0.3, 1.3, 0.45, 1),
+      opacity 0.2s ease;
+  }
+  .tabbar .tab {
+    transition:
+      color 0.25s ease,
+      transform 0.14s ease-out,
+      opacity 0.14s ease-out;
+  }
+  .tab svg {
+    transition: transform 0.3s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  .tab[aria-current='true'] svg {
+    animation: tabpop 0.46s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  .tab:active svg {
+    transform: scale(0.86);
+  }
+  @keyframes tabpop {
+    0% {
+      transform: translateY(5px) scale(0.7);
+    }
+    55% {
+      transform: translateY(-2px) scale(1.12);
+    }
+    100% {
+      transform: none;
+    }
   }
 }
 
@@ -1706,37 +1759,48 @@ dialog {
 
 @layer components {
   .habit {
-    display: block;
+    display: inline-flex;
     flex: none;
-    width: 100%;
-    padding: 4px 0;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .habit-n {
+    white-space: nowrap;
   }
   .habit-line {
     display: grid;
-    grid-template-columns: repeat(21, minmax(0, 1fr));
+    grid-template-columns: repeat(21, 3px);
     gap: 2px;
-    height: 6px;
+    height: 10px;
+    align-items: center;
   }
   .habit-line > span {
-    background: color-mix(in srgb, var(--habit) 14%, var(--bg));
-    transition: background-color 0.4s;
+    height: 3px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--habit) 16%, var(--bg));
+    transition: background-color 0.4s, height 0.2s;
   }
   .habit-line > span[data-state='done'] {
     background: var(--habit);
   }
   .habit-line > span[data-state='missed'] {
-    background: var(--danger);
+    background: color-mix(in srgb, var(--danger) 60%, var(--bg));
   }
   .habit-line > span[data-state='today'] {
-    box-shadow: inset 0 0 0 1.5px var(--habit);
+    height: 7px;
+    background: color-mix(in srgb, var(--habit) 40%, var(--bg));
   }
   .habit[data-empty='true'] .habit-line > span {
     background: transparent;
     border-bottom: 1px dashed var(--line-strong);
   }
-  .habit:hover .habit-line,
-  .habit:focus-visible .habit-line {
-    filter: saturate(1.4) brightness(0.94);
+  .habit:hover,
+  .habit:focus-visible {
+    color: var(--fg);
   }
   .hd {
     display: flex;
@@ -1996,11 +2060,11 @@ dialog {
       border: 1px solid var(--line-strong);
       border-radius: 999px;
       background: var(--bg);
-      color: var(--fg);
+      color: color-mix(in srgb, var(--fg) 78%, var(--bg));
       font-size: 14px;
-      font-weight: 600;
+      font-weight: 500;
       white-space: nowrap;
-      box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+      box-shadow: 0 3px 12px rgb(0 0 0 / 0.07);
     }
     .dial-ic {
       display: grid;
@@ -2009,13 +2073,15 @@ dialog {
       width: 44px;
       height: 44px;
       border-radius: 999px;
-      background: var(--a);
-      color: var(--a-fg);
-      box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+      border: 1px solid color-mix(in srgb, var(--a) 22%, var(--line));
+      background: color-mix(in srgb, var(--a) calc(var(--tint-pct) * 1.6), var(--bg));
+      color: color-mix(in srgb, var(--a) var(--ink-pct), var(--ink-base));
+      box-shadow: 0 3px 12px rgb(0 0 0 / 0.07);
     }
     .dial-ic.new {
-      background: var(--fg);
-      color: var(--bg);
+      border-color: var(--line-strong);
+      background: var(--surface-2);
+      color: var(--fg);
     }
   }
   @media (min-width: 768px) {

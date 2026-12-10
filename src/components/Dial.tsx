@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { inkOn } from '@/lib/color';
 import { UNFILED_COLOR } from '@/lib/seed';
 import type { FolderDto } from '@/lib/types';
 import { FolderIcon } from './folderIcon';
@@ -46,7 +45,7 @@ export function Dial({ folders, unfiled, onFolder, onUnfiled, onNew }: { folders
                 {f.name}
                 {f.hasPassword && (f.locked ? <IconLock width={13} height={13} /> : <IconUnlock width={13} height={13} />)}
               </span>
-              <span className="dial-ic" style={{ ['--a' as string]: f.color, ['--a-fg' as string]: inkOn(f.color) }}>
+              <span className="dial-ic" style={{ ['--a' as string]: f.color }}>
                 <FolderIcon folderKey={f.key} width={20} height={20} />
               </span>
             </button>
@@ -56,7 +55,7 @@ export function Dial({ folders, unfiled, onFolder, onUnfiled, onNew }: { folders
           <li className="dial-row" style={{ ['--i' as string]: 1 }}>
             <button type="button" className="dial-item" onClick={() => run(onUnfiled)}>
               <span className="dial-label">Sin carpeta</span>
-              <span className="dial-ic" style={{ ['--a' as string]: UNFILED_COLOR, ['--a-fg' as string]: inkOn(UNFILED_COLOR) }}>
+              <span className="dial-ic" style={{ ['--a' as string]: UNFILED_COLOR }}>
                 <IconFolder width={20} height={20} />
               </span>
             </button>

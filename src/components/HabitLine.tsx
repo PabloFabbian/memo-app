@@ -20,6 +20,9 @@ export function HabitLine({ habit, today, live, className = '', onOpen }: { habi
           <span key={i} data-state={view?.cells[i]?.state} />
         ))}
       </span>
+      <span className="habit-n" aria-hidden="true">
+        {!habit || !view ? 'Hábito de 21 días' : view.complete ? 'Hábito creado' : `${view.count}/${HABIT_DAYS}`}
+      </span>
     </button>
   );
 }

@@ -1,6 +1,7 @@
 {
   "name": "mis-notas",
   "version": "1.0.0",
+  "description": "Memo | Tus notas, ordenadas solas",
   "private": true,
   "type": "module",
   "engines": {

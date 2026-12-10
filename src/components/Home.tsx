@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { todayOf } from '@/lib/client/picks';
 import { UNFILED_COLOR } from '@/lib/seed';
 import { longDate } from '@/lib/time';
@@ -34,6 +35,7 @@ export interface HomeProps {
   onKey: (key: string) => void;
   onNewFolder: () => void;
   onTheme: () => void;
+  habit?: ReactNode;
   onLockAll: () => void;
   onLogout: () => void;
 }
@@ -72,6 +74,7 @@ export function Home(p: HomeProps) {
       onUnpick={p.onUnpickGoal}
       onAdd={p.onAddGoal}
       onOpen={p.onFolder}
+      habit={p.habit}
       onOpenKey={p.onKey}
       onEdit={p.onEditNote}
       onDelete={p.onDeleteNote}
@@ -139,7 +142,7 @@ export function Home(p: HomeProps) {
             </div>
           </div>
           {history}
-          <Dial folders={p.folders.filter((f) => f.parentId === null).sort((a, b) => a.position - b.position)} unfiled={unfiled} onFolder={p.onFolder} onUnfiled={p.onUnfiled} onNew={p.onNew} />
+          <Dial folders={p.folders.filter((f) => f.parentId === null && f.key !== 'objetivos' && f.key !== 'eventos').sort((a, b) => a.position - b.position)} unfiled={unfiled} onFolder={p.onFolder} onUnfiled={p.onUnfiled} onNew={p.onNew} />
         </div>
       </>
     );

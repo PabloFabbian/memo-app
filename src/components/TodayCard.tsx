@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { DAY_TARGET, dayDone } from '@/lib/client/picks';
 import { stripMarks } from '@/lib/format';
 import type { NoteDto, PickDto, TodayDto } from '@/lib/types';
@@ -26,6 +26,7 @@ export interface TodayCardProps {
   onEdit: (note: NoteDto) => void;
   onDelete: (note: NoteDto) => void;
   onHistory: () => void;
+  habit?: ReactNode;
 }
 
 const firstLine = (text: string) => text.split('\n')[0];
@@ -145,7 +146,8 @@ export function TodayCard(p: TodayCardProps) {
         ))}
       </ul>
 
-      <div className="flex justify-end">
+      <div className="flex items-center justify-between gap-3">
+        {p.habit ?? <span />}
         <button type="button" className="py-1 text-[13px] hm underline underline-offset-2" onClick={p.onHistory}>
           Ver historial
         </button>

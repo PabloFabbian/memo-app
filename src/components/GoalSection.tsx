@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { stripMarks } from '@/lib/format';
 import type { FolderDto, HomeList, NoteDto, PickDto, TodayDto } from '@/lib/types';
 import { GoalItem } from './GoalItem';
@@ -25,6 +25,7 @@ export interface GoalSectionProps {
   onOpenKey: (key: string) => void;
   onEdit: (note: NoteDto) => void;
   onDelete: (note: NoteDto) => void;
+  habit?: ReactNode;
 }
 
 const OTHER_KEYS = ['objetivos.semanales', 'objetivos.mensuales', 'objetivos.extras'];
@@ -178,6 +179,7 @@ export function GoalSection(p: GoalSectionProps) {
       onEdit={p.onEdit}
       onDelete={p.onDelete}
       onHistory={() => p.onOpenKey('objetivos')}
+      habit={p.habit}
     />
   );
 

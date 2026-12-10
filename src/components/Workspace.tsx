@@ -1391,6 +1391,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const syncMark = <span aria-hidden="true" className={`h-1.5 w-1.5 flex-none rounded-full ${syncing ? 'border border-fg' : 'bg-fg'}`} />;
 
   const eventsFolder = folders.find((f) => f.key === 'eventos');
+  const tabIndex = view.home ? 0 : eventsFolder && view.folderId === eventsFolder.id ? 1 : !scoped && (searchOpen || view.q !== '') ? 2 : -1;
 
   const habitToday = dayKey(now);
   const habitLive = useMemo<LiveCounts | null>(() => {
@@ -1453,7 +1454,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
             </div>
           </div>
           <MonthBar now={now} />
-          <HabitLine habit={home?.habit ?? null} today={habitToday} live={habitLive} onOpen={() => home && setHabitOpen(true)} />
         </header>
 
         <div className="flex min-h-0 flex-1">
@@ -1469,7 +1469,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
           <main className="relative flex min-w-0 flex-1 flex-col">
             <MonthBar now={now} className="md:hidden" />
-            <HabitLine habit={home?.habit ?? null} today={habitToday} live={habitLive} className="md:hidden" onOpen={() => home && setHabitOpen(true)} />
             {!online && (
               <div role="status" className="flex flex-none items-center gap-2.5 border-b border-line bg-surface px-5 py-2.5 text-[14px] md:px-12">
                 <IconCloudOff width={18} height={18} className="flex-none" />
@@ -1491,6 +1490,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                 </header>
                 <Home
                   desktop={desktop}
+                  habit={<HabitLine habit={home?.habit ?? null} today={habitToday} live={habitLive} onOpen={() => home && setHabitOpen(true)} />}
                   fade={navigated}
                   now={now}
                   folders={folders}
@@ -1734,7 +1734,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
             )}
 
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden">
-              <nav aria-label="Secciones" className="tabbar pointer-events-auto">
+              <nav aria-label="Secciones" className="tabbar pointer-events-auto" data-on={tabIndex >= 0 || undefined} style={{ ['--i' as string]: Math.max(tabIndex, 0) }}>
                 <button type="button" className="tab" aria-current={view.home} onClick={openHome}>
                   <IconHome width={24} height={24} />
                   Inicio
