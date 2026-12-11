@@ -13,7 +13,7 @@ beforeAll(async () => {
   await repo.listFolders(none);
 });
 
-const e = (over: Partial<ExpenseDto>): ExpenseDto => ({ id: 1, name: 'X', amount: 0, currency: 'ARS', day: null, url: '', color: '', paused: false, ...over });
+const e = (over: Partial<ExpenseDto>): ExpenseDto => ({ id: 1, name: 'X', amount: 0, currency: 'ARS', day: null, url: '', color: '', paused: false, paidMonth: '', ...over });
 
 describe('parsing', () => {
   it('reads amounts in local and plain formats', () => {

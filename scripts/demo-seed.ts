@@ -208,6 +208,11 @@ const expenses: Json[] = [
   { name: 'Curso de inglés', amount: 25000, currency: 'ARS', day: 8, color: '#6B7280', paused: true },
 ];
 for (const e of expenses) await call('/api/gastos', 'POST', { url: '', paused: false, ...e });
+const created = (await call('/api/gastos')).expenses as Json[];
+for (const name of ['Alquiler', 'Gimnasio', 'Expensas']) {
+  const found = created.find((x) => x.name === name);
+  if (found) await call(`/api/gastos/${found.id}`, 'PATCH', { paid: true });
+}
 const addBoard = async (key: string, section: string, tiles: Json[]) => {
   const board = await call('/api/boards/sections', 'POST', { folderId: folder(key), name: section });
   const sectionId = Number((board.sections as Json[]).find((s) => s.name === section)?.id);

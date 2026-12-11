@@ -10,7 +10,7 @@ import { dayAnchor, gcalAnchor, noteAnchor } from '@/lib/links';
 import { stripMarks } from '@/lib/format';
 import { REFLECTION_MAX } from '@/lib/phrase';
 import { suggest } from '@/lib/suggest';
-import { addDays, DAYS_SHORT, dayKey, eventWhen, fromLocal, MONTHS, sessionLabel, shortWhen, startOfDay, toLocal, untilLabel } from '@/lib/time';
+import { addDays, DAYS_SHORT, dayKey, eventWhen, fromLocal, MONTHS, shortWhen, startOfDay, toLocal } from '@/lib/time';
 import type { FolderDto, GcalEventDto, NoteDto } from '@/lib/types';
 import { DateTile } from './DateTile';
 import { fieldClass } from './Dialog';
@@ -369,7 +369,10 @@ export function PsicologaView(p: FolderViewProps) {
   const finished = ejercicios.filter((n) => n.done);
   const pendingTemas = temas.filter((n) => !n.done);
   const finishedTemas = temas.filter((n) => n.done);
-  const at = p.session?.eventAt ? new Date(p.session.eventAt) : null;
+  const oldest = (list: NoteDto[]) => [...list].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id)[0] ?? null;
+  const focusExercise = oldest(pending);
+  const focusTema = oldest(pendingTemas);
+  const focus = focusExercise ? { kind: 'ejercicio' as const, note: focusExercise } : focusTema ? { kind: 'tema' as const, note: focusTema } : null;
   const protectedFolder = p.folder.hasPassword || mensajesFolder?.hasPassword;
 
   const tree = useMemo(() => new Set(subtreeIds(p.folders, p.folder.id)), [p.folders, p.folder.id]);
@@ -473,10 +476,20 @@ export function PsicologaView(p: FolderViewProps) {
   return (
     <Shell {...p} icon={<IconChat width={28} height={28} />} caption="Salud mental" title={p.folder.name} subtitle="4 listas">
       <section className="tint mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-[var(--r)] p-5 md:p-6">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span className="ink text-[13px]">Próxima sesión</span>
-          <span className="text-[28px] leading-none font-bold tracking-[-0.04em] md:text-[34px]">{at && p.session ? sessionLabel(at, p.session.eventHasTime) : 'Sin sesión agendada'}</span>
-          {!at && <span className="text-[14px] text-muted">Anotala con #psico y la fecha.</span>}
+        <div className="flex min-w-0 max-w-full flex-col gap-1.5 md:max-w-[26rem]">
+          <span className="ink text-[13px]">{focus ? (focus.kind === 'ejercicio' ? 'Ejercicio pendiente' : 'Tema para charlar') : 'Todo al día'}</span>
+          {focus ? (
+            <button type="button" onClick={() => p.onOpenItem(focus.note.id)} className="min-w-0 text-left">
+              <span className="line-clamp-2 text-[24px] leading-tight font-bold tracking-[-0.03em] break-words md:text-[28px]">
+                <Inline text={firstLine(focus.note.body)} />
+              </span>
+            </button>
+          ) : (
+            <>
+              <span className="text-[24px] leading-tight font-bold tracking-[-0.03em] md:text-[28px]">Sin pendientes</span>
+              <span className="text-[14px] text-muted">Agregá un tema para la próxima sesión.</span>
+            </>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
           <div className="flex flex-col gap-0.5">
@@ -487,7 +500,6 @@ export function PsicologaView(p: FolderViewProps) {
             <span className="text-[28px] leading-none font-bold tracking-[-0.03em]">{pending.length}</span>
             <span className="ink text-[13px]">ejercicios por hacer</span>
           </div>
-          {at && <span className="ink rounded-[var(--rc)] bg-bg px-3 py-1.5 text-[13px] font-medium">{untilLabel(at, p.now)}</span>}
         </div>
       </section>
 

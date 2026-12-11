@@ -14,6 +14,7 @@ import type { HabitDto, LiveCounts } from '@/lib/habit';
 import { groupLinks, linkedIds, noteAnchor, withNoteLink, withoutNoteLink } from '@/lib/links';
 import { isDue, reminderPreview, reminderWhen, type ReminderDto } from '@/lib/reminders';
 import { reportText } from '@/lib/gcal/messages';
+import { assignTab, parseTabs, SEARCH_TAB, tabFolders, tabToken, TABS_KEY } from '@/lib/navTabs';
 import { SEED_FOLDERS, UNFILED_COLOR } from '@/lib/seed';
 import { cleanSong } from '@/lib/song';
 import { normalize } from '@/lib/text';
@@ -46,7 +47,9 @@ import { NoteRow, type RowActions, type RowColors, type RowNote } from './NoteRo
 import { Sidebar } from './Sidebar';
 import { ThemePicker } from './ThemePicker';
 import { useTooltip } from './tooltip';
-import { IconBack, IconCalendar, IconCloudOff, IconHome, IconLock, IconMore, IconSearch, IconSidebar } from './icons';
+import { Dialog } from './Dialog';
+import { FolderIcon } from './folderIcon';
+import { IconBack, IconCheck, IconCloudOff, IconHome, IconLock, IconMore, IconSearch, IconSidebar } from './icons';
 
 type Status = 'loading' | 'ready' | 'offline' | 'locked' | 'error';
 
@@ -170,6 +173,10 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const [moveTarget, setMoveTarget] = useState<NoteDto | null>(null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  const [navStored, setNavStored] = useState<string | null>(null);
+  const [navPick, setNavPick] = useState<0 | 1 | null>(null);
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressFired = useRef(false);
   const [reminders, setReminders] = useState<ReminderDto[]>([]);
   const [reminding, setReminding] = useState<ReminderTarget | null>(null);
   const [remindBusy, setRemindBusy] = useState(false);
@@ -421,6 +428,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   useEffect(() => {
     try {
       if (localStorage.getItem(SIDEBAR_KEY) === '1') setCollapsed(true);
+      setNavStored(localStorage.getItem(TABS_KEY));
     } catch {}
   }, []);
 
@@ -1390,8 +1398,61 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const syncing = outbox.length > 0 || !online;
   const syncMark = <span aria-hidden="true" className={`h-1.5 w-1.5 flex-none rounded-full ${syncing ? 'border border-fg' : 'bg-fg'}`} />;
 
-  const eventsFolder = folders.find((f) => f.key === 'eventos');
-  const tabIndex = view.home ? 0 : eventsFolder && view.folderId === eventsFolder.id ? 1 : !scoped && (searchOpen || view.q !== '') ? 2 : -1;
+  const navFolders = useMemo(() => tabFolders(folders), [folders]);
+  const navTabs = useMemo(() => parseTabs(navStored, new Set([SEARCH_TAB, ...navFolders.map(tabToken)])), [navStored, navFolders]);
+  const searchActive = !view.home && !scoped && (searchOpen || view.q !== '');
+  const navActive = navTabs.map((t) => (t === SEARCH_TAB ? searchActive : navFolders.some((f) => tabToken(f) === t && view.folderId === f.id)));
+  const activeSlot = navActive.indexOf(true);
+  const tabIndex = view.home ? 0 : activeSlot >= 0 ? activeSlot + 1 : -1;
+
+  const clearPress = () => {
+    if (pressTimer.current) clearTimeout(pressTimer.current);
+    pressTimer.current = null;
+  };
+  const pressProps = (slot: 0 | 1, run: () => void) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      pressFired.current = false;
+      clearPress();
+      pressTimer.current = setTimeout(() => {
+        pressTimer.current = null;
+        pressFired.current = true;
+        setNavPick(slot);
+      }, 480);
+    },
+    onPointerUp: clearPress,
+    onPointerLeave: clearPress,
+    onPointerCancel: clearPress,
+    onContextMenu: (e: React.MouseEvent) => {
+      e.preventDefault();
+      clearPress();
+      setNavPick(slot);
+    },
+    onClick: () => {
+      if (pressFired.current) {
+        pressFired.current = false;
+        return;
+      }
+      run();
+    },
+  });
+  const pickTab = (slot: 0 | 1, token: string) => {
+    const next = assignTab(navTabs, slot, token);
+    const raw = JSON.stringify(next);
+    setNavStored(raw);
+    try {
+      localStorage.setItem(TABS_KEY, raw);
+    } catch {}
+    setNavPick(null);
+  };
+  const resetTabs = () => {
+    setNavStored(null);
+    try {
+      localStorage.removeItem(TABS_KEY);
+    } catch {}
+    setNavPick(null);
+  };
+  const tabLabel = (t: string) => (t === SEARCH_TAB ? 'Buscar' : (navFolders.find((f) => tabToken(f) === t)?.name ?? ''));
 
   const habitToday = dayKey(now);
   const habitLive = useMemo<LiveCounts | null>(() => {
@@ -1490,6 +1551,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                 </header>
                 <Home
                   desktop={desktop}
+                  navTabs={navTabs}
                   habit={<HabitLine habit={home?.habit ?? null} today={habitToday} live={habitLive} onOpen={() => home && setHabitOpen(true)} />}
                   fade={navigated}
                   now={now}
@@ -1739,14 +1801,24 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                   <IconHome width={24} height={24} />
                   Inicio
                 </button>
-                <button type="button" className="tab" aria-current={Boolean(eventsFolder && view.folderId === eventsFolder.id)} onClick={() => openKey('eventos')}>
-                  <IconCalendar width={24} height={24} />
-                  Eventos
-                </button>
-                <button type="button" className="tab" aria-current={!view.home && !scoped && (searchOpen || view.q !== '')} onClick={openSearch}>
-                  <IconSearch width={24} height={24} />
-                  Buscar
-                </button>
+                {navTabs.map((t, i) => {
+                  const folder = t === SEARCH_TAB ? null : navFolders.find((f) => tabToken(f) === t);
+                  const slot = i as 0 | 1;
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      className="tab"
+                      aria-current={navActive[i]}
+                      aria-haspopup="dialog"
+                      title="Mantené apretado para cambiarlo"
+                      {...pressProps(slot, folder ? () => openFolder(folder) : openSearch)}
+                    >
+                      {folder ? <FolderIcon folderKey={folder.key} width={24} height={24} /> : <IconSearch width={24} height={24} />}
+                      <span className="tab-label">{tabLabel(t)}</span>
+                    </button>
+                  );
+                })}
               </nav>
             </div>
           </main>
@@ -1772,6 +1844,31 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
         )}
 
         {burst && <DayBurst key={celebration} colors={burst} />}
+
+        {navPick !== null && (
+          <Dialog title={`Cambiar «${tabLabel(navTabs[navPick])}»`} onClose={() => setNavPick(null)}>
+            <ul className="-mx-2 flex flex-col">
+              {[SEARCH_TAB, ...navFolders.map(tabToken)].map((t) => {
+                const folder = t === SEARCH_TAB ? null : navFolders.find((f) => tabToken(f) === t);
+                const current = navTabs[navPick] === t;
+                const other = navTabs[navPick === 0 ? 1 : 0] === t;
+                return (
+                  <li key={t}>
+                    <button type="button" onClick={() => pickTab(navPick, t)} aria-current={current} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-[15px] hover:bg-surface">
+                      <span className="grid h-8 w-8 flex-none place-items-center text-muted">{folder ? <FolderIcon folderKey={folder.key} width={20} height={20} /> : <IconSearch width={20} height={20} />}</span>
+                      <span className="min-w-0 flex-1 truncate">{tabLabel(t)}</span>
+                      {other && <span className="text-[12px] text-faint">en la barra</span>}
+                      {current && <IconCheck width={18} height={18} />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <button type="button" onClick={resetTabs} className="mt-3 min-h-10 w-full rounded-lg text-[14px] text-muted hover:bg-surface">
+              Restablecer barra
+            </button>
+          </Dialog>
+        )}
 
         {themeOpen && <ThemePicker onClose={() => setThemeOpen(false)} />}
         {habitOpen && home && (

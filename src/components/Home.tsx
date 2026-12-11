@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { todayOf } from '@/lib/client/picks';
+import { tabToken } from '@/lib/navTabs';
 import { UNFILED_COLOR } from '@/lib/seed';
 import { longDate } from '@/lib/time';
 import type { FolderDto, HomeDto, NoteDto, PickDto, StatsDto } from '@/lib/types';
@@ -13,6 +14,7 @@ import { IconFolder, IconLock, IconLogout, IconPalette, IconPlus, IconUnlock } f
 
 export interface HomeProps {
   desktop: boolean;
+  navTabs: string[];
   fade: boolean;
   now: Date;
   folders: FolderDto[];
@@ -142,7 +144,7 @@ export function Home(p: HomeProps) {
             </div>
           </div>
           {history}
-          <Dial folders={p.folders.filter((f) => f.parentId === null && f.key !== 'objetivos' && f.key !== 'eventos').sort((a, b) => a.position - b.position)} unfiled={unfiled} onFolder={p.onFolder} onUnfiled={p.onUnfiled} onNew={p.onNew} />
+          <Dial folders={p.folders.filter((f) => f.parentId === null && f.key !== 'objetivos' && !p.navTabs.includes(tabToken(f))).sort((a, b) => a.position - b.position)} unfiled={unfiled} onFolder={p.onFolder} onUnfiled={p.onUnfiled} onNew={p.onNew} />
         </div>
       </>
     );

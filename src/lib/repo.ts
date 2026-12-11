@@ -1390,6 +1390,7 @@ function toExpense(r: Row): ExpenseDto {
     url: String(r.url),
     color: String(r.color),
     paused: Boolean(r.paused),
+    paidMonth: String(r.paid_month ?? ''),
   };
 }
 
@@ -1401,7 +1402,7 @@ async function assertGastos(unlocked: ReadonlySet<number>): Promise<void> {
 }
 
 async function readGastos(): Promise<GastosDto> {
-  const rows = await query('SELECT id, name, amount, currency, day, url, color, paused FROM expenses ORDER BY id ASC');
+  const rows = await query('SELECT id, name, amount, currency, day, url, color, paused, paid_month FROM expenses ORDER BY id ASC');
   const stored = await getSetting(INCOME_SETTING);
   const income = stored === null ? null : parseAmount(stored);
   return { expenses: rows.map(toExpense), income: income !== null && income > 0 ? income : null };
@@ -1440,11 +1441,12 @@ export async function createExpense(raw: Record<string, unknown>, unlocked: Read
 
 export async function updateExpense(id: number, raw: Record<string, unknown>, unlocked: ReadonlySet<number>): Promise<GastosDto> {
   await assertGastos(unlocked);
-  const found = await query('SELECT id, name, amount, currency, day, url, color, paused FROM expenses WHERE id = $1', [id]);
+  const found = await query('SELECT id, name, amount, currency, day, url, color, paused, paid_month FROM expenses WHERE id = $1', [id]);
   if (!found[0]) throw new RepoError('not_found', 'expense');
-  const { id: _id, ...base } = toExpense(found[0]);
+  const { id: _id, paidMonth, ...base } = toExpense(found[0]);
   const input = expenseInput(raw, base);
-  await query('UPDATE expenses SET name = $1, amount = $2, currency = $3, day = $4, url = $5, color = $6, paused = $7 WHERE id = $8', [input.name, input.amount, input.currency, input.day, input.url, input.color, input.paused, id]);
+  const paid = typeof raw.paid === 'boolean' ? (raw.paid ? dayKey(new Date()).slice(0, 7) : '') : paidMonth;
+  await query('UPDATE expenses SET name = $1, amount = $2, currency = $3, day = $4, url = $5, color = $6, paused = $7, paid_month = $8 WHERE id = $9', [input.name, input.amount, input.currency, input.day, input.url, input.color, input.paused, paid, id]);
   return readGastos();
 }
 

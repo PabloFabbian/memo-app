@@ -10,7 +10,7 @@ Una web de notas, tareas y recordatorios para una sola persona. Escribís una fr
 
 - **Escribís y listo.** «Turno traumatólogo el viernes 15:30» va a Médico Clínico y al calendario; «comprar yerba» queda como tarea; un link se guarda con su foto. Si se equivoca, lo movés con un toque.
 - **Funciona sin internet.** Lo que escribís sin conexión se envía solo cuando vuelve.
-- **Se instala como app** en el celular y la compu, con 6 temas a elección.
+- **Se instala como app** en el celular y la compu, con 6 temas a elección y una barra inferior que podés personalizar.
 - **Tu información es tuya:** contraseña global opcional y carpetas con contraseña.
 
 ## Un vistazo

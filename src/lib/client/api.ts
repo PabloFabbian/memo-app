@@ -302,7 +302,7 @@ export const savePromptTemplate = (template: string) => request<PromptTemplateDt
 
 export const getGastos = () => request<GastosDto>('/api/gastos');
 export const addExpense = (input: Partial<ExpenseInput>) => request<GastosDto>('/api/gastos', { method: 'POST', body: JSON.stringify(input) });
-export const saveExpense = (id: number, input: Partial<ExpenseInput>) => request<GastosDto>(`/api/gastos/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
+export const saveExpense = (id: number, input: Partial<ExpenseInput> & { paid?: boolean }) => request<GastosDto>(`/api/gastos/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
 export const removeExpense = (id: number) => request<GastosDto>(`/api/gastos/${id}`, { method: 'DELETE' });
 export const saveIncome = (income: number | null) => request<GastosDto>('/api/gastos/income', { method: 'PUT', body: JSON.stringify({ income }) });
 

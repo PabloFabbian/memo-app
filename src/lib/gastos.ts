@@ -18,6 +18,7 @@ export interface ExpenseDto {
   url: string;
   color: string;
   paused: boolean;
+  paidMonth: string;
 }
 
 export interface GastosDto {
@@ -81,6 +82,10 @@ export function monthlyTotals(expenses: ExpenseDto[]): Record<Currency, number> 
   for (const e of expenses) if (!e.paused) out[e.currency] += e.amount;
   return { ARS: Math.round(out.ARS * 100) / 100, USD: Math.round(out.USD * 100) / 100 };
 }
+
+export const isPaid = (e: Pick<ExpenseDto, 'paidMonth' | 'paused'>, month: string): boolean => !e.paused && e.paidMonth === month;
+
+export const paidCount = (expenses: ExpenseDto[], month: string): number => expenses.filter((e) => isPaid(e, month)).length;
 
 export function sortExpenses(expenses: ExpenseDto[]): ExpenseDto[] {
   return [...expenses].sort((a, b) => {

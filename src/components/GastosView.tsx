@@ -2,11 +2,11 @@
 
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { addExpense, getGastos, removeExpense, saveExpense, saveIncome } from '@/lib/client/api';
-import { CURRENCIES, EXPENSE_COLORS, EXPENSE_NAME_MAX, monthlyTotals, money, nextCharge, parseAmount, parseDay, sortExpenses, cleanPayUrl, type Currency, type ExpenseDto, type GastosDto } from '@/lib/gastos';
+import { CURRENCIES, EXPENSE_COLORS, EXPENSE_NAME_MAX, isPaid, monthlyTotals, paidCount, money, nextCharge, parseAmount, parseDay, sortExpenses, cleanPayUrl, type Currency, type ExpenseDto, type GastosDto } from '@/lib/gastos';
 import { dayKey } from '@/lib/time';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
 import { Shell, type FolderViewProps } from './FolderViews';
-import { IconPencil, IconPlus, IconWallet } from './icons';
+import { IconCheck, IconPencil, IconPlus, IconWallet } from './icons';
 import { TileBoard } from './TileBoard';
 
 const COLOR_NAMES = ['Naranja', 'Rojo', 'Violeta', 'Índigo', 'Azul', 'Turquesa', 'Verde', 'Lima', 'Mostaza', 'Gris'];
@@ -17,18 +17,18 @@ function daysIn(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-function Tile({ expense, accent, onEdit }: { expense: ExpenseDto; accent: string; onEdit: () => void }) {
+function Tile({ expense, accent, paid, online, onEdit, onPaid }: { expense: ExpenseDto; accent: string; paid: boolean; online: boolean; onEdit: () => void; onPaid: () => void }) {
   const detail = (
     <>
-      <span className="ink block truncate text-[15px] leading-tight font-bold tracking-tight">{expense.name}</span>
+      <span className={`ink block truncate text-[15px] leading-tight font-bold tracking-tight ${paid ? 'line-through decoration-2' : ''}`}>{expense.name}</span>
       <span className="flex items-baseline justify-between gap-2 text-[13px]">
-        <span className="ink font-semibold">{money(expense.amount, expense.currency)}</span>
+        <span className={`ink font-semibold ${paid ? 'line-through' : ''}`}>{money(expense.amount, expense.currency)}</span>
         <span className="text-muted">{expense.paused ? 'Pausado' : expense.day === null ? '' : `día ${expense.day}`}</span>
       </span>
     </>
   );
   return (
-    <li className={`gxt ${expense.paused ? 'gxp' : 'tint'}`} style={{ ['--a' as string]: expense.color || accent }} data-paused={expense.paused || undefined}>
+    <li className={`gxt ${expense.paused ? 'gxp' : 'tint'}`} style={{ ['--a' as string]: expense.color || accent }} data-paused={expense.paused || undefined} data-paid={paid || undefined}>
       {expense.url ? (
         <a href={expense.url} target="_blank" rel="noopener noreferrer" className="gxm" aria-label={`Pagar ${expense.name}`}>
           {detail}
@@ -43,11 +43,16 @@ function Tile({ expense, accent, onEdit }: { expense: ExpenseDto; accent: string
           <IconPencil width={14} height={14} />
         </button>
       )}
+      {!expense.paused && (
+        <button type="button" role="checkbox" aria-checked={paid} aria-label={`Pagado este mes: ${expense.name}`} className="gxc" disabled={!online} onClick={onPaid}>
+          {paid && <IconCheck width={14} height={14} />}
+        </button>
+      )}
     </li>
   );
 }
 
-function ExpenseDialog({ initial, accent, busy, onClose, onSave, onDelete }: { initial: ExpenseDto | null; accent: string; busy: boolean; onClose: () => void; onSave: (input: Omit<ExpenseDto, 'id'>) => void; onDelete: () => void }) {
+function ExpenseDialog({ initial, accent, busy, onClose, onSave, onDelete }: { initial: ExpenseDto | null; accent: string; busy: boolean; onClose: () => void; onSave: (input: Omit<ExpenseDto, 'id' | 'paidMonth'>) => void; onDelete: () => void }) {
   const uid = useId();
   const [name, setName] = useState(initial?.name ?? '');
   const [amount, setAmount] = useState(initial ? String(initial.amount).replace('.', ',') : '');
@@ -227,6 +232,8 @@ export function GastosView(p: FolderViewProps) {
   const totals = useMemo(() => monthlyTotals(expenses), [expenses]);
   const today = dayKey(p.now);
   const next = useMemo(() => nextCharge(expenses, Number(today.slice(8, 10)), daysIn(Number(today.slice(0, 4)), Number(today.slice(5, 7)))), [expenses, today]);
+  const month = today.slice(0, 7);
+  const paidNow = useMemo(() => paidCount(expenses, month), [expenses, month]);
   const income = data?.income ?? null;
   const pct = income !== null ? Math.min(100, Math.round((totals.ARS / income) * 100)) : 0;
   const editing = dialog?.kind === 'expense' && dialog.id !== null ? (expenses.find((e) => e.id === dialog.id) ?? null) : null;
@@ -241,6 +248,18 @@ export function GastosView(p: FolderViewProps) {
       p.onToast('No se pudo guardar. Probá de nuevo.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const togglePaid = async (e: ExpenseDto) => {
+    const before = data;
+    const paid = !isPaid(e, month);
+    setData((d) => (d ? { ...d, expenses: d.expenses.map((x) => (x.id === e.id ? { ...x, paidMonth: paid ? month : '' } : x)) } : d));
+    try {
+      setData(await saveExpense(e.id, { paid }));
+    } catch {
+      setData(before);
+      p.onToast('No se pudo guardar. Probá de nuevo.');
     }
   };
 
@@ -287,6 +306,7 @@ export function GastosView(p: FolderViewProps) {
                 </p>
               </div>
             )}
+            {active > 0 && <p className="pt-3 text-[13px] text-muted">{paidNow === 0 ? 'Todavía no marcaste ningún pago de este mes' : `Pagaste ${paidNow} de ${active} este mes`}</p>}
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-4">
               <p className="text-[13px] text-muted">{next ? `Próximo cobro: ${next.expense.name}, ${next.in === 0 ? 'hoy' : next.in === 1 ? 'mañana' : `en ${next.in} días`}` : 'Sin días de cobro cargados'}</p>
               <button type="button" className="text-[13px] text-muted underline underline-offset-2" disabled={!p.online} onClick={() => setDialog({ kind: 'income' })}>
@@ -305,7 +325,7 @@ export function GastosView(p: FolderViewProps) {
         {data !== null && (
           <ul aria-label="Servicios" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
             {expenses.map((e) => (
-              <Tile key={e.id} expense={e} accent={p.folder.color} onEdit={() => setDialog({ kind: 'expense', id: e.id })} />
+              <Tile key={e.id} expense={e} accent={p.folder.color} paid={isPaid(e, month)} online={p.online} onEdit={() => setDialog({ kind: 'expense', id: e.id })} onPaid={() => void togglePaid(e)} />
             ))}
             <li className="contents">
               <button type="button" className="gxt gxn" disabled={!p.online} onClick={() => setDialog({ kind: 'expense', id: null })}>

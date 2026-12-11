@@ -130,6 +130,8 @@ Con [Google Calendar](google-calendar.md) conectado, al final hay una línea con
 
 Una tarjeta por servicio (nombre, monto, día del mes en que se cobra, en pesos o dólares), editables y pausables. Arriba, **Se va apenas ingresa** suma lo que se cobra por mes y, con tu ingreso cargado (**Cambiar ingreso**), cuánto te queda libre y cuál es el próximo cobro. **Fantasmas** son secciones con cuadros sueltos que armás con **Nueva sección** (por ejemplo «Para este año»): tienen su propia suma y no cuentan en el total mensual. Los montos son a mano; no hay conexión con bancos.
 
+**Pagado este mes:** cada servicio activo tiene una casilla abajo a la derecha. Al marcarla se tacha y arriba dice «Pagaste N de M este mes». La marca se reinicia sola al empezar el mes siguiente (el servicio y sus datos no se tocan); un servicio solo se elimina desde **Editar → Eliminar** con confirmación. Marcar un pago no cambia los totales.
+
 ### Proyectos
 
 Una carpeta por cliente, con sus reuniones adentro. La pantalla principal muestra una tarjeta por cliente (reuniones, fecha de la última, cuántas tienen brief), las «Reuniones recientes» y «Sin cliente» para lo que llegó con `#proyecto` sin nombre de cliente. **Agregar cliente** y **Editar cliente** (renombrar, color, contraseña, borrar; las reuniones no se borran).
@@ -163,7 +165,7 @@ Cada disciplina es una pestaña con sus notas, turnos y preguntas. **Agregar dis
 
 ### Psicóloga
 
-Próxima sesión (la nota con fecha de la carpeta) y tres listas: temas a charlar y ejercicios (con casillero) y mensajes para copiar. Al tildar un ejercicio pasa a **Ejercicios completados**; si lo destildás, vuelve. Los temas funcionan igual (**Agregar tema**, **Temas charlados**).
+Arriba se destaca lo siguiente por hacer: el ejercicio pendiente más antiguo y, si no hay, el tema más antiguo por charlar (tocalo para abrirlo), junto con cuántos temas y ejercicios quedan. Abajo, notas, temas a charlar y ejercicios (con casillero) y mensajes para copiar. Al tildar un ejercicio pasa a **Ejercicios completados**; si lo destildás, vuelve. Los temas funcionan igual (**Agregar tema**, **Temas charlados**).
 
 Tocá un ejercicio o tema y se abre como página propia, con espacio para **notas internas**: cada una puede llevar una foto (se achica a 1280 px, máx. 2 MB) y un link con vista previa. Lo que escribís queda como borrador en el dispositivo hasta **Guardar nota** (o Ctrl/Cmd + Enter). Las notas internas no aparecen en la búsqueda ni en los conteos y heredan la contraseña de la carpeta. Necesitan conexión.
 
@@ -189,7 +191,7 @@ La barra del mes cuenta con la hora de Argentina, se actualiza cada minuto y mar
 
 ### En el celular
 
-Abajo flota una barra con Inicio, Eventos y Buscar. El botón **+** despliega las demás secciones y **Nueva nota**; en Inicio, el botón de al lado abre el historial de objetivos.
+Abajo flota una barra con Inicio y dos lugares que podés cambiar: por defecto, Eventos y Buscar. **Mantené apretado** cualquiera de los dos y elegí Buscar o cualquier sección; si elegís una que ya está en la barra, se intercambian. **Restablecer barra** vuelve a Eventos y Buscar. La elección se recuerda en cada dispositivo. El botón **+** despliega las secciones que no están en la barra y **Nueva nota**; en Inicio, el botón de al lado abre el historial de objetivos.
 
 ### Sin conexión
 
