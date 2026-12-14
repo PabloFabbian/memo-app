@@ -10,8 +10,9 @@
 - **Carpetas con contraseña.** **Ocultan** las notas dentro de la app, pero no las **cifran**: en la base de Neon el texto está en claro. Sirven para que nadie las vea desde la web, no contra alguien con acceso a tu cuenta de Neon o Vercel. Una subcarpeta con contraseña también esconde sus notas en la carpeta de arriba.
 - **Intentos fallidos.** Solo se frenan con una espera de menos de un segundo: usá contraseñas largas.
 - **Copia en el dispositivo.** Inicio se guarda en el dispositivo para abrir rápido o sin conexión. *Bloquear carpetas* o *Salir* borran esa copia.
-- **Claves.** Nunca subas `.env.local` a GitHub (ya está ignorado). `XAI_API_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET` y `GOOGLE_SERVICE_ACCOUNT_JSON` se cargan solo en Vercel y en tu `.env.local`.
+- **Claves.** Nunca subas `.env.local` a GitHub (ya está ignorado). `GEMINI_API_KEY`, `XAI_API_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET` y `GOOGLE_SERVICE_ACCOUNT_JSON` se cargan solo en Vercel y en tu `.env.local`.
 - **Google.** La clave da acceso al calendario que compartiste con esa cuenta y a nada más; si se filtra, borrala en Google Cloud. El texto completo de cada nota con fecha viaja a Google como descripción del evento y lo ve quien tenga acceso a ese calendario. Las notas de carpetas con contraseña nunca se envían.
+- **IA.** Al generar un brief, la transcripción completa viaja a Google (Gemini) o a xAI (Grok). En el plan gratis de la API de Gemini, Google puede usar lo que enviás para mejorar sus productos; en el plan con facturación no. Si las reuniones son confidenciales, usá un plan de pago o el prompt para copiar.
 - **Repositorio público.** El código no contiene bases de datos ni claves: cada copia usa las suyas. Una copia (fork o clon) no puede acceder a tus datos.
 
 ## Límites

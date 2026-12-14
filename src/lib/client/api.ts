@@ -1,4 +1,5 @@
 import { AUDIO_DIRECT_MAX_BYTES, AUDIO_PART_BYTES, type SongFields } from '../song';
+import type { AiStatus } from '../ai';
 import type { AlbumDto } from '../albums';
 import type { BoardDto, TileInput } from '../boards';
 import type { ConsultaDto, ConsultaEventDto } from '../consultas';
@@ -295,6 +296,8 @@ export const fetchBriefs = (folderId: number) => request<{ docs: DocBrief[] }>(`
 
 export const requestBrief = (noteId: number, input: { transcript: string; sideA: string; sideB: string; heldOn: string }) =>
   request<BriefDto>(`/api/notes/${noteId}/brief`, { method: 'POST', body: JSON.stringify(input) });
+
+export const fetchAi = () => request<AiStatus>('/api/ai');
 
 export const fetchPromptTemplate = () => request<PromptTemplateDto>('/api/proyectos/prompt');
 

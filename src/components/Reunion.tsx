@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import * as api from '@/lib/client/api';
 import { useDoc, type DocField, type DocState } from '@/lib/client/useDoc';
+import type { AiStatus } from '@/lib/ai';
 import { GROK_MESSAGES, isGrokCode } from '@/lib/grokCodes';
 import { BRIEF_MAX, cleanTranscript, countWords, decodeTranscript, isTranscriptFile, parseHeldOn, TRANSCRIPT_ACCEPT, TRANSCRIPT_FILE_MAX, TRANSCRIPT_MAX } from '@/lib/proyectos';
 import { dayKey } from '@/lib/time';
@@ -15,6 +16,7 @@ import { Inline, Rich } from './Rich';
 const panel = 'flex min-w-0 flex-col gap-3 rounded-[var(--r)] border border-line p-5 md:p-6';
 const heading = 'm-0 text-[17px] leading-tight font-bold tracking-tight';
 const number = (n: number) => n.toLocaleString('es-AR');
+const AUTO_PASTE_MIN = 300;
 const FIELD_NAMES: Record<DocField, string> = { transcript: 'la transcripción', sideA: 'el Lado A', sideB: 'el Lado B', heldOn: 'la fecha' };
 
 export interface ReunionProps {
@@ -48,7 +50,7 @@ function grokMessage(error: unknown): string {
     if (error.code === 'too_large') return 'La transcripción o el brief superan el máximo permitido.';
     if (error.code === 'not_found') return 'La reunión ya no existe.';
   }
-  if (error instanceof api.NetworkError) return 'Sin conexión: no se pudo consultar a Grok.';
+  if (error instanceof api.NetworkError) return 'Sin conexión: no se pudo consultar a la IA.';
   return 'No se pudo generar el brief. Probá de nuevo o usá el prompt para copiar.';
 }
 
@@ -94,6 +96,7 @@ export function Reunion(p: ReunionProps) {
   const [pasted, setPasted] = useState('');
   const [generating, setGenerating] = useState(false);
   const [grokIssue, setGrokIssue] = useState<{ message: string; text?: string } | null>(null);
+  const [ai, setAi] = useState<AiStatus | null>(null);
   const run = useRef(0);
   const latest = useRef({ sideA: '', sideB: '' });
   const [incoming, setIncoming] = useState<{ text: string; name: string } | null>(null);
@@ -118,6 +121,19 @@ export function Reunion(p: ReunionProps) {
     latest.current = { sideA, sideB };
   });
 
+  useEffect(() => {
+    let alive = true;
+    api
+      .fetchAi()
+      .then((status) => {
+        if (alive) setAi(status);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   useEffect(
     () => () => {
       run.current += 1;
@@ -125,9 +141,18 @@ export function Reunion(p: ReunionProps) {
     [],
   );
 
+  const aiName = ai?.provider === 'gemini' ? 'Gemini' : ai?.provider === 'xai' ? 'Grok' : 'la IA';
+
   const setTranscript = (next: string, message: string, previous: string) => {
     doc.set({ transcript: next });
     p.onToast(message, () => doc.set({ transcript: previous }));
+    if (next.trim() !== '') void autoBrief(next);
+  };
+
+  const autoBrief = async (text: string) => {
+    if (!ai?.configured || !p.online || !ready) return;
+    if (latest.current.sideA.trim() !== '' || latest.current.sideB.trim() !== '') return;
+    await generate(text);
   };
 
   const readFile = async (file: File | undefined) => {
@@ -182,15 +207,15 @@ export function Reunion(p: ReunionProps) {
     p.onToast(which, () => doc.set({ sideA: before.sideA, sideB: before.sideB }));
   };
 
-  const generate = async () => {
+  const generate = async (source: string = transcript) => {
     if (!ready || generating) return;
     const mine = run.current;
     setGenerating(true);
     setGrokIssue(null);
     try {
-      const brief = await api.requestBrief(p.id, { transcript, sideA, sideB, heldOn: effective });
+      const brief = await api.requestBrief(p.id, { transcript: source, sideA: latest.current.sideA, sideB: latest.current.sideB, heldOn: effective });
       if (run.current !== mine) return;
-      if (!brief.foundA && !brief.foundB) setGrokIssue({ message: 'Grok respondió, pero sin los títulos «Lado A» y «Lado B».', text: brief.text });
+      if (!brief.foundA && !brief.foundB) setGrokIssue({ message: `${aiName === 'la IA' ? 'La IA' : aiName} respondió, pero sin los títulos «Lado A» y «Lado B».`, text: brief.text });
       else applyBrief({ sideA: brief.foundA ? brief.sideA : undefined, sideB: brief.foundB ? brief.sideB : undefined });
     } catch (error) {
       if (run.current === mine) setGrokIssue({ message: grokMessage(error) });
@@ -260,12 +285,12 @@ export function Reunion(p: ReunionProps) {
               </button>
               <button type="button" className="btn-dark gap-2" disabled={!ready || !p.online || generating || transcript.trim() === ''} aria-busy={generating} onClick={() => void generate()}>
                 {generating ? <IconSync width={16} height={16} className="animate-spin" /> : <IconSpark width={16} height={16} />}
-                {generating ? 'Generando…' : 'Generar con Grok'}
+                {generating ? 'Generando…' : `Generar con ${aiName}`}
               </button>
             </div>
             {generating && (
               <p role="status" aria-live="polite" className="m-0 text-[13px] text-muted">
-                Grok está leyendo la transcripción. Puede tardar hasta un minuto.
+                {aiName === 'la IA' ? 'La IA' : aiName} está leyendo la transcripción. Puede tardar hasta un minuto.
               </p>
             )}
             {grokIssue && (
@@ -363,6 +388,10 @@ export function Reunion(p: ReunionProps) {
                   aria-label="Transcripción de la reunión"
                   placeholder="Pegá acá la transcripción de la reunión, o importá un archivo .txt, .md, .srt o .vtt (también podés arrastrarlo hasta acá)."
                   onChange={(e) => doc.set({ transcript: e.target.value })}
+                  onPaste={(e) => {
+                    const text = e.clipboardData.getData('text');
+                    if (transcript.trim() === '' && text.trim().length >= AUTO_PASTE_MIN && text.length <= TRANSCRIPT_MAX) void autoBrief(text);
+                  }}
                   className={`${fieldClass} h-72 resize-y leading-relaxed md:h-[26rem]`}
                 />
                 {notice && (
@@ -387,7 +416,7 @@ export function Reunion(p: ReunionProps) {
 
               <div className="grid items-start gap-5 md:grid-cols-2">
                 <BriefField label="Lado A" hint="Lo que pidió el cliente" placeholder="Pedidos, plazos, presupuesto, referencias…" value={sideA} disabled={!ready} onChange={(value) => doc.set({ sideA: value })} />
-                <BriefField label="Lado B" hint="Lo que hay que resolver" placeholder="Decisiones pendientes, riesgos, preguntas, próximos pasos…" value={sideB} disabled={!ready} onChange={(value) => doc.set({ sideB: value })} />
+                <BriefField label="Lado B" hint="Para revisar" placeholder="Lo que conviene confirmar o mirar dos veces…" value={sideB} disabled={!ready} onChange={(value) => doc.set({ sideB: value })} />
               </div>
             </>
           )}

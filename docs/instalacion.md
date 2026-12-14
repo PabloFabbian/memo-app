@@ -87,7 +87,7 @@ No hace falta crear tablas: la app las crea sola, junto con las carpetas inicial
 
 `vercel.json` fija la región de las funciones en São Paulo (`gru1`), cerca de Neon. Si cambiás una variable más adelante, **redesplegá** (Deployments → ⋯ → Redeploy).
 
-El resto de las variables (Google, Grok, avisos) está en la [referencia](referencia.md#variables-de-entorno).
+El resto de las variables (Google, Gemini, Grok, avisos) está en la [referencia](referencia.md#variables-de-entorno).
 
 <details>
 <summary>Si venías usando el bot de Telegram</summary>

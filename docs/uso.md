@@ -136,13 +136,15 @@ Una tarjeta por servicio (nombre, monto, día del mes en que se cobra, en pesos 
 
 Una carpeta por cliente, con sus reuniones adentro. La pantalla principal muestra una tarjeta por cliente (reuniones, fecha de la última, cuántas tienen brief), las «Reuniones recientes» y «Sin cliente» para lo que llegó con `#proyecto` sin nombre de cliente. **Agregar cliente** y **Editar cliente** (renombrar, color, contraseña, borrar; las reuniones no se borran).
 
-**La reunión** se abre como página: título, fecha, **Transcripción** y dos lados del brief. **Lado A** es lo que pidió el cliente y **Lado B** lo que hay que resolver.
+**La reunión** se abre como página: título, fecha, **Transcripción** y dos lados del brief. **Lado A** es lo que pidió el cliente, casi textual; **Lado B** es lo que conviene revisar o confirmar antes de avanzar (pedidos ambiguos, cosas que dependen del contexto, riesgos).
 
 - **Transcripción:** pegás el texto o **Importar archivo** (también arrastrando): .txt, .md, .srt y .vtt de hasta 3 MB; en subtítulos se sacan números y horas y quedan los nombres de quien habla. Si ya había una, la app pregunta si reemplazarla o agregar al final.
 - **Guardado automático** mientras escribís. Sin internet queda como borrador en el dispositivo y al reabrir la app ofrece **Recuperar** o **Descartar**.
 - **Armar prompt para la IA:** abre el prompt ya armado (cliente, reunión, fecha, transcripción y, si querés, los briefs anteriores) con su tamaño aproximado. **Copiar prompt**, lo pegás en la IA que uses, pegás la respuesta en el segundo cuadro y **Cargar en la reunión** separa «Lado A» y «Lado B».
 - **Editar plantilla** cambia el texto base para todos los clientes. Se reemplazan `{{cliente}}`, `{{reunion}}`, `{{fecha}}`, `{{transcripcion}}`, `{{lado_a}}`, `{{lado_b}}`, `{{anteriores}}` y `{{brief_actual}}`; **Usar la original** vuelve al texto de fábrica.
-- **Generar con Grok:** con `XAI_API_KEY` cargada, ese mismo prompt se manda a xAI y la respuesta se carga sola. Sin clave, la app no llama a ninguna IA.
+- **Generar con Gemini / Grok:** con `GEMINI_API_KEY` (o `XAI_API_KEY`) cargada, ese mismo prompt se manda a la IA y la respuesta se carga sola. Sin clave, la app no llama a ninguna IA.
+- **Brief automático:** al importar un archivo o pegar una transcripción larga (300 caracteres o más), si hay IA configurada y los dos lados están vacíos, el brief se genera solo. Nunca pisa un brief que ya tiene texto, y se puede deshacer desde el aviso. Si cambiás la transcripción después, generalo de nuevo con el botón.
+- La plantilla de fábrica pide listas cortas y casuales, de hasta 8 puntos por lado. Si ya habías editado la plantilla, **Usar la original** carga la nueva.
 
 Una nota con `#proyecto` y el nombre de un cliente cae en su carpeta como reunión.
 

@@ -49,7 +49,7 @@ describe('building the prompt', () => {
     expect(out).toContain('Reunión: Reunión inicial (30/11/2026)');
     expect(out).toContain('"""\nQuiero una web nueva.\n"""');
     expect(out).toContain('## LADO A · Lo que pidió el cliente');
-    expect(out).toContain('## LADO B · Lo que hay que resolver');
+    expect(out).toContain('## LADO B · Para revisar');
     expect(out).not.toContain('{{');
   });
 

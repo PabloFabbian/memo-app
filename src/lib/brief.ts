@@ -1,4 +1,5 @@
-import { askGrok, type GrokAnswer } from './grok';
+import { askAi } from './ai';
+import type { GrokAnswer } from './grok';
 import { BRIEF_MAX, TRANSCRIPT_MAX, buildPrompt, earlierBriefs, normalizeDocText, parseHeldOn, slashDate, splitBrief, type BriefDto, type DocBrief } from './proyectos';
 import { RepoError, getDoc, getPromptTemplate, listDocs, loadFolders } from './repo';
 import { dayKey } from './time';
@@ -18,7 +19,7 @@ function field(value: unknown, stored: string, max: number, name: string): strin
   return text;
 }
 
-export async function generateBrief(id: number, input: BriefInput, unlocked: ReadonlySet<number>, ask: (prompt: string) => Promise<GrokAnswer> = askGrok): Promise<BriefDto> {
+export async function generateBrief(id: number, input: BriefInput, unlocked: ReadonlySet<number>, ask: (prompt: string) => Promise<GrokAnswer> = askAi): Promise<BriefDto> {
   const { note, doc } = await getDoc(id, unlocked);
   const transcript = field(input.transcript, doc.transcript, TRANSCRIPT_MAX, 'transcript');
   if (transcript.trim() === '') throw new RepoError('invalid', 'transcript');

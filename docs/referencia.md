@@ -14,7 +14,10 @@ Se cargan en Vercel (Settings → Environment Variables) y, para desarrollo, en 
 | `NEXT_PUBLIC_APP_NAME` | no | Nombre visible (por defecto "Mis notas") |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | para Google Calendar | Contenido completo del archivo JSON de la cuenta de servicio |
 | `GOOGLE_CALENDAR_ID` | para Google Calendar | Calendario a sincronizar (tu correo de Google, para el principal) |
-| `XAI_API_KEY` | para Grok | Clave de xAI; habilita **Generar con Grok** en las reuniones |
+| `GEMINI_API_KEY` | para la IA | Clave de Google AI Studio (tiene plan gratis); habilita **Generar con Gemini** y el brief automático. Si también hay clave de xAI, se usa esta |
+| `GEMINI_MODEL` | no | Modelo de Gemini (por defecto `gemini-3.5-flash`) |
+| `GEMINI_BASE_URL` | no | Dirección de la API de Gemini (por defecto `https://generativelanguage.googleapis.com/v1beta`) |
+| `XAI_API_KEY` | para la IA | Clave de xAI (prepago, sin plan gratis); habilita **Generar con Grok** si no hay clave de Gemini |
 | `XAI_MODEL` | no | Modelo de Grok (por defecto `grok-4.3`) |
 | `XAI_BASE_URL` | no | Dirección de la API de xAI (por defecto `https://api.x.ai/v1`) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | para avisos al celular | Claves de las notificaciones (`npm run push:keys`) |

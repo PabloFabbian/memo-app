@@ -53,7 +53,7 @@ export interface PromptTemplateDto {
   custom: boolean;
 }
 
-export const DEFAULT_PROMPT = `Sos un analista de producto que ayuda a un desarrollador freelance a convertir la transcripción de una reunión con un cliente en un brief claro y accionable.
+export const DEFAULT_PROMPT = `Sos el asistente de un desarrollador freelance. Con la transcripción de una reunión con un cliente armás dos listas cortas, en tono casual.
 
 Cliente: {{cliente}}
 Reunión: {{reunion}} ({{fecha}})
@@ -67,17 +67,15 @@ Transcripción de la reunión:
 {{transcripcion}}
 """
 
-Respondé en español rioplatense y sin inventar nada que no esté en la transcripción. Si falta un dato, escribí «A confirmar». Usá exactamente este formato:
+Respondé en español rioplatense, sin inventar nada que no esté en la transcripción. Usá exactamente este formato:
 
 ## LADO A · Lo que pidió el cliente
-- Pedidos concretos, con sus palabras cuando se pueda.
-- Plazos, presupuesto, referencias y restricciones que mencionó.
+Casi textual: un punto por cada pedido, con las palabras del cliente (entre comillas si es una frase suya). Plazos, montos, referencias y restricciones tal como los dijo. Sin interpretar, sin resumir de más y sin agregar nada tuyo.
 
-## LADO B · Lo que hay que resolver
-- Decisiones técnicas y de diseño pendientes.
-- Riesgos y supuestos.
-- Preguntas para el cliente.
-- Próximos pasos, con responsable y fecha si se nombraron.`;
+## LADO B · Para revisar
+Solo lo que necesita una segunda mirada o confirmación antes de avanzar: pedidos ambiguos o contradictorios, cosas que dependen del contexto o pueden cambiar, decisiones a confirmar con el cliente y riesgos. En cada punto decí qué es y por qué conviene revisarlo.
+
+Máximo 8 puntos por lado, de una o dos líneas cada uno. Si algo no quedó claro, escribí «A confirmar». Si un lado no tiene nada, dejalo con un solo punto que lo diga.`;
 
 export const BRIEF_HISTORY = 5;
 
@@ -150,7 +148,7 @@ export interface SplitBrief {
 const MARKER = /^\s*(?:#{1,6}\s*)?(?:[*_]{1,3}\s*)?lado\s*([ab])\b(.*)$/i;
 const SEPARATOR = /^\s*(?:$|[:：·•\-–—.)(*_|/])/;
 const INLINE = /^\s*[*_]*\s*[:：]\s*[*_]*\s*(\S.*)$/;
-const SUBTITLE = /^(?:lo que (?:pidio|pide|pidieron|quiere) (?:el )?cliente|lo que hay que resolver|lo que queda por resolver)\.?$/;
+const SUBTITLE = /^(?:lo que (?:pidio|pide|pidieron|quiere) (?:el )?cliente|lo que hay que resolver|lo que queda por resolver|para revisar|a revisar)\.?$/;
 
 const unwrapFence = (text: string): string => {
   const trimmed = text.trim();
