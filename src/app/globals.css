@@ -1517,6 +1517,28 @@ dialog {
       opacity: 0;
     }
   }
+  .grl[data-before='true'] {
+    box-shadow: 0 -2px 0 0 var(--a, var(--fg));
+  }
+  .grl[data-after='true'] {
+    box-shadow: 0 2px 0 0 var(--a, var(--fg));
+  }
+  .ggrip {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 44px;
+    margin-top: -2px;
+    color: var(--faint);
+    cursor: grab;
+    touch-action: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ggrip {
+      display: none;
+    }
+  }
   .grl[data-dragging='true'],
   .hslot[data-dragging='true'] {
     opacity: 0.35;

@@ -41,6 +41,16 @@ export interface BriefDto {
   model: string;
 }
 
+export type BriefJobState = 'idle' | 'running' | 'failed';
+
+export interface BriefJobDto {
+  state: BriefJobState;
+  code?: string;
+}
+
+export const BRIEF_JOB_STALE_MS = 90_000;
+export const briefJobKey = (noteId: number): string => `brief_job:${noteId}`;
+
 export interface DocPatch {
   transcript?: string;
   sideA?: string;

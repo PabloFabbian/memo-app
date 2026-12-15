@@ -379,4 +379,5 @@ export const MIGRATIONS: string[][] = [
     )`,
   ],
   [`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS paid_month text NOT NULL DEFAULT ''`],
+  [`ALTER TABLE notes ADD COLUMN IF NOT EXISTS goal_pos integer`],
 ];

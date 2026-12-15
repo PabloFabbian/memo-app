@@ -93,6 +93,8 @@ Todo lo que guardes en la carpeta Objetivos (o sus subcarpetas) es una tarea con
 
 Para que una frase caiga en la lista correcta usá el tag o el menú ⋯. Sin tag se reparten por palabras clave: «hoy» o «todos los días» → Diarios; «este año» → De año; amigos, familia o cumpleaños → Sociales; «comprarme», «ahorrar» o «auto» → Materiales; el resto, Extras.
 
+**Ordenar objetivos.** En Inicio, arrastrá un objetivo hacia arriba o abajo dentro de su lista; una línea marca dónde va a caer. En el celular se arrastra desde el agarre (los seis puntos) a la derecha de cada objetivo, y desde el teclado con **Alt + ↑ / ↓** sobre el objetivo. **Ctrl + Z** deshace el último cambio de orden y **Ctrl + Y** (o Ctrl + Shift + Z) lo rehace; en el celular, el aviso «Orden cambiado» tiene **Deshacer**. El orden queda guardado y los objetivos nuevos se suman arriba. Soltar un objetivo sobre la tarjeta Hoy sigue sirviendo para elegirlo.
+
 ### Hábito de 21 días
 
 Una línea chica al pie de la tarjeta de Hoy, con su avance («8/21»). Tocala para elegir el hábito, el primer día y cuándo cuenta un día: «Cuando completo mis objetivos del día» o «Lo marco yo». Si se corta la racha, la app avisa y podés **Reiniciar desde hoy**; al cumplir los 21 días queda «Hábito creado».
@@ -143,7 +145,7 @@ Una carpeta por cliente, con sus reuniones adentro. La pantalla principal muestr
 - **Armar prompt para la IA:** abre el prompt ya armado (cliente, reunión, fecha, transcripción y, si querés, los briefs anteriores) con su tamaño aproximado. **Copiar prompt**, lo pegás en la IA que uses, pegás la respuesta en el segundo cuadro y **Cargar en la reunión** separa «Lado A» y «Lado B».
 - **Editar plantilla** cambia el texto base para todos los clientes. Se reemplazan `{{cliente}}`, `{{reunion}}`, `{{fecha}}`, `{{transcripcion}}`, `{{lado_a}}`, `{{lado_b}}`, `{{anteriores}}` y `{{brief_actual}}`; **Usar la original** vuelve al texto de fábrica.
 - **Generar con Gemini / Grok:** con `GEMINI_API_KEY` (o `XAI_API_KEY`) cargada, ese mismo prompt se manda a la IA y la respuesta se carga sola. Sin clave, la app no llama a ninguna IA.
-- **Brief automático:** al importar un archivo o pegar una transcripción larga (300 caracteres o más), si hay IA configurada y los dos lados están vacíos, el brief se genera solo. Nunca pisa un brief que ya tiene texto, y se puede deshacer desde el aviso. Si cambiás la transcripción después, generalo de nuevo con el botón.
+- **Brief automático:** al importar un archivo o pegar una transcripción larga (300 caracteres o más), si hay IA configurada y los dos lados están vacíos, el brief se genera solo. Corre en el servidor: podés salir de la pantalla o cerrar la app y, cuando vuelvas, el brief ya está cargado (o el motivo del error). Nunca pisa un brief que ya tiene texto, y se puede deshacer desde el aviso. Si cambiás la transcripción después, generalo de nuevo con el botón.
 - La plantilla de fábrica pide listas cortas y casuales, de hasta 8 puntos por lado. Si ya habías editado la plantilla, **Usar la original** carga la nueva.
 
 Una nota con `#proyecto` y el nombre de un cliente cae en su carpeta como reunión.

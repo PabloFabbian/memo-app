@@ -24,6 +24,16 @@ export const IconClose = (p: SVGProps<SVGSVGElement>) => (
     <path d="M6 6l12 12M18 6 6 18" />
   </Svg>
 );
+export const IconGrip = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p} fill="currentColor" stroke="none">
+    <circle cx="9" cy="7" r="1.6" />
+    <circle cx="15" cy="7" r="1.6" />
+    <circle cx="9" cy="12" r="1.6" />
+    <circle cx="15" cy="12" r="1.6" />
+    <circle cx="9" cy="17" r="1.6" />
+    <circle cx="15" cy="17" r="1.6" />
+  </Svg>
+);
 export const IconPlus = (p: SVGProps<SVGSVGElement>) => (
   <Svg {...p}>
     <path d="M12 5v14M5 12h14" />

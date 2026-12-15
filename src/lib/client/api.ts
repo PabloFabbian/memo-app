@@ -6,7 +6,7 @@ import type { ConsultaDto, ConsultaEventDto } from '../consultas';
 import type { ExpenseInput, GastosDto } from '../gastos';
 import type { HabitDto, HabitMode } from '../habit';
 import type { ReminderDto } from '../reminders';
-import type { BriefDto, DocBrief, DocDto, DocPatch, DocSummary, PromptTemplateDto } from '../proyectos';
+import type { BriefDto, BriefJobDto, DocBrief, DocDto, DocPatch, DocSummary, PromptTemplateDto } from '../proyectos';
 import type { EventEdit } from '../events';
 import type { CreateResult, EntriesDto, EntryDto, GcalDto, GcalEventDto, GcalSyncDto, GcalTestDto, LinkDto, MetricDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto, TodayDto } from '../types';
 
@@ -296,6 +296,12 @@ export const fetchBriefs = (folderId: number) => request<{ docs: DocBrief[] }>(`
 
 export const requestBrief = (noteId: number, input: { transcript: string; sideA: string; sideB: string; heldOn: string }) =>
   request<BriefDto>(`/api/notes/${noteId}/brief`, { method: 'POST', body: JSON.stringify(input) });
+
+export const reorderGoals = (folderId: number, ids: number[]) => request<{ ok: boolean }>('/api/objetivos/order', { method: 'PUT', body: JSON.stringify({ folderId, ids }) });
+
+export const startBriefJob = (noteId: number, transcript: string) => request<BriefJobDto>(`/api/notes/${noteId}/brief`, { method: 'POST', body: JSON.stringify({ auto: true, transcript }) });
+
+export const fetchBriefJob = (noteId: number) => request<BriefJobDto>(`/api/notes/${noteId}/brief`);
 
 export const fetchAi = () => request<AiStatus>('/api/ai');
 

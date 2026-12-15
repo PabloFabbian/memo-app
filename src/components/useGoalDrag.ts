@@ -9,12 +9,16 @@ export interface DragView {
   id: number;
   from: DragSource;
   over: boolean;
+  folderId: number | null;
+  index: number | null;
 }
 
 interface Press {
   id: number;
   from: DragSource;
   label: string;
+  folderId: number | null;
+  touch: boolean;
   x: number;
   y: number;
   started: boolean;
@@ -31,14 +35,28 @@ function zoneAt(x: number, y: number): Zone | null {
   return zone === 'today' || zone === 'lists' ? zone : null;
 }
 
-export function useGoalDrag(onDrop: (id: number, from: DragSource) => void) {
+function indexAt(x: number, y: number, folderId: number, dragged: number): number | null {
+  const list = document.elementFromPoint(x, y)?.closest('[data-reorder]');
+  if (!list || Number(list.getAttribute('data-reorder')) !== folderId) return null;
+  let index = 0;
+  for (const row of list.querySelectorAll<HTMLElement>('[data-item]')) {
+    if (Number(row.getAttribute('data-item')) === dragged) continue;
+    const r = row.getBoundingClientRect();
+    if (y > r.top + r.height / 2) index += 1;
+  }
+  return index;
+}
+
+export function useGoalDrag(onDrop: (id: number, from: DragSource) => void, onReorder: (folderId: number, id: number, index: number) => void) {
   const [drag, setDrag] = useState<DragView | null>(null);
   const swallow = useRef(false);
   const drop = useRef(onDrop);
+  const reorder = useRef(onReorder);
   const stop = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     drop.current = onDrop;
+    reorder.current = onReorder;
   });
 
   useEffect(
@@ -48,18 +66,26 @@ export function useGoalDrag(onDrop: (id: number, from: DragSource) => void) {
     [],
   );
 
-  const begin = useCallback((e: ReactPointerEvent<HTMLElement>, id: number, from: DragSource, label: string) => {
-    if (e.pointerType !== 'mouse' || e.button !== 0 || stop.current) return;
+  const begin = useCallback((e: ReactPointerEvent<HTMLElement>, id: number, from: DragSource, label: string, folderId: number | null = null) => {
+    const touch = e.pointerType === 'touch';
+    if ((e.pointerType !== 'mouse' && !touch) || e.button !== 0 || stop.current) return;
+    if (touch && (from !== 'list' || folderId === null)) return;
     if ((e.target as HTMLElement).closest('.gpick, .hx')) return;
-    const press: Press = { id, from, label, x: e.clientX, y: e.clientY, started: false };
+    const press: Press = { id, from, label, folderId, touch, x: e.clientX, y: e.clientY, started: false };
     const pointer = { x: e.clientX, y: e.clientY };
     const scroller = e.currentTarget.closest<HTMLElement>('.scroll-thin');
     let ghost: HTMLDivElement | null = null;
     let frame = 0;
 
+    const target = () => {
+      const over = !press.touch && accepts(press.from, zoneAt(pointer.x, pointer.y));
+      const index = !over && press.from === 'list' && press.folderId !== null ? indexAt(pointer.x, pointer.y, press.folderId, press.id) : null;
+      return { over, index };
+    };
+
     const refreshOver = () => {
-      const over = accepts(press.from, zoneAt(pointer.x, pointer.y));
-      setDrag((d) => (d && d.over !== over ? { ...d, over } : d));
+      const { over, index } = target();
+      setDrag((d) => (d && (d.over !== over || d.index !== index) ? { ...d, over, index } : d));
     };
 
     const place = () => {
@@ -92,7 +118,11 @@ export function useGoalDrag(onDrop: (id: number, from: DragSource) => void) {
       ghost = null;
       document.body.classList.remove('dragging');
       if (!press.started) return;
-      if (commit && accepts(press.from, zoneAt(pointer.x, pointer.y))) drop.current(press.id, press.from);
+      if (commit) {
+        const { over, index } = target();
+        if (over) drop.current(press.id, press.from);
+        else if (index !== null && press.folderId !== null) reorder.current(press.folderId, press.id, index);
+      }
       setTimeout(() => {
         swallow.current = false;
       }, 0);
@@ -113,7 +143,7 @@ export function useGoalDrag(onDrop: (id: number, from: DragSource) => void) {
         document.body.appendChild(ghost);
         document.body.classList.add('dragging');
         window.getSelection()?.removeAllRanges();
-        setDrag({ id: press.id, from: press.from, over: false });
+        setDrag({ id: press.id, from: press.from, over: false, folderId: press.folderId, index: null });
         frame = requestAnimationFrame(tick);
       }
       place();

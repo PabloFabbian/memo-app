@@ -297,6 +297,26 @@ export function useDoc(id: number, online: boolean, onGone: () => void) {
     };
   }, [dirtyFields, save, writeDraft]);
 
+  const refresh = useCallback(async () => {
+    try {
+      const r = await api.fetchDoc(id);
+      if (dead.current || !ready.current) return;
+      const server: DocValues = { transcript: r.doc.transcript, sideA: r.doc.sideA, sideB: r.doc.sideB, heldOn: r.doc.heldOn };
+      const dirty = dirtyFields();
+      const next = { ...current.current };
+      const base = { ...saved.current };
+      for (const f of FIELDS) {
+        if (dirty.includes(f)) continue;
+        (next as Record<string, unknown>)[f] = server[f];
+        (base as Record<string, unknown>)[f] = server[f];
+      }
+      current.current = next;
+      saved.current = base;
+      stamp.current = r.doc.updatedAt;
+      setValues(next);
+    } catch {}
+  }, [dirtyFields, id]);
+
   const flush = useCallback(() => {
     if (ready.current && dirtyFields().length > 0) void save();
   }, [dirtyFields, save]);
@@ -326,5 +346,5 @@ export function useDoc(id: number, online: boolean, onGone: () => void) {
     setDraft(null);
   }, [id]);
 
-  return { load, note, values, state, problem, draft, set, flush, retry, recover, discard };
+  return { load, note, values, state, problem, draft, set, flush, refresh, retry, recover, discard };
 }

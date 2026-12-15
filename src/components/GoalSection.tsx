@@ -2,9 +2,10 @@
 
 import { useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { stripMarks } from '@/lib/format';
+import { moveId, shiftId } from '@/lib/goalOrder';
 import type { FolderDto, HomeList, NoteDto, PickDto, TodayDto } from '@/lib/types';
 import { GoalItem } from './GoalItem';
-import { IconCheck, IconChevron, IconPlus } from './icons';
+import { IconCheck, IconChevron, IconGrip, IconPlus } from './icons';
 import { Inline } from './Rich';
 import { TodayCard } from './TodayCard';
 import { useGoalDrag, type DragSource } from './useGoalDrag';
@@ -21,6 +22,7 @@ export interface GoalSectionProps {
   onPick: (note: NoteDto) => void;
   onUnpick: (pick: PickDto) => void;
   onAdd: (folderId: number, body: string) => void;
+  onReorder: (folderId: number, before: number[], after: number[]) => void;
   onOpen: (folder: FolderDto) => void;
   onOpenKey: (key: string) => void;
   onEdit: (note: NoteDto) => void;
@@ -63,8 +65,10 @@ interface BodyProps {
   queued: string[];
   dragId: number | null;
   draggable: boolean;
+  slot: number | null;
   swallowed: () => boolean;
-  onBegin: (e: ReactPointerEvent<HTMLElement>, id: number, from: DragSource, label: string) => void;
+  onBegin: (e: ReactPointerEvent<HTMLElement>, id: number, from: DragSource, label: string, folderId?: number | null) => void;
+  onShift: (folderId: number, id: number, delta: number) => void;
   onToggle: (note: NoteDto) => void;
   onPick: (note: NoteDto) => void;
   onAdd: (folderId: number, body: string) => void;
@@ -73,16 +77,31 @@ interface BodyProps {
   onMore: () => void;
 }
 
-function Body({ list, queued, dragId, draggable, swallowed, onBegin, onToggle, onPick, onAdd, onEdit, onDelete, onMore }: BodyProps) {
+function Body({ list, queued, dragId, draggable, slot, swallowed, onBegin, onShift, onToggle, onPick, onAdd, onEdit, onDelete, onMore }: BodyProps) {
   const [value, setValue] = useState('');
+  const pending = list.items.filter((n) => !n.done);
+  const rest = pending.filter((n) => n.id !== dragId);
+  const before = slot !== null && slot < rest.length ? rest[slot].id : null;
+  const after = slot !== null && slot >= rest.length && rest.length > 0 ? rest[rest.length - 1].id : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       {list.items.length === 0 && queued.length === 0 ? (
         <p className="px-1.5 pt-1 text-[14px] text-faint">Todavía no hay objetivos en esta lista.</p>
       ) : (
-        <ul className="flex flex-col">
+        <ul className="flex flex-col" data-reorder={list.folderId}>
           {list.items.map((n) => (
-            <GoalItem key={n.id} note={n} onEdit={onEdit} onDelete={onDelete} className="grl" data-dragging={dragId === n.id || undefined} onPointerDown={draggable && !n.done ? (e) => onBegin(e, n.id, 'list', stripMarks(firstLine(n.body))) : undefined}>
+            <GoalItem
+              key={n.id}
+              note={n}
+              onEdit={onEdit}
+              onDelete={onDelete}
+              className="grl"
+              data-item={n.done ? undefined : n.id}
+              data-before={before === n.id || undefined}
+              data-after={after === n.id || undefined}
+              data-dragging={dragId === n.id || undefined}
+              onPointerDown={draggable && !n.done ? (e) => onBegin(e, n.id, 'list', stripMarks(firstLine(n.body)), list.folderId) : undefined}
+            >
               <button
                 type="button"
                 role="checkbox"
@@ -91,12 +110,29 @@ function Body({ list, queued, dragId, draggable, swallowed, onBegin, onToggle, o
                 onClick={() => {
                   if (!swallowed()) onToggle(n);
                 }}
+                onKeyDown={(e) => {
+                  if (!e.altKey || n.done || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+                  e.preventDefault();
+                  onShift(list.folderId, n.id, e.key === 'ArrowUp' ? -1 : 1);
+                }}
               >
                 <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
                 <span className={`line-clamp-2 min-w-0 flex-1 text-[15px] leading-snug transition-colors duration-200 ${n.done ? 'text-faint line-through' : ''}`}>
                   <Inline text={firstLine(n.body)} />
                 </span>
               </button>
+              {!n.done && !draggable && pending.length > 1 && (
+                <span
+                  className="ggrip"
+                  aria-hidden="true"
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    onBegin(e, n.id, 'list', stripMarks(firstLine(n.body)), list.folderId);
+                  }}
+                >
+                  <IconGrip width={16} height={16} />
+                </span>
+              )}
               {!n.done && (
                 <button type="button" className="gpick" aria-label={`Agregar a Hoy: ${stripMarks(firstLine(n.body))}`} onClick={() => onPick(n)}>
                   <IconPlus width={13} height={13} strokeWidth={2.4} />
@@ -148,15 +184,29 @@ function Body({ list, queued, dragId, draggable, swallowed, onBegin, onToggle, o
 
 export function GoalSection(p: GoalSectionProps) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const { drag, begin, swallowed } = useGoalDrag((id, from) => {
-    if (from === 'list') {
-      const note = p.lists.flatMap((l) => l.items).find((n) => n.id === id);
-      if (note) p.onPick(note);
-      return;
-    }
-    const pick = p.today.picks.find((x) => x.note.id === id);
-    if (pick) p.onUnpick(pick);
-  });
+  const reorder = (folderId: number, id: number, move: (ids: number[]) => number[]) => {
+    const list = p.lists.find((l) => l.folderId === folderId);
+    if (!list) return;
+    const ids = list.items.filter((n) => !n.done).map((n) => n.id);
+    const next = move(ids);
+    if (next !== ids) p.onReorder(folderId, ids, next);
+  };
+  const { drag, begin, swallowed } = useGoalDrag(
+    (id, from) => {
+      if (from === 'list') {
+        const note = p.lists.flatMap((l) => l.items).find((n) => n.id === id);
+        if (note) p.onPick(note);
+        return;
+      }
+      const pick = p.today.picks.find((x) => x.note.id === id);
+      if (pick) p.onUnpick(pick);
+    },
+    (folderId, id, index) => reorder(folderId, id, (ids) => moveId(ids, id, index)),
+  );
+  const shift = (folderId: number, id: number, delta: number) => {
+    reorder(folderId, id, (ids) => shiftId(ids, id, delta));
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-item="${id}"] .gi`)?.focus());
+  };
   const byId = new Map(p.folders.map((f) => [f.id, f]));
   const others = OTHER_KEYS.map((key) => p.folders.find((f) => f.key === key)).filter((f): f is FolderDto => f !== undefined && !f.locked);
   if (!hasGoalContent(p.lists, p.folders, p.today)) return null;
@@ -185,6 +235,7 @@ export function GoalSection(p: GoalSectionProps) {
 
   const bodyProps = {
     dragId: drag?.id ?? null,
+    onShift: shift,
     swallowed,
     onBegin: begin,
     onToggle: p.onToggle,
@@ -249,7 +300,7 @@ export function GoalSection(p: GoalSectionProps) {
                   </button>
                   {isOpen && (
                     <div id={`goals-${list.folderId}`} className="vfade pt-1">
-                      <Body {...bodyProps} list={list} queued={p.queued[list.folderId] ?? []} draggable={false} onMore={() => openList(list)} />
+                      <Body {...bodyProps} list={list} slot={drag?.folderId === list.folderId ? drag.index : null} queued={p.queued[list.folderId] ?? []} draggable={false} onMore={() => openList(list)} />
                     </div>
                   )}
                 </div>
@@ -294,7 +345,7 @@ export function GoalSection(p: GoalSectionProps) {
           {p.lists.map((list) => (
             <div key={list.key} className="gcard" style={{ ['--a' as string]: list.color }}>
               <Head list={list} onOpen={() => openList(list)} />
-              <Body {...bodyProps} list={list} queued={p.queued[list.folderId] ?? []} draggable onMore={() => openList(list)} />
+              <Body {...bodyProps} list={list} slot={drag?.folderId === list.folderId ? drag.index : null} queued={p.queued[list.folderId] ?? []} draggable onMore={() => openList(list)} />
             </div>
           ))}
           {otherTerms}

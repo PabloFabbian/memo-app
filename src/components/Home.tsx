@@ -32,6 +32,7 @@ export interface HomeProps {
   onPickGoal: (note: NoteDto) => void;
   onUnpickGoal: (pick: PickDto) => void;
   onAddGoal: (folderId: number, body: string) => void;
+  onReorderGoal: (folderId: number, before: number[], after: number[]) => void;
   onUnfiled: () => void;
   onFolder: (f: FolderDto) => void;
   onKey: (key: string) => void;
@@ -75,6 +76,7 @@ export function Home(p: HomeProps) {
       onPick={p.onPickGoal}
       onUnpick={p.onUnpickGoal}
       onAdd={p.onAddGoal}
+      onReorder={p.onReorderGoal}
       onOpen={p.onFolder}
       habit={p.habit}
       onOpenKey={p.onKey}

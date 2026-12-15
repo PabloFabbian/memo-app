@@ -11,6 +11,7 @@ import { clearPageCache, clearSnapshots, newClientId, readOutbox, readSnapshot, 
 import { editorKind } from '@/lib/editor';
 import { editedEvent, type EventEdit } from '@/lib/events';
 import type { HabitDto, LiveCounts } from '@/lib/habit';
+import { emptyHistory, record, reorderItems, stepBack, stepForward, type OrderHistory } from '@/lib/goalOrder';
 import { groupLinks, linkedIds, noteAnchor, withNoteLink, withoutNoteLink } from '@/lib/links';
 import { isDue, reminderPreview, reminderWhen, type ReminderDto } from '@/lib/reminders';
 import { reportText } from '@/lib/gcal/messages';
@@ -793,6 +794,59 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     showToast(`Día completo. Cumpliste ${picks.length === 1 ? 'tu objetivo' : `los ${picks.length} objetivos`} de hoy.`, undo);
   };
 
+  const orderHistory = useRef<OrderHistory>(emptyHistory());
+
+  const applyOrder = (folderId: number, ids: number[]) =>
+    mutate(async () => {
+      const before = home;
+      setHome((h) => (h ? { ...h, lists: h.lists.map((l) => (l.folderId === folderId ? { ...l, items: reorderItems(l.items, ids) } : l)) } : h));
+      try {
+        await api.reorderGoals(folderId, ids);
+        void refresh();
+      } catch (e) {
+        setHome(before);
+        throw e;
+      }
+    });
+
+  const undoOrder = (): boolean => {
+    const step = stepBack(orderHistory.current);
+    if (!step) return false;
+    orderHistory.current = step.history;
+    void applyOrder(step.move.folderId, step.move.before);
+    return true;
+  };
+
+  const redoOrder = (): boolean => {
+    const step = stepForward(orderHistory.current);
+    if (!step) return false;
+    orderHistory.current = step.history;
+    void applyOrder(step.move.folderId, step.move.after);
+    return true;
+  };
+
+  const reorderGoal = (folderId: number, before: number[], after: number[]) => {
+    orderHistory.current = record(orderHistory.current, { folderId, before, after });
+    void applyOrder(folderId, after);
+    showToast('Orden cambiado.', () => void undoOrder());
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!view.home || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      const back = key === 'z' && !e.shiftKey;
+      const forward = key === 'y' || (key === 'z' && e.shiftKey);
+      if (!back && !forward) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      if (back ? undoOrder() : redoOrder()) e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   const toggleGoal = (note: NoteDto) =>
     mutate(async () => {
       const before = home;
@@ -1570,6 +1624,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                   onPickGoal={(n) => void pickGoal(n)}
                   onUnpickGoal={(p) => void unpickGoal(p)}
                   onAddGoal={addGoal}
+                  onReorderGoal={reorderGoal}
                   onUnfiled={openUnfiled}
                   onFolder={openFolder}
                   onKey={openKey}

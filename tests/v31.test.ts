@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { aiProvider, aiStatus, askAi } from '@/lib/ai';
 import { askGemini, geminiConfigured, geminiModel, GEMINI_MODEL } from '@/lib/gemini';
 import { GROK_MESSAGES } from '@/lib/grokCodes';
@@ -121,5 +121,92 @@ describe('default brief prompt', () => {
     const answer = ['## LADO A · Lo que pidió el cliente', '- "Quiero una web nueva"', '- Para marzo', '', '## LADO B · Para revisar', '- ¿Marzo es fecha dura? Confirmar'].join('\n');
     expect(splitBrief(answer)).toMatchObject({ foundA: true, foundB: true, sideA: '- "Quiero una web nueva"\n- Para marzo', sideB: '- ¿Marzo es fecha dura? Confirmar' });
     expect(splitBrief('Lado B: Para revisar\n- uno\nLado A: Lo que pidió el cliente\n- dos')).toMatchObject({ sideA: '- dos', sideB: '- uno' });
+  });
+});
+
+process.env.MN_DB = 'pglite';
+process.env.MN_PGLITE_DIR = 'memory://';
+
+describe('background brief job', () => {
+  type Repo = typeof import('@/lib/repo');
+  type Brief = typeof import('@/lib/brief');
+  let repo: Repo;
+  let brief: Brief;
+  const none = new Set<number>();
+  const ok = (text: string) => async () => ({ text, model: 'm' });
+  const REPLY = '## LADO A · Lo que pidió el cliente\n- Una web de turnos\n\n## LADO B · Para revisar\n- Confirmar la fecha';
+  const keyed = { GEMINI_API_KEY: 'k' };
+
+  beforeAll(async () => {
+    repo = await import('@/lib/repo');
+    brief = await import('@/lib/brief');
+    await repo.listFolders(none);
+  });
+
+  const meeting = async (transcript: string) => {
+    const created = await repo.createNote({ clientId: `job-${Math.random()}`, body: 'Reunión de prueba', source: 'web', folderId: null, unlocked: none });
+    const id = created.note!.id;
+    if (transcript) await repo.saveDoc(id, { transcript, unlocked: none });
+    return id;
+  };
+
+  it('starts only with a transcript, a configured AI and empty sides', async () => {
+    const id = await meeting('');
+    await expect(brief.startBriefJob(id, 'Texto', none, {})).rejects.toMatchObject({ code: 'not_configured' });
+    await expect(brief.startBriefJob(id, '   ', none, keyed)).rejects.toMatchObject({ code: 'invalid' });
+    expect(await brief.startBriefJob(id, 'Texto de la reunión', none, keyed)).toBe(true);
+    expect((await repo.getDoc(id, none)).doc.transcript).toBe('Texto de la reunión');
+    expect(await brief.briefJob(id)).toEqual({ state: 'running' });
+    expect(await brief.startBriefJob(id, 'Texto de la reunión', none, keyed)).toBe(false);
+  });
+
+  it('does not start when a brief already has text', async () => {
+    const id = await meeting('Hola');
+    await repo.saveDoc(id, { sideA: 'Ya había algo', unlocked: none });
+    expect(await brief.startBriefJob(id, undefined, none, keyed)).toBe(false);
+    expect(await brief.briefJob(id)).toEqual({ state: 'idle' });
+  });
+
+  it('saves both sides when the AI answers and clears the job', async () => {
+    const id = await meeting('Quiero una web de turnos');
+    await brief.startBriefJob(id, undefined, none, keyed);
+    await brief.runBriefJob(id, none, ok(REPLY));
+    const { doc } = await repo.getDoc(id, none);
+    expect(doc.sideA).toBe('- Una web de turnos');
+    expect(doc.sideB).toBe('- Confirmar la fecha');
+    expect(await brief.briefJob(id)).toEqual({ state: 'idle' });
+  });
+
+  it('keeps what the person wrote while it was working', async () => {
+    const id = await meeting('Quiero una web de turnos');
+    await brief.startBriefJob(id, undefined, none, keyed);
+    const slow = async () => {
+      await repo.saveDoc(id, { sideB: 'Lo escribí yo', unlocked: none });
+      return { text: REPLY, model: 'm' };
+    };
+    await brief.runBriefJob(id, none, slow);
+    const { doc } = await repo.getDoc(id, none);
+    expect(doc.sideA).toBe('');
+    expect(doc.sideB).toBe('Lo escribí yo');
+  });
+
+  it('remembers a failure with its code, also for answers without titles', async () => {
+    const id = await meeting('Quiero una web');
+    await brief.startBriefJob(id, undefined, none, keyed);
+    await brief.runBriefJob(id, none, async () => {
+      const { GrokError } = await import('@/lib/grok');
+      throw new GrokError('rate_limited');
+    });
+    expect(await brief.briefJob(id)).toEqual({ state: 'failed', code: 'rate_limited' });
+    expect((await repo.getDoc(id, none)).doc.sideA).toBe('');
+    expect(await brief.startBriefJob(id, undefined, none, keyed)).toBe(true);
+    await brief.runBriefJob(id, none, ok('Perdón, no puedo ayudarte.'));
+    expect(await brief.briefJob(id)).toEqual({ state: 'failed', code: 'format' });
+  });
+
+  it('ignores a job that never finished', async () => {
+    const id = await meeting('Hola');
+    await brief.startBriefJob(id, undefined, none, keyed);
+    expect(await brief.briefJob(id, Date.now() + 10 * 60_000)).toEqual({ state: 'idle' });
   });
 });

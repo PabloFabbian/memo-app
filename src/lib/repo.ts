@@ -6,6 +6,7 @@ import { loadHabit } from './habitRepo';
 import { setWish } from './eventColors';
 import { cleanColor, cleanPayUrl, EXPENSE_LIMIT, EXPENSE_NAME_MAX, INCOME_SETTING, isCurrency, parseAmount, parseDay, type ExpenseDto, type ExpenseInput, type GastosDto } from './gastos';
 import { REFLECTION_MAX } from './phrase';
+import { GOAL_ORDER_SQL } from './goalOrder';
 import { BRIEF_MAX, DEFAULT_PROMPT, normalizeDocText, parseHeldOn, PROMPT_SETTING, TEMPLATE_MAX, TRANSCRIPT_MAX, type DocBrief, type DocDto, type DocSummary, type PromptTemplateDto } from './proyectos';
 import { isPlatform, METRIC_LIMIT, parseMetricDay, parseMetricValue } from './redes';
 import { query, type Row } from './db';
@@ -290,11 +291,11 @@ export async function homeSummary(unlocked: ReadonlySet<number>, now: Date = new
     const rows = await query(
       `SELECT ${NOTE_COLUMNS}, total, done_count FROM (
          SELECT *, (count(*) OVER ())::int AS total, (count(*) FILTER (WHERE done) OVER ())::int AS done_count,
-                row_number() OVER (PARTITION BY done ORDER BY created_at DESC, id DESC) AS slot
+                row_number() OVER (PARTITION BY done ORDER BY ${GOAL_ORDER_SQL}) AS slot
          FROM notes WHERE ${scope}
        ) goals
        WHERE (NOT done AND slot <= ${GOAL_PENDING_LIMIT}) OR (done AND slot <= ${GOAL_DONE_LIMIT})
-       ORDER BY done ASC, created_at DESC, id DESC`,
+       ORDER BY done ASC, ${GOAL_ORDER_SQL}`,
       args,
     );
     return {
@@ -1297,6 +1298,25 @@ export async function savePromptTemplate(value: unknown): Promise<PromptTemplate
   return getPromptTemplate();
 }
 
+export async function reorderGoals(folderId: number, ids: unknown, unlocked: ReadonlySet<number>): Promise<void> {
+  if (!Array.isArray(ids) || ids.length > 1000 || !ids.every((x) => Number.isInteger(x))) throw new RepoError('invalid', 'ids');
+  const folders = await loadFolders();
+  const folder = folders.find((f) => f.id === folderId);
+  if (!folder || !String(folder.key ?? '').startsWith('objetivos.')) throw new RepoError('not_found', 'folder');
+  if (lockedIds(folders, unlocked).has(folderId)) throw new RepoError('locked', 'folder is locked');
+  const scope = subtreeIds(folders, folderId).filter((id) => !lockedIds(folders, unlocked).has(id));
+  const rows = await query(`SELECT id FROM notes WHERE is_task = true AND done = false AND folder_id = ANY($1::int[]) ORDER BY ${GOAL_ORDER_SQL}`, [scope]);
+  const current = rows.map((r) => Number(r.id));
+  const valid = new Set(current);
+  const head = [...new Set(ids as number[])].filter((id) => valid.has(id));
+  const final = [...head, ...current.filter((id) => !head.includes(id))];
+  if (final.length === 0) return;
+  await query(
+    `UPDATE notes SET goal_pos = u.pos::int FROM (SELECT t.id, (t.ord - 1) AS pos FROM unnest($1::int[]) WITH ORDINALITY AS t(id, ord)) u WHERE notes.id = u.id`,
+    [final],
+  );
+}
+
 const GOAL_ORDER = ['diarios', 'semanales', 'mensuales', 'anuales', 'materiales', 'sociales', 'extras'];
 const GOAL_ITEMS_LIMIT = 200;
 const STREAK_WINDOW_DAYS = 90;
@@ -1322,7 +1342,7 @@ export async function objetivos(unlocked: ReadonlySet<number>, now: Date = new D
     }
     const rows = await query(
       `SELECT ${NOTE_COLUMNS}, (count(*) OVER ())::int AS total, (count(*) FILTER (WHERE done) OVER ())::int AS done_count
-       FROM notes WHERE ${scope} ORDER BY done ASC, created_at DESC, id DESC LIMIT ${GOAL_ITEMS_LIMIT}`,
+       FROM notes WHERE ${scope} ORDER BY done ASC, ${GOAL_ORDER_SQL} LIMIT ${GOAL_ITEMS_LIMIT}`,
       args,
     );
     lists.push({

@@ -95,6 +95,8 @@ export function Reunion(p: ReunionProps) {
   const [prompting, setPrompting] = useState(false);
   const [pasted, setPasted] = useState('');
   const [generating, setGenerating] = useState(false);
+  const [background, setBackground] = useState(false);
+  const expecting = useRef(false);
   const [grokIssue, setGrokIssue] = useState<{ message: string; text?: string } | null>(null);
   const [ai, setAi] = useState<AiStatus | null>(null);
   const run = useRef(0);
@@ -141,6 +143,55 @@ export function Reunion(p: ReunionProps) {
     [],
   );
 
+  useEffect(() => {
+    if (!ready || !p.online) return;
+    let alive = true;
+    api
+      .fetchBriefJob(p.id)
+      .then((job) => {
+        if (!alive) return;
+        if (job.state === 'running') setBackground(true);
+        else if (job.state === 'failed' && latest.current.sideA.trim() === '' && latest.current.sideB.trim() === '') setGrokIssue({ message: jobFailure(job.code) });
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [ready, p.id]);
+
+  useEffect(() => {
+    if (!background) return;
+    let alive = true;
+    const timer = setInterval(() => {
+      api
+        .fetchBriefJob(p.id)
+        .then(async (job) => {
+          if (!alive || job.state === 'running') return;
+          if (job.state === 'failed') {
+            expecting.current = false;
+            setGrokIssue({ message: jobFailure(job.code) });
+          } else {
+            await doc.refresh();
+            setTimeout(() => {
+              expecting.current = false;
+            }, 600);
+          }
+          if (alive) setBackground(false);
+        })
+        .catch(() => undefined);
+    }, 2000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [background, p.id]);
+
+  useEffect(() => {
+    if (!expecting.current || (sideA === '' && sideB === '')) return;
+    expecting.current = false;
+    p.onToast('Lado A y Lado B cargados.', () => doc.set({ sideA: '', sideB: '' }));
+  }, [sideA, sideB]);
+
   const aiName = ai?.provider === 'gemini' ? 'Gemini' : ai?.provider === 'xai' ? 'Grok' : 'la IA';
 
   const setTranscript = (next: string, message: string, previous: string) => {
@@ -150,9 +201,23 @@ export function Reunion(p: ReunionProps) {
   };
 
   const autoBrief = async (text: string) => {
-    if (!ai?.configured || !p.online || !ready) return;
+    if (!ai?.configured || !p.online || !ready || generating || background) return;
     if (latest.current.sideA.trim() !== '' || latest.current.sideB.trim() !== '') return;
-    await generate(text);
+    setGrokIssue(null);
+    expecting.current = true;
+    setBackground(true);
+    try {
+      const job = await api.startBriefJob(p.id, text);
+      if (job.state !== 'running') setBackground(false);
+    } catch (error) {
+      setBackground(false);
+      setGrokIssue({ message: grokMessage(error) });
+    }
+  };
+
+  const jobFailure = (code: string | undefined): string => {
+    if (code === 'format') return 'La IA respondió, pero sin los títulos «Lado A» y «Lado B». Probá de nuevo.';
+    return isGrokCode(code) ? GROK_MESSAGES[code] : 'No se pudo generar el brief. Probá de nuevo o usá el prompt para copiar.';
   };
 
   const readFile = async (file: File | undefined) => {
@@ -283,14 +348,14 @@ export function Reunion(p: ReunionProps) {
                 <IconClipboard width={16} height={16} />
                 Armar prompt para la IA
               </button>
-              <button type="button" className="btn-dark gap-2" disabled={!ready || !p.online || generating || transcript.trim() === ''} aria-busy={generating} onClick={() => void generate()}>
-                {generating ? <IconSync width={16} height={16} className="animate-spin" /> : <IconSpark width={16} height={16} />}
-                {generating ? 'Generando…' : `Generar con ${aiName}`}
+              <button type="button" className="btn-dark gap-2" disabled={!ready || !p.online || generating || background || transcript.trim() === ''} aria-busy={generating || background} onClick={() => void generate()}>
+                {generating || background ? <IconSync width={16} height={16} className="animate-spin" /> : <IconSpark width={16} height={16} />}
+                {generating || background ? 'Generando…' : `Generar con ${aiName}`}
               </button>
             </div>
-            {generating && (
+            {(generating || background) && (
               <p role="status" aria-live="polite" className="m-0 text-[13px] text-muted">
-                {aiName === 'la IA' ? 'La IA' : aiName} está leyendo la transcripción. Puede tardar hasta un minuto.
+                {aiName === 'la IA' ? 'La IA' : aiName} está leyendo la transcripción. Puede tardar hasta un minuto.{background && ' Si salís de esta pantalla, el brief se guarda igual.'}
               </p>
             )}
             {grokIssue && (
