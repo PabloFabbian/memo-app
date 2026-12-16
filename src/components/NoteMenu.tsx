@@ -20,6 +20,7 @@ export interface MenuEntry {
 }
 
 interface Placement {
+  touch?: boolean;
   x: number;
   y: number;
   keyboard: boolean;
@@ -33,6 +34,7 @@ const KEY_GAP_MS = 800;
 const LONG_PRESS_MS = 450;
 const PRESS_SLOP = 10;
 const SWALLOW_MS = 700;
+const GRACE_MS = 700;
 const NATIVE = 'input, textarea, select, audio, video, [contenteditable="true"], [data-noswipe]';
 
 let lastTouch = 0;
@@ -83,6 +85,7 @@ function ContextMenu({ place, onClose }: { place: Placement; onClose: () => void
   const ref = useRef<HTMLDivElement>(null);
   const origin = useRef<Element | null>(null);
   const [pos, setPos] = useState({ left: place.x, top: place.y });
+  const openedAt = useRef(Date.now());
 
   useLayoutEffect(() => {
     const box = ref.current?.getBoundingClientRect();
@@ -96,10 +99,18 @@ function ContextMenu({ place, onClose }: { place: Placement; onClose: () => void
   useEffect(() => {
     origin.current = document.activeElement;
     ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    const fresh = () => place.touch === true && Date.now() - openedAt.current < GRACE_MS;
     const away = (e: Event) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
+      if (ref.current?.contains(e.target as Node)) return;
+      if (e.type === 'contextmenu' && fresh()) {
+        e.preventDefault();
+        return;
+      }
+      onClose();
     };
-    const dismiss = () => onClose();
+    const dismiss = () => {
+      if (!fresh()) onClose();
+    };
     document.addEventListener('pointerdown', away, true);
     document.addEventListener('contextmenu', away, true);
     document.addEventListener('scroll', dismiss, true);
@@ -187,7 +198,11 @@ export function useContextMenu(entries: (selection: string) => MenuEntry[], disa
       const kind = native.pointerType;
       const touched = kind === 'touch' || (kind === undefined && Date.now() - lastTouch < TOUCH_GAP_MS);
       if (touched) {
-        if (longPress) e.preventDefault();
+        if (!longPress) return;
+        e.preventDefault();
+        if (Date.now() - swallowAt.current < SWALLOW_MS) return;
+        swallowAt.current = Date.now();
+        setPlace({ x: e.clientX, y: e.clientY, keyboard: false, touch: true, host: e.currentTarget.closest('dialog[open], main'), entries: build.current('') });
         return;
       }
       e.preventDefault();
@@ -218,7 +233,7 @@ export function useContextMenu(entries: (selection: string) => MenuEntry[], disa
         press.current = null;
         swallowAt.current = Date.now();
         navigator.vibrate?.(10);
-        setPlace({ x, y, keyboard: false, host: el.closest('dialog[open], main'), entries: build.current('') });
+        setPlace({ x, y, keyboard: false, touch: true, host: el.closest('dialog[open], main'), entries: build.current('') });
       }, LONG_PRESS_MS);
       press.current = { x, y, timer };
     },

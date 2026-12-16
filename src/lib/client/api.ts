@@ -1,5 +1,6 @@
 import { AUDIO_DIRECT_MAX_BYTES, AUDIO_PART_BYTES, type SongFields } from '../song';
 import type { AiStatus } from '../ai';
+import { markStale, recall, remember } from './offline';
 import type { AlbumDto } from '../albums';
 import type { BoardDto, TileInput } from '../boards';
 import type { ConsultaDto, ConsultaEventDto } from '../consultas';
@@ -22,10 +23,18 @@ export class ApiError extends Error {
 export class NetworkError extends Error {}
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const read = !init?.method || init.method === 'GET';
   let res: Response;
   try {
     res = await fetch(url, { ...init, headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) } });
   } catch {
+    if (read) {
+      const saved = await recall(url);
+      if (saved !== undefined) {
+        markStale(true);
+        return saved as T;
+      }
+    }
     throw new NetworkError('network');
   }
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
@@ -34,6 +43,10 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     throw new ApiError(401, 'unauthorized');
   }
   if (!res.ok) throw new ApiError(res.status, typeof data.error === 'string' ? data.error : 'error');
+  if (read) {
+    markStale(false);
+    void remember(url, data);
+  }
   return data as T;
 }
 
@@ -297,6 +310,8 @@ export const fetchBriefs = (folderId: number) => request<{ docs: DocBrief[] }>(`
 export const requestBrief = (noteId: number, input: { transcript: string; sideA: string; sideB: string; heldOn: string }) =>
   request<BriefDto>(`/api/notes/${noteId}/brief`, { method: 'POST', body: JSON.stringify(input) });
 
+export const getSongOrder = () => request<{ ids: number[] }>('/api/musica/order').then((r) => r.ids);
+export const putSongOrder = (ids: number[]) => request<{ ok: boolean }>('/api/musica/order', { method: 'PUT', body: JSON.stringify({ ids }) });
 export const reorderGoals = (folderId: number, ids: number[]) => request<{ ok: boolean }>('/api/objetivos/order', { method: 'PUT', body: JSON.stringify({ folderId, ids }) });
 
 export const startBriefJob = (noteId: number, transcript: string) => request<BriefJobDto>(`/api/notes/${noteId}/brief`, { method: 'POST', body: JSON.stringify({ auto: true, transcript }) });

@@ -5,7 +5,8 @@ import { stripMarks } from '@/lib/format';
 import { moveId, shiftId } from '@/lib/goalOrder';
 import type { FolderDto, HomeList, NoteDto, PickDto, TodayDto } from '@/lib/types';
 import { GoalItem } from './GoalItem';
-import { IconCheck, IconChevron, IconGrip, IconPlus } from './icons';
+import { clearField } from '@/lib/client/ime';
+import { IconCheck, IconChevron, IconGrip } from './icons';
 import { Inline } from './Rich';
 import { TodayCard } from './TodayCard';
 import { useGoalDrag, type DragSource } from './useGoalDrag';
@@ -70,14 +71,13 @@ interface BodyProps {
   onBegin: (e: ReactPointerEvent<HTMLElement>, id: number, from: DragSource, label: string, folderId?: number | null) => void;
   onShift: (folderId: number, id: number, delta: number) => void;
   onToggle: (note: NoteDto) => void;
-  onPick: (note: NoteDto) => void;
   onAdd: (folderId: number, body: string) => void;
   onEdit: (note: NoteDto) => void;
   onDelete: (note: NoteDto) => void;
   onMore: () => void;
 }
 
-function Body({ list, queued, dragId, draggable, slot, swallowed, onBegin, onShift, onToggle, onPick, onAdd, onEdit, onDelete, onMore }: BodyProps) {
+function Body({ list, queued, dragId, draggable, slot, swallowed, onBegin, onShift, onToggle, onAdd, onEdit, onDelete, onMore }: BodyProps) {
   const [value, setValue] = useState('');
   const pending = list.items.filter((n) => !n.done);
   const rest = pending.filter((n) => n.id !== dragId);
@@ -121,7 +121,7 @@ function Body({ list, queued, dragId, draggable, slot, swallowed, onBegin, onShi
                   <Inline text={firstLine(n.body)} />
                 </span>
               </button>
-              {!n.done && !draggable && pending.length > 1 && (
+              {!n.done && !draggable && (
                 <span
                   className="ggrip"
                   aria-hidden="true"
@@ -132,12 +132,6 @@ function Body({ list, queued, dragId, draggable, slot, swallowed, onBegin, onShi
                 >
                   <IconGrip width={16} height={16} />
                 </span>
-              )}
-              {!n.done && (
-                <button type="button" className="gpick" aria-label={`Agregar a Hoy: ${stripMarks(firstLine(n.body))}`} onClick={() => onPick(n)}>
-                  <IconPlus width={13} height={13} strokeWidth={2.4} />
-                  Hoy
-                </button>
               )}
             </GoalItem>
           ))}
@@ -164,7 +158,7 @@ function Body({ list, queued, dragId, draggable, slot, swallowed, onBegin, onShi
           const body = value.trim();
           if (!body) return;
           onAdd(list.folderId, body);
-          setValue('');
+          clearField(e.currentTarget.querySelector('input'), () => setValue(''));
         }}
       >
         <input
@@ -239,7 +233,6 @@ export function GoalSection(p: GoalSectionProps) {
     swallowed,
     onBegin: begin,
     onToggle: p.onToggle,
-    onPick: p.onPick,
     onAdd: p.onAdd,
     onEdit: p.onEdit,
     onDelete: p.onDelete,

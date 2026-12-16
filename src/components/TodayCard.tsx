@@ -74,7 +74,7 @@ export function TodayCard(p: TodayCardProps) {
           </h2>
           {picks.length === 0 && (
             <p className="text-[14px] hm">
-              {p.desktop ? 'Arrastrá hasta acá los objetivos que querés cumplir hoy. Con 3 alcanza.' : 'Sumá con "+ Hoy" los objetivos que querés cumplir hoy. Con 3 alcanza.'}
+              {p.desktop ? 'Arrastrá hasta acá los objetivos que querés cumplir hoy. Con 3 alcanza.' : 'Arrastrá el asa de un objetivo hasta acá para sumarlo a hoy. Con 3 alcanza.'}
             </p>
           )}
         </div>

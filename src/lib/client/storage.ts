@@ -1,4 +1,5 @@
 import type { FolderDto, HomeDto, NoteDto, StatsDto } from '../types';
+import { clearApiCache } from './offline';
 
 export interface OutboxItem {
   clientId: string;
@@ -57,6 +58,7 @@ export function clearSnapshots(): void {
 }
 
 export async function clearPageCache(): Promise<void> {
+  await clearApiCache();
   try {
     if (typeof caches === 'undefined') return;
     await caches.delete('mn-pages-v2');

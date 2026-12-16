@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { chordCells, chordRows, cleanFret, cleanRating, cleanSong, parseSong, repeatOf, songOfNote } from '@/lib/song';
 
 describe('song rating and fret', () => {
-  it('keeps only whole ratings from 1 to 5', () => {
-    expect([1, 3, 5].map(cleanRating)).toEqual([1, 3, 5]);
+  it('keeps only whole ratings from 1 to 7', () => {
+    expect([1, 3, 7].map(cleanRating)).toEqual([1, 3, 7]);
     expect(['4', ' 2 '].map(cleanRating)).toEqual([4, 2]);
-    expect([0, 6, -1, 2.5, 'x', null, undefined, ''].map(cleanRating)).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    expect([0, 8, -1, 2.5, 'x', null, undefined, ''].map(cleanRating)).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
   });
 
   it('keeps only whole frets from 1 to 24', () => {

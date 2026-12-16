@@ -19,7 +19,7 @@ import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
 import { IconChevron, IconMic, IconStop, IconTrash, IconUpload } from './icons';
 import { LinkPreviewCard } from './LinkPreviewCard';
 import { PlayBar, PlayButton, useSongPlayer } from './SongPlayer';
-import { Stars } from './Stars';
+import { Rating } from './Rating';
 
 export interface EditorTarget {
   note: NoteDto | null;
@@ -623,12 +623,12 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
         </label>
         <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
           Acordes
-          <textarea
+          <AutoGrow
             value={chords}
+            minRows={2}
             data-plain
-            rows={Math.min(6, Math.max(2, chords.split('\n').length))}
             onChange={(e) => setChords(e.target.value)}
-            className={`${fieldClass} resize-y leading-relaxed`}
+            className={`${fieldClass} leading-relaxed`}
             placeholder="Am  F  C  G"
             autoCapitalize="characters"
             autoCorrect="off"
@@ -655,7 +655,7 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
           </label>
           <div className="flex flex-col gap-1">
             <span className="text-[13px] font-medium text-muted">Calificación</span>
-            <Stars value={rating} onChange={setRating} />
+            <Rating value={rating} onChange={setRating} />
           </div>
         </div>
         <div className="flex flex-col gap-1.5">

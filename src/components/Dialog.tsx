@@ -1,11 +1,28 @@
 'use client';
 
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { IconClose } from './icons';
 
 export function Dialog({ title, onClose, children, wide, huge, top, lockBackdrop, busy }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; huge?: boolean; top?: boolean; lockBackdrop?: boolean; busy?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const [lifted, setLifted] = useState<CSSProperties | undefined>(undefined);
+
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const fit = () => {
+      const covered = window.innerHeight - vv.height > 120;
+      setLifted(covered ? { margin: '0 auto', position: 'fixed', top: vv.offsetTop + 8, maxHeight: vv.height - 16 } : undefined);
+    };
+    fit();
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    return () => {
+      vv.removeEventListener('resize', fit);
+      vv.removeEventListener('scroll', fit);
+    };
+  }, []);
 
   useEffect(() => {
     const el = ref.current;
@@ -19,12 +36,13 @@ export function Dialog({ title, onClose, children, wide, huge, top, lockBackdrop
       aria-labelledby={titleId}
       onClose={onClose}
       onCancel={busy ? (e) => e.preventDefault() : undefined}
+      style={lifted}
       onClick={(e) => {
         if (!lockBackdrop && !busy && e.target === ref.current) onClose();
       }}
       className={`${top ? 'mx-auto mt-[6dvh] mb-auto' : 'm-auto'} max-h-[88dvh] w-[calc(100%-24px)] ${huge ? 'max-w-3xl' : wide ? 'max-w-lg' : 'max-w-sm'} overflow-visible rounded-2xl border border-line-strong bg-bg p-0 shadow-2xl`}
     >
-      <div className="flex max-h-[88dvh] flex-col">
+      <div className="flex max-h-[inherit] flex-col" style={lifted ? { maxHeight: lifted.maxHeight } : undefined}>
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
           <h2 id={titleId} className="text-[15px] font-semibold">
             {title}

@@ -3,14 +3,12 @@
 import type { ReactNode } from 'react';
 import { todayOf } from '@/lib/client/picks';
 import { tabToken } from '@/lib/navTabs';
-import { UNFILED_COLOR } from '@/lib/seed';
 import { longDate } from '@/lib/time';
 import type { FolderDto, HomeDto, NoteDto, PickDto, StatsDto } from '@/lib/types';
 import { Dial } from './Dial';
-import { FolderIcon } from './folderIcon';
 import { GoalSection, hasGoalContent } from './GoalSection';
 import { HistoryFloat } from './HistoryFloat';
-import { IconFolder, IconLock, IconLogout, IconPalette, IconPlus, IconUnlock } from './icons';
+import { IconLock, IconLogout, IconPalette, IconPlus } from './icons';
 
 export interface HomeProps {
   desktop: boolean;
@@ -44,7 +42,6 @@ export interface HomeProps {
 }
 
 export function Home(p: HomeProps) {
-  const roots = p.folders.filter((f) => f.parentId === null && f.key !== 'objetivos').sort((a, b) => a.position - b.position);
   const accent = p.folders.find((f) => f.key === 'objetivos')?.color ?? '#2FA866';
   const unfiled = p.stats?.unfiled ?? 0;
   const today = todayOf(p.home);
@@ -58,9 +55,6 @@ export function Home(p: HomeProps) {
       <p className={`ink font-bold tracking-tight ${size}`}>{date}</p>
     </div>
   );
-
-  const lockIcon = (f: FolderDto, size: number) =>
-    f.hasPassword ? f.locked ? <IconLock width={size} height={size} /> : <IconUnlock width={size} height={size} /> : null;
 
   const secondary = 'flex min-h-11 w-full items-center gap-3 rounded-[var(--rc)] px-2 text-left text-[15px] hover:bg-surface';
   const goalSection = (
@@ -93,40 +87,11 @@ export function Home(p: HomeProps) {
             <h1 className="sr-only">Inicio</h1>
             {showHero ? <div className="pb-5">{hero('text-[26px] leading-tight')}</div> : null}
             {goalSection}
-            <div className="grid grid-cols-2 gap-3">
-              {roots.map((f) => (
-                <button key={f.id} type="button" className="mc tint" style={{ ['--a' as string]: f.color }} onClick={() => p.onFolder(f)}>
-                  <span className="flex items-start justify-between">
-                    <span className="chip deep">
-                      <FolderIcon folderKey={f.key} width={20} height={20} />
-                    </span>
-                    <span className="ink flex items-center gap-1.5 pt-0.5 text-[13px] font-medium">
-                      {lockIcon(f, 13)}
-                      {f.locked ? null : f.count}
-                    </span>
-                  </span>
-                  <span className="hn ink">{f.name}</span>
-                </button>
-              ))}
-              {unfiled > 0 && (
-                <button type="button" className="mc tint" style={{ ['--a' as string]: UNFILED_COLOR }} onClick={p.onUnfiled}>
-                  <span className="flex items-start justify-between">
-                    <span className="chip deep">
-                      <IconFolder width={20} height={20} />
-                    </span>
-                    <span className="ink pt-0.5 text-[13px] font-medium">{unfiled}</span>
-                  </span>
-                  <span className="hn ink">Sin carpeta</span>
-                </button>
-              )}
-              <button type="button" className={`mc newc ${(roots.length + (unfiled > 0 ? 1 : 0)) % 2 === 0 ? 'col-span-2' : ''}`} onClick={p.onNewFolder}>
-                <span className="chip border border-line">
-                  <IconPlus width={20} height={20} />
-                </span>
-                <span className="hn">Nueva carpeta</span>
-              </button>
-            </div>
             <div className="mt-5 flex flex-col border-t border-line pt-3">
+              <button type="button" className={secondary} onClick={p.onNewFolder}>
+                <IconPlus width={18} height={18} />
+                Nueva carpeta
+              </button>
               <button type="button" className={secondary} onClick={p.onTheme}>
                 <IconPalette width={18} height={18} />
                 Tema

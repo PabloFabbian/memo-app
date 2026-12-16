@@ -7,6 +7,8 @@ import { ApiError, NetworkError } from '@/lib/client/api';
 import { editedMirror, paintedNotes } from '@/lib/client/eventEdit';
 import { addPick, flipPick, giveBackToLists, PICKS_MAX, removePick, swapPick, takeFromLists, todayOf } from '@/lib/client/picks';
 import { takeSharedFiles } from '@/lib/client/share';
+import { servedStale } from '@/lib/client/offline';
+import { warmOffline } from '@/lib/client/warm';
 import { clearPageCache, clearSnapshots, newClientId, readOutbox, readSnapshot, saveSnapshot, writeOutbox, type OutboxItem } from '@/lib/client/storage';
 import { editorKind } from '@/lib/editor';
 import { editedEvent, type EventEdit } from '@/lib/events';
@@ -294,9 +296,10 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
           setNext(null);
         }
         setStatus('ready');
-        setOnline(true);
-        setSynced(new Date());
-        if (!v.q) {
+        const fromCache = servedStale();
+        setOnline(!fromCache);
+        if (!fromCache) setSynced(new Date());
+        if (!v.q && !fromCache) {
           const data: ViewData = { notes: page?.notes ?? [], next: page?.next ?? null, scope: scoped ? state.scope : null };
           cache.current.set(viewKey(v), data);
           saveSnapshot(viewKey(v), {
@@ -517,7 +520,9 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     };
     const goOnline = () => {
       void flush();
-      void loadFirst(viewRef.current, 'silent');
+      void loadFirst(viewRef.current, 'silent').then(() => {
+        if (!servedStale()) void warmOffline(foldersRef.current, true);
+      });
     };
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('online', goOnline);
@@ -532,6 +537,10 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       window.removeEventListener('keydown', activity);
     };
   }, [flush, loadFirst]);
+
+  useEffect(() => {
+    if (online && status === 'ready' && folders.length > 0) void warmOffline(folders);
+  }, [online, status, folders]);
 
   useEffect(() => {
     void reloadReminders();

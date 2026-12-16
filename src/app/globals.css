@@ -929,7 +929,7 @@ dialog {
   color: inherit;
 }
 
-:is(.pill, .tab, .mc, .cb, .gi, .btn-dark, .btn-dash, .btn-line, .roundbtn, .more, .ft, .lkc, .ni, .gxm, .star, .hf-btn):active:not(:disabled) {
+:is(.pill, .tab, .mc, .cb, .gi, .btn-dark, .btn-dash, .btn-line, .roundbtn, .more, .ft, .lkc, .ni, .gxm, .rate-n, .hf-btn):active:not(:disabled) {
   opacity: 0.72;
 }
 
@@ -1126,6 +1126,13 @@ dialog {
     background: var(--bg);
     touch-action: pan-y;
     transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @media (pointer: coarse) {
+    .swipe-body {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
   }
   .swipe-body.is-dragging {
     transition: none;
@@ -1909,20 +1916,41 @@ dialog {
 }
 
 @layer components {
-  .star {
+  .rate {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .rate-n {
     display: grid;
     place-items: center;
-    width: 40px;
-    height: 40px;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
     color: var(--faint);
-    transition: transform 0.15s;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
   }
-  .star:hover:not(:disabled) {
+  .rate-n:hover:not(:disabled) {
     background: var(--surface);
+    color: var(--fg);
   }
-  .star:disabled {
+  .rate-n[data-on='true'] {
+    background: var(--line);
+    color: var(--fg);
+    font-weight: 700;
+  }
+  .rate-n:disabled {
     opacity: 0.45;
+  }
+  @media (pointer: coarse) {
+    .rate {
+      gap: 0;
+    }
+    .rate-n {
+      width: 40px;
+      height: 40px;
+    }
   }
   .rep {
     display: inline-flex;

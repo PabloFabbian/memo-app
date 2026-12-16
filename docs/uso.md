@@ -83,7 +83,7 @@ Arrastrá la nota hacia la izquierda (dedo, mouse apretado o dos dedos en el tra
 
 ### Menú de cada nota y recordatorios
 
-Clic derecho sobre una nota u objetivo (en el celular, mantenerlo apretado) abre **Copiar**, **Editar**, **Recordarme…** y **Eliminar**. **Recordarme…** ofrece «En 15 minutos», «En 1 hora», «Mañana 9:00», «En una semana» u «Otro momento». Los pendientes se ven en una franja arriba; para recibirlos con la app cerrada, ver [Recordatorios y avisos](recordatorios.md).
+Clic derecho sobre una nota u objetivo (en el celular, mantenerlo apretado un instante; el menú queda abierto hasta que toques afuera) abre **Copiar**, **Editar**, **Recordarme…** y **Eliminar**. **Recordarme…** ofrece «En 15 minutos», «En 1 hora», «Mañana 9:00», «En una semana» u «Otro momento». Los pendientes se ven en una franja arriba; para recibirlos con la app cerrada, ver [Recordatorios y avisos](recordatorios.md).
 
 ## Inicio
 
@@ -93,7 +93,7 @@ Todo lo que guardes en la carpeta Objetivos (o sus subcarpetas) es una tarea con
 
 Para que una frase caiga en la lista correcta usá el tag o el menú ⋯. Sin tag se reparten por palabras clave: «hoy» o «todos los días» → Diarios; «este año» → De año; amigos, familia o cumpleaños → Sociales; «comprarme», «ahorrar» o «auto» → Materiales; el resto, Extras.
 
-**Ordenar objetivos.** En Inicio, arrastrá un objetivo hacia arriba o abajo dentro de su lista; una línea marca dónde va a caer. En el celular se arrastra desde el agarre (los seis puntos) a la derecha de cada objetivo, y desde el teclado con **Alt + ↑ / ↓** sobre el objetivo. **Ctrl + Z** deshace el último cambio de orden y **Ctrl + Y** (o Ctrl + Shift + Z) lo rehace; en el celular, el aviso «Orden cambiado» tiene **Deshacer**. El orden queda guardado y los objetivos nuevos se suman arriba. Soltar un objetivo sobre la tarjeta Hoy sigue sirviendo para elegirlo.
+**Ordenar objetivos.** En Inicio, arrastrá un objetivo hacia arriba o abajo dentro de su lista; una línea marca dónde va a caer. En el celular se arrastra desde el agarre (los seis puntos) a la derecha de cada objetivo, y desde el teclado con **Alt + ↑ / ↓** sobre el objetivo. **Ctrl + Z** deshace el último cambio de orden y **Ctrl + Y** (o Ctrl + Shift + Z) lo rehace; en el celular, el aviso «Orden cambiado» tiene **Deshacer**. El orden queda guardado y los objetivos nuevos se suman arriba. Para sumar un objetivo a Hoy no hay botón: arrastralo hasta la tarjeta Hoy (en el celular, desde el agarre).
 
 ### Hábito de 21 días
 
@@ -103,7 +103,13 @@ Una línea chica al pie de la tarjeta de Hoy, con su avance («8/21»). Tocala p
 
 ### Música
 
-**Canciones.** Cada una tiene nombre, letra, acordes y hasta 10 audios con nombre propio.
+**Canciones.** Cada una tiene nombre, letra, acordes, una calificación de 1 a 7 (números, discretos; tocá el mismo número para quitarla) y hasta 10 audios con nombre propio.
+
+- En el celular no hay una lista en caja: arriba de la canción hay una barra con ‹ y › (o deslizá la canción hacia los costados) y, al tocarla, se abre una hoja desde abajo con todas las canciones, el buscador y el orden **abajo**, a mano del pulgar. Al elegir una, se cierra.
+- En la compu la lista de canciones se queda a la vista al bajar, igual que los acordes.
+- **Mi orden:** elegí «Mi orden» en el selector de orden y cada canción muestra ▲ y ▼ para subirla o bajarla (o **Alt + ↑ / ↓** con la canción enfocada). El orden queda guardado y el aviso «Orden cambiado» tiene **Deshacer**. Las canciones nuevas van al final.
+- El **traste** (o capo) figura arriba, dentro del cuadro de acordes.
+- Al editar, la letra y los acordes crecen solos para mostrar todo el texto; y si el teclado tapa el formulario, el cuadro se acomoda sobre el teclado.
 
 - Los acordes quedan a la derecha de la letra y se quedan fijos al bajar. Sin acordes, la letra usa todo el ancho.
 - Con más de un audio, bajo el título hay un botón por audio (nombre y duración); suena uno solo a la vez.
@@ -195,11 +201,13 @@ La barra del mes cuenta con la hora de Argentina, se actualiza cada minuto y mar
 
 ### En el celular
 
-Abajo flota una barra con Inicio y dos lugares que podés cambiar: por defecto, Eventos y Buscar. **Mantené apretado** cualquiera de los dos y elegí Buscar o cualquier sección; si elegís una que ya está en la barra, se intercambian. **Restablecer barra** vuelve a Eventos y Buscar. La elección se recuerda en cada dispositivo. El botón **+** despliega las secciones que no están en la barra y **Nueva nota**; en Inicio, el botón de al lado abre el historial de objetivos.
+Abajo flota una barra con Inicio y dos lugares que podés cambiar: por defecto, Eventos y Buscar. **Mantené apretado** cualquiera de los dos y elegí Buscar o cualquier sección; si elegís una que ya está en la barra, se intercambian. **Restablecer barra** vuelve a Eventos y Buscar. La elección se recuerda en cada dispositivo. El botón **+** despliega las secciones que no están en la barra y **Nueva nota** (Inicio ya no repite las secciones en recuadros; **Nueva carpeta** está al pie); en Inicio, el botón de al lado abre el historial de objetivos.
 
 ### Sin conexión
 
-Podés escribir notas nuevas: quedan «Sin enviar» y se mandan solas al volver internet. Editar, mover o borrar, guardar canciones con audio o imágenes de links y escribir notas internas requieren conexión. Sin internet ves lo último cargado en ese dispositivo.
+Con internet, la app va guardando en el dispositivo lo que ves y, en segundo plano, también las demás carpetas (notas, canciones, reuniones, objetivos, gastos, links y recordatorios). Sin internet podés recorrerlo todo: aparece «Sin conexión» y se muestra lo último guardado. Podés escribir notas nuevas: quedan «Sin enviar» y se mandan solas al volver internet. Cuando vuelve el wifi o los datos, la app se actualiza sola, sin que toques nada.
+
+Requieren conexión: editar, mover o borrar, guardar canciones con audio o imágenes de links, escribir notas internas y escuchar audios (no se guardan en el dispositivo). Al bloquear las carpetas o salir, se borra lo guardado en el dispositivo.
 
 ### Actualización
 

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { albumCover, albumOfSong, albumTag, type AlbumDto } from '@/lib/albums';
 import * as api from '@/lib/client/api';
+import { clearField } from '@/lib/client/ime';
 import { inkOn } from '@/lib/color';
 import type { EventEdit } from '@/lib/events';
 import { eventTitle } from '@/lib/eventTitle';
@@ -20,11 +21,12 @@ import { BarrasPanel } from './Barras';
 import { DateTile } from './DateTile';
 import { EventDialog } from './EventDialog';
 import { HistorialSection, useHistorial, type Historial } from './HistorialClinico';
-import { IconBack, IconBriefcase, IconCheck, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconSort, IconUpload } from './icons';
+import { IconBack, IconBriefcase, IconCheck, IconChevron, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconSort, IconUpload } from './icons';
 import { NoteLinks } from './LinkedNotes';
 import { Inline, Rich } from './Rich';
 import { PlayBar, PlayButton, useSongPlayer } from './SongPlayer';
-import { Stars } from './Stars';
+import { Rating } from './Rating';
+import { SongPicker } from './SongPicker';
 import { SwipeRow } from './SwipeRow';
 
 export type FolderKind = 'links' | 'musica' | 'medico' | 'frases' | 'psicologa' | 'eventos' | 'redes' | 'proyectos' | 'gastos';
@@ -218,7 +220,7 @@ export function AddLine({ label, placeholder, onSubmit, disabled }: { label: str
         const body = value.trim();
         if (!body) return;
         onSubmit(body);
-        setValue('');
+        clearField(e.currentTarget.querySelector('input'), () => setValue(''));
       }}
     >
       <input
@@ -643,6 +645,7 @@ const ORDER_LABELS: Record<SongOrder, string> = {
   peores: 'Peor calificadas',
   traste: 'Traste (menor a mayor)',
   'traste-desc': 'Traste (mayor a menor)',
+  manual: 'Mi orden',
 };
 
 const ORDER_KEY = 'mn_musica_orden';
@@ -758,7 +761,8 @@ function SongDetail({
   const text = `${fields.title}\n${fields.chords}\n${fields.lyrics}`;
   const capo = text.match(/\bcapo\s*(?:en\s*)?(\d{1,2})/i)?.[1];
   const bpm = text.match(/\b(\d{2,3})\s*bpm\b/i)?.[1];
-  const tags = [tonic ? `Tono ${tonic}` : null, fields.fret ? `Traste ${fields.fret}` : capo ? `Capo ${capo}` : null, bpm ? `${bpm} bpm` : null].filter((t): t is string => t !== null);
+  const position = fields.fret ? `Traste ${fields.fret}` : capo ? `Capo ${capo}` : null;
+  const tags = [tonic ? `Tono ${tonic}` : null, hasChords ? null : position, bpm ? `${bpm} bpm` : null].filter((t): t is string => t !== null);
 
   return (
     <div ref={root} data-enter={enter ?? undefined} className="@container/song flex min-w-0 flex-col gap-5" style={room > 0 ? { ['--room' as string]: `${room}px` } : undefined}>
@@ -768,7 +772,11 @@ function SongDetail({
             <span className="text-[13px] text-muted">Nombre</span>
             <h2 className={`min-w-0 text-[24px] leading-tight font-bold tracking-[-0.03em] break-words md:text-[28px] ${fields.title ? '' : 'text-faint'}`}>{fields.title || 'Sin nombre'}</h2>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
-              <Stars value={song.rating} onChange={onRate} disabled={!online} />
+              <Rating
+                value={song.rating}
+                onChange={onRate}
+                disabled={!online}
+              />
               {albums.length > 0 && (
                 <label className="flex items-center gap-2 text-[13px] text-muted">
                   <span>Álbum</span>
@@ -843,7 +851,10 @@ function SongDetail({
               aria-label="Acordes"
               className="scroll-thin sticky top-3 flex max-h-[calc(var(--room,100dvh)-6rem)] flex-col gap-2 overflow-y-auto rounded-[var(--r)] border border-line p-2 pointer-coarse:touch-pan-y pointer-coarse:touch-pinch-zoom @md/song:gap-2.5 @md/song:p-3 @xl/song:p-4 @2xl/song:top-6 @2xl/song:gap-3 @2xl/song:p-5"
             >
-              <h2 className="text-[14px] leading-tight font-bold tracking-tight @2xl/song:text-[17px]">Acordes</h2>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                <h2 className="text-[14px] leading-tight font-bold tracking-tight @2xl/song:text-[17px]">Acordes</h2>
+                {position && <span className="ink text-[13px] font-semibold @2xl/song:text-[14px]">{position}</span>}
+              </div>
               <div className="flex flex-col gap-3 @md/song:gap-2.5 @2xl/song:gap-2">
                 {rows.map((row, r) => (
                   <div key={r} className="flex flex-wrap items-center gap-1 @md/song:gap-1.5">
@@ -871,7 +882,15 @@ function SongDetail({
 }
 
 export function MusicaView(p: FolderViewProps) {
-  const songs = useMemo(() => p.notes.map(songOf), [p.notes]);
+  const [manual, setManual] = useState<number[]>([]);
+  const rankOf = useMemo(
+    () => new Map(manual.map((id, i) => [id, i] as const)),
+    [manual],
+  );
+  const songs = useMemo(
+    () => p.notes.map((n, i) => ({ ...songOf(n, i), rank: rankOf.get(n.id) })),
+    [p.notes, rankOf],
+  );
   const [query, setQuery] = useState('');
   const [order, setOrder] = useState<SongOrder>(SONG_ORDER_DEFAULT);
   const { albums, setAlbums } = useAlbums(p.notes.length, p.online);
@@ -887,6 +906,7 @@ export function MusicaView(p: FolderViewProps) {
   const visible = useMemo(() => sortSongs(needle ? pool.filter((s) => normalize(`${s.title}\n${s.fields.lyrics}`).includes(needle)) : pool, order), [pool, needle, order]);
   const barras = useMemo(() => p.folders.find((f) => f.key === 'musica.barras') ?? null, [p.folders]);
   const [panel, setPanel] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLElement>(null);
@@ -925,7 +945,58 @@ export function MusicaView(p: FolderViewProps) {
     } catch {}
   };
 
-  const needsAll = needle !== '' || order !== SONG_ORDER_DEFAULT || inArea || albumDialog;
+  useEffect(() => {
+    if (!p.online) return;
+    api
+      .getSongOrder()
+      .then(setManual)
+      .catch(() => {});
+  }, [p.online]);
+
+  const arranging = order === 'manual' && needle === '' && p.online;
+
+  const saveOrder = async (next: number[], previous: number[]) => {
+    setManual(next);
+    try {
+      await api.putSongOrder(next);
+    } catch {
+      setManual(previous);
+      p.onToast('No se pudo guardar el orden. Probá de nuevo.');
+    }
+  };
+
+  const move = (id: number, delta: number) => {
+    const shown = visible.map((s) => s.note.id);
+    const at = shown.indexOf(id);
+    const to = at + delta;
+    if (at < 0 || to < 0 || to >= shown.length) return;
+    const moved = [...shown];
+    [moved[at], moved[to]] = [moved[to], moved[at]];
+    const everyone = [...songs]
+      .sort(
+        (a, b) =>
+          (a.rank ?? Infinity) - (b.rank ?? Infinity) ||
+          a.position - b.position,
+      )
+      .map((s) => s.note.id);
+    const slots = new Set(shown);
+    let k = 0;
+    const next = everyone.map((x) => (slots.has(x) ? moved[k++] : x));
+    const previous = manual;
+    void saveOrder(next, previous);
+    requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLElement>(`[data-song="${id}"]`)
+        ?.scrollIntoView({ block: 'nearest' }),
+    );
+    p.onToast(
+      'Orden cambiado.',
+      () => void saveOrder(previous.length > 0 ? previous : everyone, next),
+    );
+  };
+
+  const needsAll =
+    needle !== '' || order !== SONG_ORDER_DEFAULT || inArea || albumDialog;
 
   useEffect(() => {
     if (!needsAll || !p.hasMore || p.loadingMore || asked.current === p.notes.length) return;
@@ -942,6 +1013,7 @@ export function MusicaView(p: FolderViewProps) {
 
   const reveal = (id: number) => {
     const nav = list.current;
+    if (!nav || nav.offsetParent === null) return;
     const row = nav?.querySelector<HTMLElement>(`[data-song="${id}"]`);
     if (!nav || !row) return;
     const box = nav.getBoundingClientRect();
@@ -949,6 +1021,13 @@ export function MusicaView(p: FolderViewProps) {
     if (at.top < box.top) nav.scrollTop -= box.top - at.top + 8;
     else if (at.bottom > box.bottom) nav.scrollTop += at.bottom - box.bottom + 8;
   };
+
+  useEffect(() => {
+    if (!sheet) return;
+    document
+      .querySelector<HTMLElement>('dialog [data-song][aria-current="true"]')
+      ?.scrollIntoView({ block: 'center' });
+  }, [sheet]);
 
   const go = (direction: SwipeDirection) => {
     const target = neighbour(
@@ -985,6 +1064,139 @@ export function MusicaView(p: FolderViewProps) {
     if (window.matchMedia('(pointer: coarse)').matches) p.onImportAudio([]);
     else picker.current?.click();
   };
+
+  const controls = (
+    <>
+      <label className="relative block">
+        <span className="sr-only">Buscar canciones</span>
+        <IconSearch
+          width={16}
+          height={16}
+          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint"
+        />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Buscar por título o letra"
+          autoComplete="off"
+          className="pillinput h-10 pr-3 pl-10 text-[14px] placeholder:text-faint"
+        />
+      </label>
+      <label className="relative block">
+        <span className="sr-only">Ordenar canciones</span>
+        <IconSort
+          width={16}
+          height={16}
+          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint"
+        />
+        <select
+          value={order}
+          onChange={(e) =>
+            isSongOrder(e.target.value) && changeOrder(e.target.value)
+          }
+          className="pillinput h-10 pr-3 pl-10 text-[14px]"
+        >
+          {SONG_ORDERS.map((key) => (
+            <option key={key} value={key}>
+              {ORDER_LABELS[key]}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
+
+  const rows = (after: () => void) => (
+    <>
+      {visible.map((s, i) => {
+        const on = s.note.id === active?.note.id;
+        const hit = needle ? lyricHit(s, needle) : null;
+        return (
+          <SwipeRow
+            key={s.note.clientId}
+            note={s.note}
+            onEdit={() => p.onEdit(s.note)}
+            onDelete={() => p.onDelete(s.note)}
+          >
+            <div className="flex items-stretch gap-1">
+              <button
+                type="button"
+                data-song={s.note.id}
+                aria-current={on}
+                onClick={() => {
+                  setEnter(null);
+                  setSelected(s.note.id);
+                  after();
+                }}
+                onKeyDown={(e) => {
+                  if (
+                    !arranging ||
+                    !e.altKey ||
+                    (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')
+                  )
+                    return;
+                  e.preventDefault();
+                  move(s.note.id, e.key === 'ArrowUp' ? -1 : 1);
+                }}
+                className={`flex min-w-0 flex-1 flex-col gap-0.5 rounded-[var(--rc)] px-3.5 py-3 text-left ${on ? 'tint' : 'hover:bg-surface'}`}
+              >
+                <span className="flex items-baseline justify-between gap-2">
+                  <span
+                    className={`min-w-0 truncate text-[16px] ${on ? 'font-bold' : 'font-medium'}`}
+                  >
+                    {s.title}
+                  </span>
+                  {s.rating > 0 && (
+                    <span className="ink flex-none text-[12px] font-bold tabular-nums">
+                      <span aria-hidden="true">{s.rating}/7</span>
+                      <span className="sr-only">
+                        calificación {s.rating} de 7
+                      </span>
+                    </span>
+                  )}
+                </span>
+                <span className="truncate text-[13px] text-muted">
+                  {hit ??
+                    (chosen
+                      ? s.caption
+                      : [s.caption, albumNames.get(s.note.id)]
+                          .filter(Boolean)
+                          .join(' · '))}
+                </span>
+              </button>
+              {arranging && (
+                <span className="flex flex-none flex-col justify-center">
+                  <button
+                    type="button"
+                    className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface disabled:opacity-30"
+                    aria-label={`Subir ${s.title}`}
+                    disabled={i === 0}
+                    onClick={() => move(s.note.id, -1)}
+                  >
+                    <IconChevron
+                      className="-rotate-90"
+                      width={16}
+                      height={16}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface disabled:opacity-30"
+                    aria-label={`Bajar ${s.title}`}
+                    disabled={i === visible.length - 1}
+                    onClick={() => move(s.note.id, 1)}
+                  >
+                    <IconChevron className="rotate-90" width={16} height={16} />
+                  </button>
+                </span>
+              )}
+            </div>
+          </SwipeRow>
+        );
+      })}
+    </>
+  );
 
   return (
     <Shell
@@ -1039,60 +1251,83 @@ export function MusicaView(p: FolderViewProps) {
     >
       {!inArea && <AlbumStrip albums={albums} online={p.online} onOpen={p.onOpenItem} onNew={() => editor.edit(null)} />}
       <div className="@container">
-        <div className={`grid items-start gap-5 ${barrasOn ? '@4xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
-          <div className={`grid min-w-0 items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)] ${barrasOn ? '@4xl:grid-cols-[240px_minmax(0,1fr)]' : ''}`}>
-            <nav ref={list} aria-label="Canciones" className="flex max-h-[21rem] flex-col gap-0.5 overflow-y-auto rounded-[var(--r)] border border-line p-3 lg:max-h-[70vh]">
+        <div
+          className={`grid items-start gap-5 ${barrasOn ? '@4xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}
+        >
+          <div
+            className={`grid min-w-0 items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)] ${barrasOn ? '@4xl:grid-cols-[240px_minmax(0,1fr)]' : ''}`}
+          >
+            {songs.length > 0 && (
+              <div className="flex items-stretch gap-2 lg:hidden" {...swipe}>
+                <button
+                  type="button"
+                  className="btn-line w-11 flex-none px-0"
+                  aria-label="Canción anterior"
+                  disabled={
+                    !neighbour(
+                      visible.map((s) => ({ id: s.note.id })),
+                      active?.note.id ?? null,
+                      'prev',
+                    )
+                  }
+                  onClick={() => go('prev')}
+                >
+                  <IconChevron className="rotate-180" width={18} height={18} />
+                </button>
+                <button
+                  type="button"
+                  className="btn-line min-w-0 flex-1 flex-col items-start gap-0 px-4 py-2 text-left"
+                  aria-haspopup="dialog"
+                  onClick={() => setSheet(true)}
+                >
+                  <span className="w-full truncate text-[15px] font-semibold">
+                    {active ? active.title : 'Elegir canción'}
+                  </span>
+                  <span className="text-[12px] font-normal text-muted">
+                    {active && visible.some((s) => s.note.id === active.note.id)
+                      ? `${visible.findIndex((s) => s.note.id === active.note.id) + 1} de ${visible.length}`
+                      : `${visible.length} canciones`}{' '}
+                    · tocá para elegir
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="btn-line w-11 flex-none px-0"
+                  aria-label="Canción siguiente"
+                  disabled={
+                    !neighbour(
+                      visible.map((s) => ({ id: s.note.id })),
+                      active?.note.id ?? null,
+                      'next',
+                    )
+                  }
+                  onClick={() => go('next')}
+                >
+                  <IconChevron width={18} height={18} />
+                </button>
+              </div>
+            )}
+            <nav
+              ref={list}
+              aria-label="Canciones"
+              className="scroll-thin hidden flex-col gap-0.5 overflow-y-auto rounded-[var(--r)] border border-line p-3 lg:sticky lg:top-3 lg:flex lg:max-h-[calc(100dvh-1.5rem)]"
+            >
               {songs.length > 0 && (
-                <>
-                  <label className="relative mb-1.5 block">
-                    <span className="sr-only">Buscar canciones</span>
-                    <IconSearch width={16} height={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint" />
-                    <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por título o letra" autoComplete="off" className="pillinput h-10 pr-3 pl-10 text-[14px] placeholder:text-faint" />
-                  </label>
-                  <label className="relative mb-1.5 block">
-                    <span className="sr-only">Ordenar canciones</span>
-                    <IconSort width={16} height={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint" />
-                    <select value={order} onChange={(e) => isSongOrder(e.target.value) && changeOrder(e.target.value)} className="pillinput h-10 pr-3 pl-10 text-[14px]">
-                      {SONG_ORDERS.map((key) => (
-                        <option key={key} value={key}>
-                          {ORDER_LABELS[key]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </>
+                <div className="mb-1.5 flex flex-col gap-1.5">{controls}</div>
               )}
-              {songs.length === 0 && <Empty loading={p.loading} text="Todavía no hay canciones." />}
-              {songs.length > 0 && visible.length === 0 && <p className="px-3.5 py-3 text-[14px] text-faint">{p.hasMore || (inArea && !chosen) ? 'Buscando…' : inArea && needle === '' ? 'Este álbum todavía no tiene canciones.' : 'Ninguna canción coincide.'}</p>}
-              {visible.map((s) => {
-                const on = s.note.id === active?.note.id;
-                const hit = needle ? lyricHit(s, needle) : null;
-                return (
-                  <SwipeRow key={s.note.clientId} note={s.note} onEdit={() => p.onEdit(s.note)} onDelete={() => p.onDelete(s.note)}>
-                    <button
-                      type="button"
-                      data-song={s.note.id}
-                      aria-current={on}
-                      onClick={() => {
-                        setEnter(null);
-                        setSelected(s.note.id);
-                      }}
-                      className={`flex w-full flex-col gap-0.5 rounded-[var(--rc)] px-3.5 py-3 text-left ${on ? 'tint' : 'hover:bg-surface'}`}
-                    >
-                      <span className="flex items-baseline justify-between gap-2">
-                        <span className={`min-w-0 truncate text-[16px] ${on ? 'font-bold' : 'font-medium'}`}>{s.title}</span>
-                        {s.rating > 0 && (
-                          <span className="ink flex-none text-[12px] font-bold tabular-nums">
-                            <span aria-hidden="true">★ {s.rating}</span>
-                            <span className="sr-only">calificación {s.rating} de 5</span>
-                          </span>
-                        )}
-                      </span>
-                      <span className="truncate text-[13px] text-muted">{hit ?? (chosen ? s.caption : [s.caption, albumNames.get(s.note.id)].filter(Boolean).join(' · '))}</span>
-                    </button>
-                  </SwipeRow>
-                );
-              })}
+              {songs.length === 0 && (
+                <Empty loading={p.loading} text="Todavía no hay canciones." />
+              )}
+              {songs.length > 0 && visible.length === 0 && (
+                <p className="px-3.5 py-3 text-[14px] text-faint">
+                  {p.hasMore || (inArea && !chosen)
+                    ? 'Buscando…'
+                    : inArea && needle === ''
+                      ? 'Este álbum todavía no tiene canciones.'
+                      : 'Ninguna canción coincide.'}
+                </p>
+              )}
+              {rows(() => undefined)}
               <MoreButton p={p} />
             </nav>
 
@@ -1111,6 +1346,32 @@ export function MusicaView(p: FolderViewProps) {
           )}
         </div>
       </div>
+      {sheet && (
+        <SongPicker
+          title={inArea ? (chosen?.name ?? 'Álbum') : p.folder.name}
+          count={visible.length}
+          onClose={() => setSheet(false)}
+          controls={controls}
+        >
+          {songs.length === 0 && (
+            <Empty loading={p.loading} text="Todavía no hay canciones." />
+          )}
+          {songs.length > 0 && visible.length === 0 && (
+            <p className="px-3.5 py-3 text-[14px] text-faint">
+              {p.hasMore || (inArea && !chosen)
+                ? 'Buscando…'
+                : inArea && needle === ''
+                  ? 'Este álbum todavía no tiene canciones.'
+                  : 'Ninguna canción coincide.'}
+            </p>
+          )}
+          {rows(() => {
+            setSheet(false);
+            setQuery('');
+          })}
+          <MoreButton p={p} />
+        </SongPicker>
+      )}
       {editor.node}
     </Shell>
   );

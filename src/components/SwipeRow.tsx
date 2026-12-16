@@ -179,7 +179,7 @@ export function SwipeRow({ onEdit, onDelete, note, copy, disabled, fill, classNa
     list.push({ id: 'delete', label: 'Eliminar', icon: <IconTrash />, danger: true, run: onDelete });
     return list;
   };
-  const menu = useContextMenu(entries, disabled);
+  const menu = useContextMenu(entries, disabled, true);
 
   const offset = disabled ? 0 : (dragX ?? (open ? -REVEAL : 0));
   const clip = !disabled && (dragX !== null || open || !settled);
@@ -221,15 +221,29 @@ export function SwipeRow({ onEdit, onDelete, note, copy, disabled, fill, classNa
       <div
         className={`swipe-body ${dragX !== null ? 'is-dragging' : ''} ${size} ${bodyClassName}`}
         style={{ transform: offset === 0 ? 'none' : `translateX(${offset}px)` }}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={(e) => end(e, false)}
-        onPointerCancel={(e) => end(e, true)}
+        onPointerDown={(e) => {
+          menu.touch.onPointerDown(e);
+          down(e);
+        }}
+        onPointerMove={(e) => {
+          menu.touch.onPointerMove(e);
+          move(e);
+        }}
+        onPointerUp={(e) => {
+          menu.touch.onPointerUp();
+          end(e, false);
+        }}
+        onPointerCancel={(e) => {
+          menu.touch.onPointerCancel();
+          end(e, true);
+        }}
         onDragStart={(e) => e.preventDefault()}
         onTransitionEnd={(e) => {
           if (e.target === e.currentTarget && e.propertyName === 'transform') setSettled(true);
         }}
         onClickCapture={(e) => {
+          menu.touch.onClickCapture(e);
+          if (e.isPropagationStopped()) return;
           if (swallow.current || open) {
             e.preventDefault();
             e.stopPropagation();

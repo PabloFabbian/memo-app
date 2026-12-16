@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { clearField } from '@/lib/client/ime';
 import { IconSendPlane } from './icons';
 
 const DRAFT = 'mn_draft';
@@ -50,8 +51,9 @@ export function Composer({ placeholder, onSubmit }: { placeholder: string; onSub
     const body = value.trim();
     if (!body) return;
     onSubmit(body);
-    change('');
-    ref.current?.focus();
+    const typing = document.activeElement === ref.current;
+    clearField(ref.current, () => change(''));
+    if (!typing) ref.current?.focus();
   };
 
   return (

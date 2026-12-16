@@ -10,7 +10,7 @@ export interface SongFields {
 }
 
 export const SONG_MAX = { title: 120, chords: 2000, lyrics: 16000 } as const;
-export const SONG_RATING_MAX = 5;
+export const SONG_RATING_MAX = 7;
 export const SONG_FRET_MAX = 24;
 export const AUDIO_DIRECT_MAX_BYTES = 4 * 1024 * 1024;
 export const AUDIO_PART_BYTES = 3 * 1024 * 1024;
@@ -120,7 +120,7 @@ export function songTitle(fields: SongFields, index: number): string {
   return fields.title || (lyric.length > 44 ? `${lyric.slice(0, 43)}…` : lyric) || chords.slice(0, 4).join(' ') || `Sin nombre ${index + 1}`;
 }
 
-export const SONG_ORDERS = ['recientes', 'antiguas', 'titulo', 'titulo-desc', 'mejores', 'peores', 'traste', 'traste-desc'] as const;
+export const SONG_ORDERS = ['recientes', 'antiguas', 'titulo', 'titulo-desc', 'mejores', 'peores', 'traste', 'traste-desc', 'manual'] as const;
 export type SongOrder = (typeof SONG_ORDERS)[number];
 export const SONG_ORDER_DEFAULT: SongOrder = 'recientes';
 
@@ -131,6 +131,7 @@ export interface SongSortKey {
   rating: number;
   fret: number;
   position: number;
+  rank?: number;
 }
 
 const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
@@ -157,6 +158,7 @@ const COMPARATORS: Record<SongOrder, (a: SongSortKey, b: SongSortKey) => number>
   peores: byValue((s) => s.rating, 1),
   traste: byValue((s) => s.fret, 1),
   'traste-desc': byValue((s) => s.fret, -1),
+  manual: (a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || byPosition(a, b),
 };
 
 export const SWIPE_MIN_DISTANCE = 64;

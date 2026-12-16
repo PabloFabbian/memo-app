@@ -1317,6 +1317,32 @@ export async function reorderGoals(folderId: number, ids: unknown, unlocked: Rea
   );
 }
 
+export async function songOrder(unlocked: ReadonlySet<number>): Promise<number[]> {
+  const folders = await loadFolders();
+  const root = folders.find((f) => f.key === 'musica');
+  if (!root || lockedIds(folders, unlocked).has(root.id)) return [];
+  const scope = subtreeIds(folders, root.id).filter((id) => !lockedIds(folders, unlocked).has(id));
+  const rows = await query(`SELECT id FROM notes WHERE song_pos IS NOT NULL AND folder_id = ANY($1::int[]) ORDER BY song_pos ASC, id ASC`, [scope]);
+  return rows.map((r) => Number(r.id));
+}
+
+export async function reorderSongs(ids: unknown, unlocked: ReadonlySet<number>): Promise<void> {
+  if (!Array.isArray(ids) || ids.length > 5000 || !ids.every((x) => Number.isInteger(x))) throw new RepoError('invalid', 'ids');
+  const folders = await loadFolders();
+  const root = folders.find((f) => f.key === 'musica');
+  if (!root) throw new RepoError('not_found', 'folder');
+  if (lockedIds(folders, unlocked).has(root.id)) throw new RepoError('locked', 'folder is locked');
+  const scope = subtreeIds(folders, root.id).filter((id) => !lockedIds(folders, unlocked).has(id));
+  const rows = await query(`SELECT id FROM notes WHERE folder_id = ANY($1::int[])`, [scope]);
+  const valid = new Set(rows.map((r) => Number(r.id)));
+  const final = [...new Set(ids as number[])].filter((id) => valid.has(id));
+  if (final.length === 0) return;
+  await query(
+    `UPDATE notes SET song_pos = u.pos::int FROM (SELECT t.id, (t.ord - 1) AS pos FROM unnest($1::int[]) WITH ORDINALITY AS t(id, ord)) u WHERE notes.id = u.id`,
+    [final],
+  );
+}
+
 const GOAL_ORDER = ['diarios', 'semanales', 'mensuales', 'anuales', 'materiales', 'sociales', 'extras'];
 const GOAL_ITEMS_LIMIT = 200;
 const STREAK_WINDOW_DAYS = 90;
