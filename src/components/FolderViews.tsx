@@ -902,9 +902,13 @@ export function MusicaView(p: FolderViewProps) {
   const editor = useAlbumEditor({ albums, songs: albumSongs, complete: !p.hasMore, online: p.online, onChange: setAlbums, onEditing: setAlbumDialog, onToast: p.onToast });
   const albumNames = useMemo(() => new Map((albums ?? []).flatMap((a) => a.songIds.map((id) => [id, a.name] as const))), [albums]);
   const needle = normalize(query.trim());
-  const pool = useMemo(() => (inArea ? (chosen ? songs.filter((s) => chosen.songIds.includes(s.note.id)) : []) : songs), [songs, inArea, chosen]);
+  const pool = useMemo(
+    () => (inArea ? (chosen ? songs.filter((s) => chosen.songIds.includes(s.note.id)) : []) : albums === null ? songs : songs.filter((s) => !albumNames.has(s.note.id))),
+    [songs, inArea, chosen, albums, albumNames],
+  );
   const visible = useMemo(() => sortSongs(needle ? pool.filter((s) => normalize(`${s.title}\n${s.fields.lyrics}`).includes(needle)) : pool, order), [pool, needle, order]);
   const barras = useMemo(() => p.folders.find((f) => f.key === 'musica.barras') ?? null, [p.folders]);
+  const [gridRoom, gridRoomPx] = useRoom();
   const [panel, setPanel] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
@@ -1056,7 +1060,7 @@ export function MusicaView(p: FolderViewProps) {
   };
 
   const swipe = useSwipe(go);
-  const recorded = songs.filter((s) => s.note.hasAudio).length;
+  const recorded = pool.filter((s) => s.note.hasAudio).length;
   const cover = chosen ? albumCover(chosen) : null;
   const barrasOn = panel && barras !== null && !inArea;
 
@@ -1205,7 +1209,7 @@ export function MusicaView(p: FolderViewProps) {
       icon={cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : <IconMusic width={inArea ? 36 : 28} height={inArea ? 36 : 28} />}
       caption={inArea ? 'Álbum' : 'Canciones'}
       title={inArea ? (chosen?.name ?? 'Álbum') : p.folder.name}
-      subtitle={inArea ? (chosen ? albumTag(chosen.songIds.length) : 'Cargando…') : `${songs.length} ${songs.length === 1 ? 'canción' : 'canciones'} · ${recorded} con audio`}
+      subtitle={inArea ? (chosen ? albumTag(chosen.songIds.length) : 'Cargando…') : `${pool.length} ${pool.length === 1 ? 'canción' : 'canciones'} · ${recorded} con audio`}
       back={inArea ? { label: p.folder.name, run: () => p.onOpenItem(null) } : undefined}
       cover={inArea}
       detail={chosen && chosen.description !== '' ? <p className="m-0 max-w-prose text-[15px] leading-snug break-words whitespace-pre-wrap">{chosen.description}</p> : undefined}
@@ -1255,6 +1259,8 @@ export function MusicaView(p: FolderViewProps) {
           className={`grid items-start gap-5 ${barrasOn ? '@4xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}
         >
           <div
+            ref={gridRoom}
+            style={gridRoomPx > 0 ? { ['--room' as string]: `${gridRoomPx}px` } : undefined}
             className={`grid min-w-0 items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)] ${barrasOn ? '@4xl:grid-cols-[240px_minmax(0,1fr)]' : ''}`}
           >
             {songs.length > 0 && (
@@ -1310,7 +1316,7 @@ export function MusicaView(p: FolderViewProps) {
             <nav
               ref={list}
               aria-label="Canciones"
-              className="scroll-thin hidden flex-col gap-0.5 overflow-y-auto rounded-[var(--r)] border border-line p-3 lg:sticky lg:top-3 lg:flex lg:max-h-[calc(100dvh-1.5rem)]"
+              className="scroll-thin hidden flex-col gap-0.5 overflow-y-auto rounded-[var(--r)] border border-line p-3 lg:sticky lg:top-3 lg:flex lg:max-h-[calc(var(--room,100dvh)-1.5rem)]"
             >
               {songs.length > 0 && (
                 <div className="mb-1.5 flex flex-col gap-1.5">{controls}</div>
@@ -1324,7 +1330,9 @@ export function MusicaView(p: FolderViewProps) {
                     ? 'Buscando…'
                     : inArea && needle === ''
                       ? 'Este álbum todavía no tiene canciones.'
-                      : 'Ninguna canción coincide.'}
+                      : !inArea && pool.length === 0
+                        ? 'Todas tus canciones están dentro de álbumes.'
+                        : 'Ninguna canción coincide.'}
                 </p>
               )}
               {rows(() => undefined)}
@@ -1362,7 +1370,9 @@ export function MusicaView(p: FolderViewProps) {
                 ? 'Buscando…'
                 : inArea && needle === ''
                   ? 'Este álbum todavía no tiene canciones.'
-                  : 'Ninguna canción coincide.'}
+                  : !inArea && pool.length === 0
+                    ? 'Todas tus canciones están dentro de álbumes.'
+                    : 'Ninguna canción coincide.'}
             </p>
           )}
           {rows(() => {
