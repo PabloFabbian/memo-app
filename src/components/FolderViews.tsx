@@ -11,7 +11,7 @@ import { stripMarks } from '@/lib/format';
 import { noteAnchor } from '@/lib/links';
 import { AUDIO_ACCEPT } from '@/lib/audioFile';
 import { audioCount, audioLabel, audioUrl } from '@/lib/audios';
-import { chordCells, chordRows, isSongOrder, neighbour, SONG_ORDER_DEFAULT, SONG_ORDERS, songOfNote, songTitle, sortSongs, swipeOf, type SongFields, type SongOrder, type SwipeDirection } from '@/lib/song';
+import { chordCells, chordRows, neighbour, songOfNote, songTitle, sortSongs, swipeOf, type SongFields, type SwipeDirection } from '@/lib/song';
 import { normalize } from '@/lib/text';
 import { CONSULTA_TITLE_MAX } from '@/lib/consultas';
 import { dayKey, eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
@@ -21,7 +21,7 @@ import { BarrasPanel } from './Barras';
 import { DateTile } from './DateTile';
 import { EventDialog } from './EventDialog';
 import { HistorialSection, useHistorial, type Historial } from './HistorialClinico';
-import { IconBack, IconBriefcase, IconCheck, IconChevron, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconSort, IconUpload } from './icons';
+import { IconBack, IconBriefcase, IconCheck, IconChevron, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconUpload } from './icons';
 import { NoteLinks } from './LinkedNotes';
 import { Inline, Rich } from './Rich';
 import { PlayBar, PlayButton, useSongPlayer } from './SongPlayer';
@@ -636,20 +636,6 @@ interface Song {
   position: number;
 }
 
-const ORDER_LABELS: Record<SongOrder, string> = {
-  recientes: 'Más recientes',
-  antiguas: 'Más antiguas',
-  titulo: 'Título (A–Z)',
-  'titulo-desc': 'Título (Z–A)',
-  mejores: 'Mejor calificadas',
-  peores: 'Peor calificadas',
-  traste: 'Traste (menor a mayor)',
-  'traste-desc': 'Traste (mayor a menor)',
-  manual: 'Mi orden',
-};
-
-const ORDER_KEY = 'mn_musica_orden';
-
 function songOf(note: NoteDto, index: number): Song {
   const fields = songOfNote(note);
   const lyric = stripMarks(firstLine(fields.lyrics)).trim();
@@ -892,7 +878,6 @@ export function MusicaView(p: FolderViewProps) {
     [p.notes, rankOf],
   );
   const [query, setQuery] = useState('');
-  const [order, setOrder] = useState<SongOrder>(SONG_ORDER_DEFAULT);
   const { albums, setAlbums } = useAlbums(p.notes.length, p.online);
   const albumId = p.itemId;
   const inArea = albumId !== null;
@@ -906,7 +891,7 @@ export function MusicaView(p: FolderViewProps) {
     () => (inArea ? (chosen ? songs.filter((s) => chosen.songIds.includes(s.note.id)) : []) : albums === null ? songs : songs.filter((s) => !albumNames.has(s.note.id))),
     [songs, inArea, chosen, albums, albumNames],
   );
-  const visible = useMemo(() => sortSongs(needle ? pool.filter((s) => normalize(`${s.title}\n${s.fields.lyrics}`).includes(needle)) : pool, order), [pool, needle, order]);
+  const visible = useMemo(() => sortSongs(needle ? pool.filter((s) => normalize(`${s.title}\n${s.fields.lyrics}`).includes(needle)) : pool, 'manual'), [pool, needle]);
   const barras = useMemo(() => p.folders.find((f) => f.key === 'musica.barras') ?? null, [p.folders]);
   const [gridRoom, gridRoomPx] = useRoom();
   const [panel, setPanel] = useState(false);
@@ -917,7 +902,7 @@ export function MusicaView(p: FolderViewProps) {
   const detail = useRef<HTMLDivElement>(null);
   const asked = useRef(-1);
   const [enter, setEnter] = useState<SwipeDirection | null>(null);
-  const active = pool.find((s) => s.note.id === selected) ?? (inArea ? sortSongs(pool, order)[0] : pool[0]) ?? null;
+  const active = pool.find((s) => s.note.id === selected) ?? (inArea ? sortSongs(pool, 'manual')[0] : pool[0]) ?? null;
   const topId = songs[0]?.note.id ?? null;
   const previousTop = useRef(topId);
 
@@ -935,21 +920,6 @@ export function MusicaView(p: FolderViewProps) {
   };
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(ORDER_KEY);
-      if (isSongOrder(saved)) setOrder(saved);
-    } catch {}
-  }, []);
-
-  const changeOrder = (next: SongOrder) => {
-    setOrder(next);
-    if (list.current) list.current.scrollTop = 0;
-    try {
-      localStorage.setItem(ORDER_KEY, next);
-    } catch {}
-  };
-
-  useEffect(() => {
     if (!p.online) return;
     api
       .getSongOrder()
@@ -957,7 +927,7 @@ export function MusicaView(p: FolderViewProps) {
       .catch(() => {});
   }, [p.online]);
 
-  const arranging = order === 'manual' && needle === '' && p.online;
+  const arranging = needle === '' && p.online;
 
   const saveOrder = async (next: number[], previous: number[]) => {
     setManual(next);
@@ -999,14 +969,11 @@ export function MusicaView(p: FolderViewProps) {
     );
   };
 
-  const needsAll =
-    needle !== '' || order !== SONG_ORDER_DEFAULT || inArea || albumDialog;
-
   useEffect(() => {
-    if (!needsAll || !p.hasMore || p.loadingMore || asked.current === p.notes.length) return;
+    if (!p.hasMore || p.loadingMore || asked.current === p.notes.length) return;
     asked.current = p.notes.length;
     p.onMore();
-  }, [needsAll, p.hasMore, p.loadingMore, p.notes.length]);
+  }, [p.hasMore, p.loadingMore, p.notes.length]);
 
   useEffect(() => {
     if (previousTop.current !== topId) {
@@ -1086,27 +1053,6 @@ export function MusicaView(p: FolderViewProps) {
           autoComplete="off"
           className="pillinput h-10 pr-3 pl-10 text-[14px] placeholder:text-faint"
         />
-      </label>
-      <label className="relative block">
-        <span className="sr-only">Ordenar canciones</span>
-        <IconSort
-          width={16}
-          height={16}
-          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint"
-        />
-        <select
-          value={order}
-          onChange={(e) =>
-            isSongOrder(e.target.value) && changeOrder(e.target.value)
-          }
-          className="pillinput h-10 pr-3 pl-10 text-[14px]"
-        >
-          {SONG_ORDERS.map((key) => (
-            <option key={key} value={key}>
-              {ORDER_LABELS[key]}
-            </option>
-          ))}
-        </select>
       </label>
     </>
   );

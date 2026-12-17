@@ -105,10 +105,10 @@ Una línea chica al pie de la tarjeta de Hoy, con su avance («8/21»). Tocala p
 
 **Canciones.** Cada una tiene nombre, letra, acordes, una calificación de 1 a 7 (números, discretos; tocá el mismo número para quitarla) y hasta 10 audios con nombre propio.
 
-- En el celular no hay una lista en caja: arriba de la canción hay una barra con ‹ y › (o deslizá la canción hacia los costados) y, al tocarla, se abre una hoja desde abajo con todas las canciones, el buscador y el orden **abajo**, a mano del pulgar. Al elegir una, se cierra.
+- En el celular no hay una lista en caja: arriba de la canción hay una barra con ‹ y › (o deslizá la canción hacia los costados) y, al tocarla, se abre una hoja desde abajo con todas las canciones y el buscador **abajo**, a mano del pulgar. Al elegir una, se cierra.
 - En la compu la lista de canciones se queda a la vista al bajar, junto a los acordes, y entra completa en pantalla.
 - Las canciones que están dentro de un álbum no aparecen en la lista general: se ven y se editan desde el álbum.
-- **Mi orden:** elegí «Mi orden» en el selector de orden y cada canción muestra ▲ y ▼ para subirla o bajarla (o **Alt + ↑ / ↓** con la canción enfocada). El orden queda guardado y el aviso «Orden cambiado» tiene **Deshacer**. Las canciones nuevas van al final.
+- **Buscar y ordenar:** el único filtro es el buscador (por título o por letra) y el único orden es el tuyo: no hay selector. Cada canción muestra ▲ y ▼ para subirla o bajarla (o **Alt + ↑ / ↓** con la canción enfocada). El orden queda guardado y el aviso «Orden cambiado» tiene **Deshacer**. Las canciones nuevas van al final.
 - El **traste** (o capo) figura arriba, dentro del cuadro de acordes.
 - Al editar, la letra y los acordes crecen solos para mostrar todo el texto; y si el teclado tapa el formulario, el cuadro se acomoda sobre el teclado.
 
