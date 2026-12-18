@@ -80,7 +80,7 @@ No hace falta crear tablas: la app las crea sola, junto con las carpetas inicial
 | `DATABASE_URL` | la connection string de Neon |
 | `SESSION_SECRET` | texto aleatorio de 32+ caracteres (`openssl rand -hex 32`) |
 | `APP_PASSWORD` | recomendada: contraseña global de la web |
-| `NEXT_PUBLIC_APP_NAME` | opcional: el nombre visible (por defecto "Mis notas") |
+| `NEXT_PUBLIC_APP_NAME` | opcional: el nombre visible (por defecto "Memo"; con ese nombre el encabezado muestra el logotipo con la o como disco) |
 
 3. **Deploy**. Cuando termine, Vercel te da una URL como `https://tu-app.vercel.app`.
 4. Verificá la base: abrí `https://tu-app.vercel.app/api/health`. Debe decir `{"ok":true}`.

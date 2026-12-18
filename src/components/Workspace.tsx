@@ -25,6 +25,7 @@ import { dayKey, dayLabel, formatTime } from '@/lib/time';
 import type { ObjetivosDto, FolderDto, GcalDto, GcalEventDto, GcalSyncReportDto, GcalTestDto, HomeDto, LinkDto, NoteDto, PickDto, StateDto, StatsDto } from '@/lib/types';
 import { EMPTY_VIEW, HOME_VIEW, itemOnly, parseView, sameBase, viewUrl, type View } from '@/lib/view';
 import { AudioImportDialog, type AudioImportResult } from './AudioImport';
+import { Brand } from './Brand';
 import { DayBurst } from './DayBurst';
 import { folderKind, MedicoView, MusicaView, type NotePatch } from './FolderViews';
 import { GoogleDialog } from './GoogleDialog';
@@ -1560,7 +1561,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
             <div className="flex w-[240px] flex-none items-center gap-1">
               <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} />
               <button type="button" onClick={openHome} className="min-w-0 flex-1 truncate text-left text-[20px] leading-none font-bold tracking-tight">
-                {appName}
+                <Brand name={appName} />
               </button>
             </div>
             <div className="max-w-[460px] flex-1">
@@ -1606,7 +1607,9 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
             {view.home ? (
               <>
                 <header className="flex h-14 flex-none items-center justify-between border-b border-line px-5 pt-[env(safe-area-inset-top)] md:hidden">
-                  <span className="text-[18px] font-bold tracking-tight">{appName}</span>
+                  <span className="text-[18px] font-bold tracking-tight">
+                    <Brand name={appName} />
+                  </span>
                   <span role="status" className="flex items-center gap-2 text-[13px] text-muted">
                     {syncMark}
                     {syncShort}

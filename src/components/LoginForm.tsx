@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Brand } from './Brand';
 import { fieldClass, primaryButton } from './Dialog';
 
 export function LoginForm({ appName }: { appName: string }) {
@@ -29,7 +30,9 @@ export function LoginForm({ appName }: { appName: string }) {
           setBusy(false);
         }}
       >
-        <h1 className="text-[22px] font-semibold tracking-tight">{appName}</h1>
+        <h1 className="text-[22px] font-semibold tracking-tight">
+          <Brand name={appName} />
+        </h1>
         <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
           Contraseña
           <input autoFocus type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={fieldClass} />

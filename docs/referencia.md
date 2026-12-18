@@ -11,7 +11,7 @@ Se cargan en Vercel (Settings → Environment Variables) y, para desarrollo, en 
 | `DATABASE_URL` | sí (en producción) | Conexión a Neon |
 | `SESSION_SECRET` | sí (en producción) | Firma las cookies de carpetas desbloqueadas y de sesión |
 | `APP_PASSWORD` | recomendada | Contraseña global de la web |
-| `NEXT_PUBLIC_APP_NAME` | no | Nombre visible (por defecto "Mis notas") |
+| `NEXT_PUBLIC_APP_NAME` | no | Nombre visible (por defecto "Memo") |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | para Google Calendar | Contenido completo del archivo JSON de la cuenta de servicio |
 | `GOOGLE_CALENDAR_ID` | para Google Calendar | Calendario a sincronizar (tu correo de Google, para el principal) |
 | `GEMINI_API_KEY` | para la IA | Clave de Google AI Studio (tiene plan gratis); habilita **Generar con Gemini** y el brief automático. Si también hay clave de xAI, se usa esta |
