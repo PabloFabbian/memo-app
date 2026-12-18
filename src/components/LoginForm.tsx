@@ -30,7 +30,7 @@ export function LoginForm({ appName }: { appName: string }) {
           setBusy(false);
         }}
       >
-        <h1 className="text-[22px] font-semibold tracking-tight">
+        <h1 className="text-[34px] leading-none font-semibold tracking-tight">
           <Brand name={appName} />
         </h1>
         <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">

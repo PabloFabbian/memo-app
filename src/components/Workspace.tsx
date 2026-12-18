@@ -23,7 +23,7 @@ import { cleanSong } from '@/lib/song';
 import { normalize } from '@/lib/text';
 import { dayKey, dayLabel, formatTime } from '@/lib/time';
 import type { ObjetivosDto, FolderDto, GcalDto, GcalEventDto, GcalSyncReportDto, GcalTestDto, HomeDto, LinkDto, NoteDto, PickDto, StateDto, StatsDto } from '@/lib/types';
-import { EMPTY_VIEW, HOME_VIEW, itemOnly, parseView, sameBase, viewUrl, type View } from '@/lib/view';
+import { EMPTY_VIEW, HOME_VIEW, itemOnly, pageTitle, parseView, sameBase, viewUrl, type View } from '@/lib/view';
 import { AudioImportDialog, type AudioImportResult } from './AudioImport';
 import { Brand } from './Brand';
 import { DayBurst } from './DayBurst';
@@ -343,6 +343,10 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     },
     [applyState, refreshFolders],
   );
+
+  useEffect(() => {
+    document.title = pageTitle(appName, view, folders);
+  }, [appName, view, folders]);
 
   useEffect(() => {
     setOutbox(readOutbox());
@@ -1560,7 +1564,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
           <div className="flex h-16 items-center gap-6 border-b border-line px-6">
             <div className="flex w-[240px] flex-none items-center gap-1">
               <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} />
-              <button type="button" onClick={openHome} className="min-w-0 flex-1 truncate text-left text-[20px] leading-none font-bold tracking-tight">
+              <button type="button" onClick={openHome} className="min-w-0 flex-1 truncate text-left text-[30px] leading-none font-bold tracking-tight">
                 <Brand name={appName} />
               </button>
             </div>
@@ -1607,7 +1611,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
             {view.home ? (
               <>
                 <header className="flex h-14 flex-none items-center justify-between border-b border-line px-5 pt-[env(safe-area-inset-top)] md:hidden">
-                  <span className="text-[18px] font-bold tracking-tight">
+                  <span className="text-[26px] leading-none font-bold tracking-tight">
                     <Brand name={appName} />
                   </span>
                   <span role="status" className="flex items-center gap-2 text-[13px] text-muted">

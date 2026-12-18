@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Brand } from '@/components/Brand';
 import manifest from '@/app/manifest';
+import { EMPTY_VIEW, HOME_VIEW, pageTitle } from '@/lib/view';
 
 function pngSize(path: string) {
   const bytes = readFileSync(path);
@@ -46,5 +47,28 @@ describe('app icons', () => {
     const layout = readFileSync('src/app/layout.tsx', 'utf8');
     expect(layout).toContain('/icons/favicon-32.png');
     expect(layout).toContain('/icons/favicon-48.png');
+  });
+});
+
+describe('tab titles', () => {
+  const folders = [
+    { id: 1, parentId: null, name: 'Música' },
+    { id: 2, parentId: 1, name: 'Mi disco' },
+  ];
+
+  it('names the section before the app', () => {
+    expect(pageTitle('Memo', HOME_VIEW, folders)).toBe('Inicio · Memo');
+    expect(pageTitle('Memo', { ...EMPTY_VIEW, folderId: 1 }, folders)).toBe('Música · Memo');
+    expect(pageTitle('Memo', { ...EMPTY_VIEW, unfiled: true }, folders)).toBe('Sin carpeta · Memo');
+    expect(pageTitle('Memo', { ...EMPTY_VIEW }, folders)).toBe('Buscar · Memo');
+  });
+
+  it('adds the parent folder to a subfolder', () => {
+    expect(pageTitle('Memo', { ...EMPTY_VIEW, folderId: 2 }, folders)).toBe('Mi disco · Música · Memo');
+  });
+
+  it('shows the search text and the task filter', () => {
+    expect(pageTitle('Memo', { ...EMPTY_VIEW, q: 'acordes' }, folders)).toBe('Resultados de “acordes” · Memo');
+    expect(pageTitle('Memo', { ...EMPTY_VIEW, folderId: 1, filter: 'tasks' }, folders)).toBe('Tareas de Música · Memo');
   });
 });

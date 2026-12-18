@@ -46,3 +46,21 @@ export function sameBase(a: View, b: View): boolean {
 export function itemOnly(a: View, b: View): boolean {
   return a.item !== b.item && sameBase(a, b) && a.q === b.q;
 }
+
+interface TitleFolder {
+  id: number;
+  parentId: number | null;
+  name: string;
+}
+
+export function pageTitle(appName: string, v: View, folders: TitleFolder[]): string {
+  const tail = ` · ${appName}`;
+  if (v.q) return `Resultados de “${v.q}”${tail}`;
+  if (v.home) return `Inicio${tail}`;
+  if (v.unfiled) return `Sin carpeta${tail}`;
+  const folder = v.folderId === null ? undefined : folders.find((f) => f.id === v.folderId);
+  if (!folder) return `Buscar${tail}`;
+  const parent = folder.parentId === null ? undefined : folders.find((f) => f.id === folder.parentId);
+  const place = parent ? `${folder.name} · ${parent.name}` : folder.name;
+  return `${v.filter === 'tasks' ? 'Tareas de ' : ''}${place}${tail}`;
+}
