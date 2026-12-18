@@ -45,10 +45,8 @@ src/app            páginas y rutas de la API
 src/components     interfaz (feed, barra lateral, diálogos, temas)
 src/lib            clasificador, fechas, acordes, importador de WhatsApp, base de datos, vistas y carga de estado
 src/lib/gcal       Google Calendar: cliente de la API, conversión nota ↔ evento y sincronización
-src/studio         Studio: motor de audio, estado del editor, pantallas y estilos (se puede sacar a otro proyecto)
 src/proxy.ts       contraseña global opcional
 public/sw.js       service worker (modo sin conexión y audios compartidos desde el celular)
-public/studio      procesador de audio que Studio carga en el navegador
 tests              tests con Vitest
 scripts            migración, claves de avisos y demo con datos de ejemplo
 docs               guías y capturas
@@ -63,6 +61,5 @@ Dónde está cada cosa:
 - Proyectos: `src/lib/proyectos.ts`, `ProyectosView.tsx`, `Reunion.tsx`, `PromptDialog.tsx`; guardado automático en `src/lib/client/useDoc.ts`.
 - Links y colecciones: `src/components/LinksView.tsx`; qué subcarpetas despliega la barra lateral: `src/lib/sidebar.ts`.
 - Audios: `src/lib/audios.ts`, `SongPlayer.tsx` y `NoteEditor.tsx`.
-- Studio: rutas en `src/app/studio` (página y manifest propio); cuentas puras de audio en `src/studio/engine` y `src/studio/model.ts`; grabación y reproducción en `engine/capture.ts`, `transport.ts` y `mic.ts`; estado del editor en `controller.ts`; pantallas en `src/studio/screens` y `editor`; envío a Memo en `memo.ts`.
 - Notas internas de ejercicios: `src/lib/entries.ts` y `src/components/Exercise.tsx`.
 - Notas de voz viejas de Telegram: `src/lib/telegramVoice.ts`.

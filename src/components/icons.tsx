@@ -174,13 +174,6 @@ export const IconMusic = (p: SVGProps<SVGSVGElement>) => (
     <circle cx="18" cy="16" r="3" />
   </Svg>
 );
-export const IconStudio = (p: SVGProps<SVGSVGElement>) => (
-  <Svg {...p}>
-    <circle cx="12" cy="12" r="8.5" />
-    <circle cx="12" cy="12" r="2.4" />
-    <path d="M12 3.5V6M12 18v2.5M3.5 12H6M18 12h2.5" />
-  </Svg>
-);
 export const IconLink = (p: SVGProps<SVGSVGElement>) => (
   <Svg {...p}>
     <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />

@@ -21,7 +21,7 @@ import { BarrasPanel } from './Barras';
 import { DateTile } from './DateTile';
 import { EventDialog } from './EventDialog';
 import { HistorialSection, useHistorial, type Historial } from './HistorialClinico';
-import { IconBack, IconBriefcase, IconCheck, IconChevron, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconStudio, IconUpload } from './icons';
+import { IconBack, IconBriefcase, IconCheck, IconChevron, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconUpload } from './icons';
 import { NoteLinks } from './LinkedNotes';
 import { Inline, Rich } from './Rich';
 import { PlayBar, PlayButton, useSongPlayer } from './SongPlayer';
@@ -1191,10 +1191,6 @@ export function MusicaView(p: FolderViewProps) {
             <IconUpload width={16} height={16} />
             Subir audios
           </button>
-          <a href="/studio" className="btn-line gap-2 max-lg:hidden">
-            <IconStudio width={16} height={16} />
-            Studio
-          </a>
           <button type="button" className="btn-dark gap-2" onClick={p.onNewSong}>
             <IconPlus width={18} height={18} />
             Nueva canción

@@ -6,7 +6,7 @@
 
 **Inicio:** [Objetivos](#objetivos) · [Hábito de 21 días](#hábito-de-21-días)
 
-**Secciones:** [Música](#música) · [Studio](#studio) · [Links](#links) · [Eventos](#eventos) · [Gastos](#gastos) · [Proyectos](#proyectos) · [Redes](#redes) · [Médico Clínico](#médico-clínico) · [Psicóloga](#psicóloga) · [Frases sueltas](#frases-sueltas)
+**Secciones:** [Música](#música) · [Links](#links) · [Eventos](#eventos) · [Gastos](#gastos) · [Proyectos](#proyectos) · [Redes](#redes) · [Médico Clínico](#médico-clínico) · [Psicóloga](#psicóloga) · [Frases sueltas](#frases-sueltas)
 
 **Organización:** [Carpetas](#carpetas) · [Con contraseña](#carpetas-con-contraseña) · [Barra del mes y barra lateral](#barra-del-mes-y-barra-lateral)
 
@@ -122,18 +122,6 @@ Una línea chica al pie de la tarjeta de Hoy, con su avance («8/21»). Tocala p
 **Álbumes y EPs.** Sección propia arriba de la lista. **Nuevo álbum** pide nombre y, si querés, descripción y portada; cada tarjeta muestra la portada y la cantidad de canciones. Una canción se asigna desde su ficha (selector **Álbum**). En el celular, deslizá sobre la ficha para pasar a la siguiente o anterior.
 
 **Barras sueltas.** El botón junto a *Nueva canción* abre un panel con las barras que se te ocurren sin contexto: a la derecha en pantalla ancha, como hoja en el celular. Se escribe con Enter (Shift+Enter baja de línea) y cada barra se copia, edita y borra. Con `#barra` caen ahí directo. No se mezclan con la lista de canciones ni con su contador, pero salen en la búsqueda.
-
-### Studio
-
-Aparte de Memo, en `/studio`, para armar maquetas con varias pistas (guitarra, segunda guitarra, voz principal, coros y percusión) grabadas con el micrófono de la compu. En Música, el botón **Studio** lo abre (en pantallas grandes) y también se puede instalar como su propia app desde el navegador.
-
-- **Primera vez.** Tres pasos: permitir el micrófono, ponerse auriculares con cable y **Medir** el retraso. Para medir, acercá un auricular al micrófono: Studio hace sonar cuatro clics, escucha cuánto tardan en volver y acomoda cada toma en su lugar. Si no los oye, usa el valor del navegador; el **ajuste fino** de ±5 ms corrige a mano. Se puede repetir desde la barra de abajo.
-- **Sin filtros.** Studio apaga la cancelación de eco, la reducción de ruido y el volumen automático: están pensados para llamadas y le cambian el sonido a la guitarra y a la voz.
-- **Grabar.** Armá una pista (tecla `1` a `9`) y apretá `R`. Con la cuenta de 4 y el metrónomo (solo suenan mientras grabás), las pistas que ya tenés suenan de fondo. Cada toma queda en su pista, donde empezaste; `Espacio` reproduce y pausa.
-- **Editar.** Arrastrá una toma para moverla, `D` la divide en el cabezal, `Supr` la borra, `L` repite la elegida, `+` y `−` acercan y alejan, y `Ctrl Z` / `Ctrl Y` deshacen y rehacen. `?` muestra todos los atajos; mientras grabás solo funcionan `Espacio` y `R`.
-- **Guardado.** Las maquetas y sus tomas se guardan en el navegador de esa compu (no en la base de datos), así que tus audios no viajan hasta que los exportás.
-- **Exportar.** `Ctrl E` mezcla todo en estéreo y lo manda a una canción de Memo (o crea una nueva en Música) como un audio nuevo llamado «Maqueta N · día y hora», sin tocar los audios que ya tenga. También se puede descargar un MP3 o un WAV. Memo guarda hasta 10 audios por canción.
-- Studio comparte la contraseña de Memo. En pantallas angostas muestra un aviso: necesita lugar para las pistas.
 
 ### Links
 
