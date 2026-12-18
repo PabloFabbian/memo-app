@@ -1,5 +1,5 @@
 const PAGES = 'mn-pages-v2';
-const ASSETS = 'mn-assets-v2';
+const ASSETS = 'mn-assets-v3';
 const OFFLINE = '/offline.html';
 const SLOW_MS = 2000;
 
