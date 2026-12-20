@@ -19,7 +19,7 @@ import { AutoGrow } from './AutoGrow';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
 import { IconChevron, IconMic, IconStop, IconTrash, IconUpload } from './icons';
 import { LinkPreviewCard } from './LinkPreviewCard';
-import { PlayBar, PlayButton, useSongPlayer } from './SongPlayer';
+import { PlayBar, PlayButton, queuePlay, useSongPlayer } from './SongPlayer';
 import { Rating } from './Rating';
 
 export interface EditorTarget {
@@ -581,6 +581,9 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
       setBusy(false);
       return;
     }
+    const queueNamed = (done: NoteDto) => {
+      if (draft.title && draft.title !== initial.title && done.audios.length > 0) queuePlay(done.id);
+    };
     const created = !note;
     const uploads = audios.filter((item): item is FreshAudio => item.kind === 'new');
     const uploaded = new Map<string, number>();
@@ -599,9 +602,11 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
       });
       if (order.length > 1 && order.join(',') !== saved.audios.map((a) => a.id).join(',')) saved = await api.reorderAudios(saved.id, order);
     } catch (e) {
+      queueNamed(saved);
       onSaved(saved, { created, warning: `Se guardó la canción, pero no todos los audios: ${audioFailure(e, 'falló la subida.').replace(/\.$/, '')}.` });
       return;
     }
+    queueNamed(saved);
     onSaved(saved, { created });
   };
 

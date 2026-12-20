@@ -19,6 +19,19 @@ const finite = (value: number) => Number.isFinite(value) && value > 0;
 
 let sounding: HTMLAudioElement | null = null;
 
+const QUEUE_MS = 15000;
+const queued = new Map<number, number>();
+
+export function queuePlay(noteId: number): void {
+  queued.set(noteId, Date.now());
+}
+
+export function takePlay(noteId: number): boolean {
+  const at = queued.get(noteId);
+  queued.delete(noteId);
+  return at !== undefined && Date.now() - at < QUEUE_MS;
+}
+
 export function useSongPlayer(src: string, seconds: number | null): SongPlayerState {
   const ref = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);

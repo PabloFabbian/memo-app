@@ -24,7 +24,7 @@ import { HistorialSection, useHistorial, type Historial } from './HistorialClini
 import { IconBack, IconBriefcase, IconCheck, IconChevron, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconUpload } from './icons';
 import { NoteLinks } from './LinkedNotes';
 import { Inline, Rich } from './Rich';
-import { PlayBar, PlayButton, useSongPlayer } from './SongPlayer';
+import { PlayBar, PlayButton, takePlay, useSongPlayer } from './SongPlayer';
 import { Rating } from './Rating';
 import { SongPicker } from './SongPicker';
 import { SwipeRow } from './SwipeRow';
@@ -735,6 +735,10 @@ function SongDetail({
     autoplay.current = false;
     player.toggle();
   }, [active?.id]);
+
+  useEffect(() => {
+    if (active && takePlay(note.id) && !player.playing) player.toggle();
+  }, [note.updatedAt, active?.id]);
 
   const choose = (id: number) => {
     if (id === active?.id) return player.toggle();
