@@ -1,3 +1,5 @@
+import { transcodeToMp3 } from './mp3';
+
 const EXTENSIONS: Record<string, string> = {
   'audio/mpeg': 'mp3',
   'audio/mp3': 'mp3',
@@ -13,6 +15,10 @@ const EXTENSIONS: Record<string, string> = {
 };
 
 export type ShareResult = 'shared' | 'saved' | 'cancelled' | 'retry';
+
+const PLAYABLE = new Set(['audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/aac', 'audio/amr', 'audio/3gpp']);
+
+export const needsConversion = (mime: string): boolean => !PLAYABLE.has(mime.split(';')[0].trim().toLowerCase());
 
 const cache = new Map<string, Blob>();
 
@@ -46,7 +52,8 @@ export async function fetchWhole(url: string, request: typeof fetch = fetch): Pr
 async function load(url: string): Promise<Blob> {
   const hit = cache.get(url);
   if (hit) return hit;
-  const blob = await fetchWhole(url);
+  const original = await fetchWhole(url);
+  const blob = needsConversion(original.type) ? await transcodeToMp3(original) : original;
   cache.clear();
   cache.set(url, blob);
   return blob;

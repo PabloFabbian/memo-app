@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { audioFileName, fetchWhole } from '@/lib/client/shareAudio';
+import { audioFileName, fetchWhole, needsConversion } from '@/lib/client/shareAudio';
 
 describe('shared audio file names', () => {
   it('uses the right extension for the type', () => {
@@ -47,5 +47,12 @@ describe('fetching a whole audio', () => {
         ? new Response(null, { status: 404 })
         : new Response(bytes.slice(0, 100), { status: 206, headers: { 'content-range': 'bytes 0-99/250' } })) as typeof fetch;
     await expect(fetchWhole('/a', short)).rejects.toThrow();
+  });
+});
+
+describe('formats WhatsApp can open', () => {
+  it('converts everything but the common audio formats', () => {
+    for (const ok of ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/amr', 'audio/3gpp', 'audio/mp4;codecs=mp4a.40.2']) expect(needsConversion(ok)).toBe(false);
+    for (const bad of ['audio/webm', 'audio/webm;codecs=opus', 'audio/ogg', 'audio/wav', 'audio/flac', 'video/webm', '']) expect(needsConversion(bad)).toBe(true);
   });
 });

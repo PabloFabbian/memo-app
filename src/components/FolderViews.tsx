@@ -817,7 +817,7 @@ function SongDetail({
             {active && (
               <button type="button" className="btn-line gap-2" disabled={!online || sharing} onClick={() => void share()}>
                 <IconShare width={16} height={16} />
-                Compartir
+                {sharing ? 'Preparando…' : 'Compartir'}
               </button>
             )}
             <button type="button" className="btn-line gap-2" onClick={onEdit}>
