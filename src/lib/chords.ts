@@ -40,3 +40,29 @@ export function leadingChords(body: string): ChordSplit | null {
 export function looksLikeChordNote(body: string): boolean {
   return leadingChords(body) !== null;
 }
+
+export interface ChordEdit {
+  value: string;
+  caret: number;
+}
+
+const GLUE = /[\s,;\-–|/]/;
+const FIRST = /[a-g]/;
+
+export function shapeChordInput(previous: string, next: string, caret: number): ChordEdit | null {
+  if (next.length !== previous.length + 1 || caret < 1 || caret > next.length) return null;
+  const at = caret - 1;
+  if (next.slice(0, at) + next.slice(caret) !== previous) return null;
+  const typed = next[at];
+  const before = at > 0 ? next[at - 1] : '';
+  const after = next[caret] ?? '';
+  const edge = after === '' || after === '\n' || after === '\r';
+  if (typed === ' ') {
+    if (!before || GLUE.test(before) || !edge) return null;
+    return { value: `${next.slice(0, at)} - ${next.slice(caret)}`, caret: caret + 2 };
+  }
+  if (FIRST.test(typed) && (before === '' || /\s/.test(before))) {
+    return { value: `${next.slice(0, at)}${typed.toUpperCase()}${next.slice(caret)}`, caret };
+  }
+  return null;
+}

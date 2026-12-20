@@ -11,6 +11,7 @@ import { prepareImage } from '@/lib/client/image';
 import type { EditorKind } from '@/lib/editor';
 import { LINK_MAX } from '@/lib/linkmeta';
 import { AUDIO_MAX_BYTES, AUDIO_MAX_LABEL, SONG_FRET_MAX, cleanSong, isEmptySong, songOfNote } from '@/lib/song';
+import { shapeChordInput } from '@/lib/chords';
 import { extractUrls } from '@/lib/text';
 import { formatDuration } from '@/lib/time';
 import type { NoteDto } from '@/lib/types';
@@ -627,14 +628,24 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
             value={chords}
             minRows={2}
             data-plain
-            onChange={(e) => setChords(e.target.value)}
+            onChange={(e) => {
+              const el = e.currentTarget;
+              const shaped = shapeChordInput(chords, el.value, el.selectionStart ?? el.value.length);
+              if (shaped) {
+                el.value = shaped.value;
+                el.setSelectionRange(shaped.caret, shaped.caret);
+                setChords(shaped.value);
+              } else {
+                setChords(el.value);
+              }
+            }}
             className={`${fieldClass} leading-relaxed`}
-            placeholder="Am  F  C  G"
-            autoCapitalize="characters"
+            placeholder="Am - F - C - G"
+            autoCapitalize="words"
             autoCorrect="off"
             spellCheck={false}
           />
-          <span className="text-[12px] font-normal text-faint">Separalos con espacios. Una línea por parte si querés. Con (x2) o (x3) marcás cuántas veces se repite.</span>
+          <span className="text-[12px] font-normal text-faint">Al tocar espacio se agrega « - » solo. Una línea por parte si querés. Con (x2) o (x3) marcás cuántas veces se repite.</span>
         </label>
         <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
           <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
