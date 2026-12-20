@@ -23,12 +23,30 @@ export function audioFileName(label: string, mime: string): string {
   return `${base}.${ext}`;
 }
 
+export async function fetchWhole(url: string, request: typeof fetch = fetch): Promise<Blob> {
+  const first = await request(url, { credentials: 'same-origin' });
+  if (!first.ok) throw new Error('audio');
+  const type = first.headers.get('content-type') ?? '';
+  const parts = [await first.blob()];
+  const total = Number(/\/(\d+)\s*$/.exec(first.headers.get('content-range') ?? '')?.[1] ?? 0);
+  let have = parts[0].size;
+  while (first.status === 206 && have < total) {
+    const next = await request(url, { credentials: 'same-origin', headers: { range: `bytes=${have}-` } });
+    if (next.status !== 206 && next.status !== 200) throw new Error('audio');
+    const part = await next.blob();
+    if (part.size === 0) throw new Error('audio');
+    parts.push(part);
+    have += part.size;
+    if (next.status === 200) break;
+  }
+  if (total > 0 && first.status === 206 && have !== total) throw new Error('audio');
+  return new Blob(parts, { type });
+}
+
 async function load(url: string): Promise<Blob> {
   const hit = cache.get(url);
   if (hit) return hit;
-  const res = await fetch(url, { credentials: 'same-origin' });
-  if (!res.ok) throw new Error('audio');
-  const blob = await res.blob();
+  const blob = await fetchWhole(url);
   cache.clear();
   cache.set(url, blob);
   return blob;
