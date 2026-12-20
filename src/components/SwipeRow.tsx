@@ -45,12 +45,13 @@ export interface SwipeRowProps {
   copy?: string;
   disabled?: boolean;
   fill?: boolean;
+  holdMenu?: boolean;
   className?: string;
   bodyClassName?: string;
   children: ReactNode;
 }
 
-export function SwipeRow({ onEdit, onDelete, note, copy, disabled, fill, className = '', bodyClassName = '', children }: SwipeRowProps) {
+export function SwipeRow({ onEdit, onDelete, note, copy, disabled, fill, holdMenu = true, className = '', bodyClassName = '', children }: SwipeRowProps) {
   const tools = useContext(NoteToolsContext);
   const [open, setOpen] = useState(false);
   const [dragX, setDragX] = useState<number | null>(null);
@@ -179,7 +180,7 @@ export function SwipeRow({ onEdit, onDelete, note, copy, disabled, fill, classNa
     list.push({ id: 'delete', label: 'Eliminar', icon: <IconTrash />, danger: true, run: onDelete });
     return list;
   };
-  const menu = useContextMenu(entries, disabled, true);
+  const menu = useContextMenu(entries, disabled, holdMenu);
 
   const offset = disabled ? 0 : (dragX ?? (open ? -REVEAL : 0));
   const clip = !disabled && (dragX !== null || open || !settled);

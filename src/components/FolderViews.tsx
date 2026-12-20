@@ -25,6 +25,7 @@ import { IconBack, IconBriefcase, IconCheck, IconChevron, IconLines, IconMusic, 
 import { NoteLinks } from './LinkedNotes';
 import { Inline, Rich } from './Rich';
 import { PlayBar, PlayButton, takePlay, useSongPlayer } from './SongPlayer';
+import { useHoldReorder } from './useHoldReorder';
 import { Rating } from './Rating';
 import { SongPicker } from './SongPicker';
 import { SwipeRow } from './SwipeRow';
@@ -951,6 +952,10 @@ export function MusicaView(p: FolderViewProps) {
     if (at < 0 || to < 0 || to >= shown.length) return;
     const moved = [...shown];
     [moved[at], moved[to]] = [moved[to], moved[at]];
+    commitOrder(shown, moved, id);
+  };
+
+  const commitOrder = (shown: number[], moved: number[], id: number) => {
     const everyone = [...songs]
       .sort(
         (a, b) =>
@@ -973,6 +978,16 @@ export function MusicaView(p: FolderViewProps) {
       () => void saveOrder(previous.length > 0 ? previous : everyone, next),
     );
   };
+
+  const place = (id: number, index: number) => {
+    const shown = visible.map((s) => s.note.id);
+    const rest = shown.filter((x) => x !== id);
+    const moved = [...rest.slice(0, index), id, ...rest.slice(index)];
+    if (moved.join(',') === shown.join(',')) return;
+    commitOrder(shown, moved, id);
+  };
+
+  const { hold, begin, swallowed } = useHoldReorder(arranging, place);
 
   useEffect(() => {
     if (!p.hasMore || p.loadingMore || asked.current === p.notes.length) return;
@@ -1062,14 +1077,22 @@ export function MusicaView(p: FolderViewProps) {
     </>
   );
 
+  const rest = hold ? visible.filter((s) => s.note.id !== hold.id) : visible;
+  const before = hold ? (rest[hold.index]?.note.id ?? null) : null;
+  const last = rest[rest.length - 1]?.note.id ?? null;
+
   const rows = (after: () => void) => (
     <>
       {visible.map((s, i) => {
         const on = s.note.id === active?.note.id;
         const hit = needle ? lyricHit(s, needle) : null;
+        const lifted = hold?.id === s.note.id;
+        const mark = !hold ? '' : lifted ? 'opacity-40' : before === s.note.id ? 'shadow-[0_-2px_0_0_var(--fg)]' : before === null && last === s.note.id ? 'shadow-[0_2px_0_0_var(--fg)]' : '';
         return (
           <SwipeRow
             key={s.note.clientId}
+            holdMenu={!arranging}
+            className={mark}
             note={s.note}
             onEdit={() => p.onEdit(s.note)}
             onDelete={() => p.onDelete(s.note)}
@@ -1079,7 +1102,9 @@ export function MusicaView(p: FolderViewProps) {
                 type="button"
                 data-song={s.note.id}
                 aria-current={on}
+                onPointerDown={(e) => begin(e, s.note.id, s.title)}
                 onClick={() => {
+                  if (swallowed()) return;
                   setEnter(null);
                   setSelected(s.note.id);
                   after();
@@ -1094,7 +1119,7 @@ export function MusicaView(p: FolderViewProps) {
                   e.preventDefault();
                   move(s.note.id, e.key === 'ArrowUp' ? -1 : 1);
                 }}
-                className={`flex min-w-0 flex-1 flex-col gap-0.5 rounded-[var(--rc)] px-3.5 py-3 text-left ${on ? 'tint' : 'hover:bg-surface'}`}
+                className={`flex min-w-0 flex-1 flex-col gap-0.5 rounded-[var(--rc)] px-3.5 py-3 text-left ${arranging ? 'select-none [-webkit-touch-callout:none]' : ''} ${on ? 'tint' : 'hover:bg-surface'}`}
               >
                 <span className="flex items-baseline justify-between gap-2">
                   <span
