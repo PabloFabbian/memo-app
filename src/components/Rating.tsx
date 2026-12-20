@@ -1,8 +1,8 @@
 import { SONG_RATING_MAX } from '@/lib/song';
 
-export function Rating({ value, onChange, disabled = false }: { value: number; onChange: (next: number) => void; disabled?: boolean }) {
+export function Rating({ value, onChange, disabled = false, hint }: { value: number; onChange: (next: number) => void; disabled?: boolean; hint?: string }) {
   return (
-    <div role="group" aria-label="Calificación" className="rate">
+    <div role="group" aria-label="Calificación" className="rate" title={disabled ? hint : undefined}>
       {Array.from({ length: SONG_RATING_MAX }, (_, i) => {
         const n = i + 1;
         return (

@@ -765,7 +765,8 @@ function SongDetail({
               <Rating
                 value={song.rating}
                 onChange={onRate}
-                disabled={!online}
+                disabled={!online || audios.length === 0}
+                hint={online ? 'Para calificarla, la canción necesita al menos una grabación.' : undefined}
               />
               {albums.length > 0 && (
                 <label className="flex items-center gap-2 text-[13px] text-muted">

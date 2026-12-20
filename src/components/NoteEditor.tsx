@@ -143,6 +143,7 @@ type AudioItem = SavedAudio | FreshAudio;
 const savedItems = (note: NoteDto | null): AudioItem[] =>
   (note?.audios ?? []).map((a) => ({ key: `s${a.id}`, kind: 'saved', id: a.id, name: a.name, original: a.name, seconds: a.seconds, size: a.size, removed: false }));
 
+const RATE_HINT = 'Para calificarla, la canción necesita al menos una grabación.';
 const isKept = (item: AudioItem) => item.kind === 'new' || !item.removed;
 
 const renamed = (item: AudioItem) => item.kind === 'saved' && !item.removed && cleanAudioName(item.name) !== item.original;
@@ -671,7 +672,8 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
           </label>
           <div className="flex flex-col gap-1">
             <span className="text-[13px] font-medium text-muted">Calificación</span>
-            <Rating value={rating} onChange={setRating} />
+            <Rating value={rating} onChange={setRating} disabled={!audios.some(isKept)} hint={RATE_HINT} />
+            {!audios.some(isKept) && <span className="text-[12px] text-faint">{RATE_HINT}</span>}
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
