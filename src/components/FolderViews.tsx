@@ -21,10 +21,11 @@ import { BarrasPanel } from './Barras';
 import { DateTile } from './DateTile';
 import { EventDialog } from './EventDialog';
 import { HistorialSection, useHistorial, type Historial } from './HistorialClinico';
-import { IconBack, IconBriefcase, IconCheck, IconChevron, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconUpload } from './icons';
+import { IconBack, IconBriefcase, IconCheck, IconChevron, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconShare, IconUpload } from './icons';
 import { NoteLinks } from './LinkedNotes';
 import { Inline, Rich } from './Rich';
 import { PlayBar, PlayButton, takePlay, useSongPlayer } from './SongPlayer';
+import { shareAudio } from '@/lib/client/shareAudio';
 import { useHoldReorder } from './useHoldReorder';
 import { Rating } from './Rating';
 import { SongPicker } from './SongPicker';
@@ -714,6 +715,7 @@ function SongDetail({
   onEdit,
   onRate,
   onAlbum,
+  onToast,
 }: {
   song: Song;
   online: boolean;
@@ -722,6 +724,7 @@ function SongDetail({
   onEdit: () => void;
   onRate: (rating: number) => void;
   onAlbum: (albumId: number | null) => void;
+  onToast: (message: string) => void;
 }) {
   const { note, fields } = song;
   const { audios } = note;
@@ -730,6 +733,22 @@ function SongDetail({
   const player = useSongPlayer(active ? audioUrl(note.id, active.id, note.updatedAt) : '', active?.seconds ?? null);
   const autoplay = useRef(false);
   const [root, room] = useRoom();
+  const [sharing, setSharing] = useState(false);
+
+  const share = async () => {
+    if (!active || sharing) return;
+    setSharing(true);
+    const label = audios.length > 1 ? `${fields.title || 'Canción'} - ${audioLabel(active, audios.indexOf(active))}` : fields.title || 'Canción';
+    try {
+      const result = await shareAudio(audioUrl(note.id, active.id, note.updatedAt), label);
+      if (result === 'saved') onToast('Se descargó el audio.');
+      else if (result === 'retry') onToast('Tocá Compartir de nuevo para enviarlo.');
+    } catch {
+      onToast('No se pudo cargar el audio para compartirlo.');
+    } finally {
+      setSharing(false);
+    }
+  };
 
   useEffect(() => {
     if (!autoplay.current) return;
@@ -795,6 +814,12 @@ function SongDetail({
           </div>
           <div className="flex flex-none items-center gap-2">
             {active && <PlayButton player={player} seconds={active.seconds} label={audios.length > 1 ? audioLabel(active, audios.indexOf(active)) : undefined} />}
+            {active && (
+              <button type="button" className="btn-line gap-2" disabled={!online || sharing} onClick={() => void share()}>
+                <IconShare width={16} height={16} />
+                Compartir
+              </button>
+            )}
             <button type="button" className="btn-line gap-2" onClick={onEdit}>
               <IconPencil width={16} height={16} />
               Editar
@@ -1317,7 +1342,7 @@ export function MusicaView(p: FolderViewProps) {
 
             {active ? (
               <div ref={detail} className="min-w-0 pointer-coarse:touch-pan-y pointer-coarse:touch-pinch-zoom" {...swipe}>
-                <SongDetail key={active.note.id} song={active} online={p.online} enter={enter} albums={albums ?? []} onEdit={() => p.onEdit(active.note)} onRate={(rating) => p.onPatch(active.note, { song: { ...active.fields, rating } })} onAlbum={(target) => void assignAlbum(active.note.id, target)} />
+                <SongDetail key={active.note.id} song={active} online={p.online} enter={enter} albums={albums ?? []} onEdit={() => p.onEdit(active.note)} onRate={(rating) => p.onPatch(active.note, { song: { ...active.fields, rating } })} onAlbum={(target) => void assignAlbum(active.note.id, target)} onToast={(message) => p.onToast(message)} />
               </div>
             ) : (
               <Empty loading={p.loading} text={inArea ? 'Sumá canciones desde «Editar álbum».' : 'Elegí o creá una canción.'} />
