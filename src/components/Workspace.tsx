@@ -64,6 +64,7 @@ interface ViewData {
 }
 
 const SIDEBAR_KEY = 'mn_sidebar';
+const NARROW_QUERY = '(max-width: 1023.98px)';
 const IDLE_MS = 3 * 60 * 1000;
 const POLL_MS = 60 * 1000;
 const FRESH_MS = 20 * 1000;
@@ -88,6 +89,18 @@ function useDesktop(initial: boolean): boolean {
     },
     () => window.matchMedia('(min-width: 768px)').matches,
     () => initial,
+  );
+}
+
+function useNarrow(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia(NARROW_QUERY);
+      m.addEventListener('change', cb);
+      return () => m.removeEventListener('change', cb);
+    },
+    () => window.matchMedia(NARROW_QUERY).matches,
+    () => false,
   );
 }
 
@@ -176,7 +189,9 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const [folderDialog, setFolderDialog] = useState<{ editing: FolderDto | null; parent: number | null } | null>(null);
   const [moveTarget, setMoveTarget] = useState<NoteDto | null>(null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
-  const [collapsed, setCollapsed] = useState(false);
+  const narrow = useNarrow();
+  const [manualCollapse, setManualCollapse] = useState<boolean | null>(null);
+  const collapsed = manualCollapse ?? narrow;
   const [navStored, setNavStored] = useState<string | null>(null);
   const [navPick, setNavPick] = useState<0 | 1 | null>(null);
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -436,18 +451,16 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
   useEffect(() => {
     try {
-      if (localStorage.getItem(SIDEBAR_KEY) === '1') setCollapsed(true);
+      localStorage.removeItem(SIDEBAR_KEY);
       setNavStored(localStorage.getItem(TABS_KEY));
     } catch {}
   }, []);
 
-  const toggleSidebar = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    try {
-      localStorage.setItem(SIDEBAR_KEY, next ? '1' : '0');
-    } catch {}
-  };
+  useEffect(() => {
+    setManualCollapse(null);
+  }, [narrow]);
+
+  const toggleSidebar = () => setManualCollapse(!collapsed);
 
   useEffect(() => {
     const t = setTimeout(() => setView((v) => (v.q === qInput.trim() ? v : { ...v, q: qInput.trim(), item: null, home: qInput.trim() ? false : allScope(v) ? true : v.home })), 280);
