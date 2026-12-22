@@ -126,15 +126,47 @@ export function PlayButton({ player, seconds, label: name }: { player: SongPlaye
 export function PlayBar({ player, label }: { player: SongPlayerState; label?: string }) {
   const total = player.total;
   const at = total === null ? player.current : Math.min(player.current, total);
+  const sliderRef = useRef<HTMLInputElement>(null);
+  const audioRef = player.audioProps.ref;
+
+  useEffect(() => {
+    if (!player.playing || total === null) return;
+    let frame = 0;
+    let base = -1;
+    let stamp = 0;
+    let shown = -1;
+    const tick = (now: number) => {
+      const audio = audioRef.current;
+      const slider = sliderRef.current;
+      if (audio && slider) {
+        const time = audio.currentTime;
+        if (time !== base) {
+          base = time;
+          stamp = now;
+        }
+        const ahead = audio.paused ? 0 : Math.min(0.25, ((now - stamp) / 1000) * audio.playbackRate);
+        let value = Math.min(total, time + ahead);
+        if (Math.abs(value - shown) < 0.5 && value < shown) value = shown;
+        shown = value;
+        slider.value = String(value);
+        slider.style.setProperty('--p', `${Math.min(100, (value / total) * 100)}%`);
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [player.playing, total, audioRef]);
+
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-3">
         <span className="w-10 flex-none text-right text-[13px] text-muted tabular-nums">{formatDuration(Math.floor(at))}</span>
         <input
+          ref={sliderRef}
           type="range"
           min={0}
           max={total ?? Math.max(1, Math.ceil(at))}
-          step={0.1}
+          step="any"
           value={at}
           disabled={total === null}
           aria-label={label ? `Posición del audio: ${label}` : 'Posición del audio'}
