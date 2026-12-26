@@ -16,7 +16,7 @@ import { normalize } from '@/lib/text';
 import { CONSULTA_TITLE_MAX } from '@/lib/consultas';
 import { dayKey, eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
 import type { FolderDto, GcalDto, GcalEventDto, NoteDto } from '@/lib/types';
-import { AlbumStrip, useAlbumEditor, useAlbums, type AlbumTrack } from './Albums';
+import { AlbumDescription, AlbumStrip, useAlbumEditor, useAlbums, type AlbumTrack } from './Albums';
 import { BarrasPanel } from './Barras';
 import { DateTile } from './DateTile';
 import { EventDialog } from './EventDialog';
@@ -1216,7 +1216,7 @@ export function MusicaView(p: FolderViewProps) {
       subtitle={inArea ? (chosen ? albumTag(chosen.songIds.length) : 'Cargando…') : `${pool.length} ${pool.length === 1 ? 'canción' : 'canciones'} · ${recorded} con audio`}
       back={inArea ? { label: p.folder.name, run: () => p.onOpenItem(null) } : undefined}
       cover={inArea}
-      detail={chosen && chosen.description !== '' ? <p className="m-0 max-w-prose text-[15px] leading-snug break-words whitespace-pre-wrap">{chosen.description}</p> : undefined}
+      detail={chosen && chosen.description !== '' ? <AlbumDescription text={chosen.description} /> : undefined}
       action={
         inArea ? (
           <button type="button" className="btn-line gap-2" disabled={!p.online || !chosen} onClick={() => editor.edit(albumId)}>

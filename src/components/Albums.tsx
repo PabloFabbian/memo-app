@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ALBUM_DESCRIPTION_MAX, ALBUM_NAME_MAX, albumCover, albumTag, type AlbumDto } from '@/lib/albums';
 import * as api from '@/lib/client/api';
 import { prepareImage } from '@/lib/client/image';
@@ -51,6 +51,52 @@ export function useAlbums(stamp: number, online: boolean): { albums: AlbumDto[] 
 
 const sameSet = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((id) => b.includes(id));
 
+function CoverZoom({ src, onClose }: { src: string; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (el && !el.open) el.showModal();
+    return () => el?.close();
+  }, []);
+  return (
+    <dialog ref={ref} className="cover-zoom" aria-label="Foto del álbum" onClose={onClose} onClick={onClose}>
+      <img src={src} alt="" />
+    </dialog>
+  );
+}
+
+export function AlbumDescription({ text }: { text: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => {
+      if (!open) setLong(el.scrollHeight - el.clientHeight > 2);
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [text, open]);
+  const paragraphs = text.split(/\n{2,}/).map((part) => part.trim()).filter((part) => part !== '');
+  return (
+    <div className="alb-about">
+      <div ref={box} className={`alb-about-text${open ? ' alb-about-open' : ''}${long && !open ? ' alb-about-fade' : ''}`}>
+        {paragraphs.map((part, i) => (
+          <p key={i}>{part}</p>
+        ))}
+      </div>
+      {(long || open) && (
+        <button type="button" className="alb-about-more" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? 'Ver menos' : 'Ver más'}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function AlbumDialog({
   initial,
   albums,
@@ -81,6 +127,7 @@ function AlbumDialog({
   const [filter, setFilter] = useState('');
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
+  const [zoom, setZoom] = useState(false);
   const needle = normalize(filter.trim());
   const sorted = useMemo(() => [...songs].sort((a, b) => normalize(a.title).localeCompare(normalize(b.title), 'es')), [songs]);
   const shown = needle ? sorted.filter((s) => normalize(s.title).includes(needle)) : sorted;
@@ -122,27 +169,38 @@ function AlbumDialog({
   return (
     <Dialog title={initial ? 'Editar álbum' : 'Nuevo álbum'} onClose={onClose} busy={busy} wide>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        <div className="flex items-center gap-4">
-          <div className="alb-cover h-24 w-24 flex-none" aria-hidden="true">
-            {preview ? <img src={preview} alt="" /> : <IconMusic width={30} height={30} />}
-          </div>
-          <div className="flex min-w-0 flex-col items-start gap-1">
-            <input ref={file} type="file" hidden accept="image/*" aria-label="Foto del álbum" onChange={(e) => {
-                const image = e.target.files?.[0];
-                e.target.value = '';
-                void choose(image);
-              }}
-            />
-            <button type="button" className={quietButton} disabled={busy} onClick={() => file.current?.click()}>
-              {preview ? 'Cambiar foto' : 'Agregar foto'}
+        <input ref={file} type="file" hidden accept="image/*" aria-label="Foto del álbum" onChange={(e) => {
+            const image = e.target.files?.[0];
+            e.target.value = '';
+            void choose(image);
+          }}
+        />
+        {preview ? (
+          <div className="flex flex-col gap-2">
+            <button type="button" className="alb-hero" aria-label="Ver la foto en grande" onClick={() => setZoom(true)}>
+              <img className="alb-hero-bg" src={preview} alt="" aria-hidden="true" />
+              <img className="alb-hero-img" src={preview} alt="" />
             </button>
-            {preview && (
+            <div className="flex items-center gap-3">
+              <button type="button" className={quietButton} disabled={busy} onClick={() => file.current?.click()}>
+                Cambiar foto
+              </button>
               <button type="button" className="inline-flex min-h-9 items-center text-[13px] text-muted underline underline-offset-2" disabled={busy} onClick={() => setCover({ kind: 'remove' })}>
                 Quitar foto
               </button>
-            )}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex items-center gap-4">
+            <div className="alb-cover h-24 w-24 flex-none" aria-hidden="true">
+              <IconMusic width={30} height={30} />
+            </div>
+            <button type="button" className={quietButton} disabled={busy} onClick={() => file.current?.click()}>
+              Agregar foto
+            </button>
+          </div>
+        )}
+        {zoom && preview && <CoverZoom src={preview} onClose={() => setZoom(false)} />}
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor={`${uid}-name`} className="text-[13px] text-muted">
@@ -155,7 +213,7 @@ function AlbumDialog({
           <label htmlFor={`${uid}-desc`} className="text-[13px] text-muted">
             Descripción (opcional)
           </label>
-          <textarea id={`${uid}-desc`} className={`${fieldClass} min-h-24`} rows={3} value={description} maxLength={ALBUM_DESCRIPTION_MAX} placeholder="De qué trata, cuándo lo grabaste…" onChange={(e) => setDescription(e.target.value)} />
+          <textarea id={`${uid}-desc`} className={`${fieldClass} min-h-28`} rows={4} value={description} maxLength={ALBUM_DESCRIPTION_MAX} placeholder="De qué trata, cuándo lo grabaste…" onChange={(e) => setDescription(e.target.value)} />
         </div>
 
         <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">

@@ -2240,6 +2240,98 @@ dialog {
   .alb-desc {
     display: none;
   }
+  .alb-hero {
+    position: relative;
+    display: grid;
+    width: 100%;
+    aspect-ratio: 1;
+    max-height: 46dvh;
+    place-items: center;
+    overflow: hidden;
+    border-radius: var(--rc);
+    background: color-mix(in srgb, var(--a, var(--fg)) var(--tint-pct), var(--bg));
+    cursor: zoom-in;
+  }
+  .alb-hero-bg {
+    position: absolute;
+    inset: -12%;
+    width: 124%;
+    height: 124%;
+    object-fit: cover;
+    opacity: 0.4;
+    filter: blur(22px) saturate(1.2);
+  }
+  .alb-hero-img {
+    position: relative;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: var(--rc);
+    box-shadow: 0 10px 32px rgb(0 0 0 / 0.28);
+  }
+  .cover-zoom {
+    max-width: 96vw;
+    max-height: 94dvh;
+    margin: auto;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    background: transparent;
+    cursor: zoom-out;
+  }
+  .cover-zoom::backdrop {
+    background: rgb(0 0 0 / 0.82);
+    backdrop-filter: blur(6px);
+  }
+  .cover-zoom img {
+    display: block;
+    max-width: 96vw;
+    max-height: 92dvh;
+    border-radius: var(--rc);
+    object-fit: contain;
+    box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
+  }
+  .alb-about {
+    display: flex;
+    max-width: 38rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    margin-top: 6px;
+    padding-left: 14px;
+    border-left: 2px solid color-mix(in srgb, var(--a) 55%, transparent);
+  }
+  .alb-about-text {
+    overflow: hidden;
+    max-height: 7em;
+    font-size: 15px;
+    line-height: 1.6;
+    color: color-mix(in srgb, var(--fg) 82%, transparent);
+    overflow-wrap: anywhere;
+  }
+  .alb-about-text p {
+    margin: 0;
+    white-space: pre-line;
+  }
+  .alb-about-text p + p {
+    margin-top: 0.6em;
+  }
+  .alb-about-open {
+    max-height: none;
+  }
+  .alb-about-fade {
+    mask-image: linear-gradient(to bottom, #000 62%, transparent);
+  }
+  .alb-about-more {
+    min-height: 32px;
+    font-size: 13px;
+    color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .alb-about-more:hover {
+    color: var(--fg);
+  }
   .alb-head {
     position: relative;
     min-width: 0;
