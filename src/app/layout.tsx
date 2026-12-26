@@ -6,7 +6,7 @@ import { PwaRegister } from '@/components/PwaRegister';
 import { APP_NAME } from '@/lib/config';
 import { DEFAULT_THEME, THEMES, THEME_COOKIE, THEME_STORAGE, isTheme, themeById } from '@/lib/themes';
 
-export const metadata: Metadata = {
+const base: Metadata = {
   title: APP_NAME,
   applicationName: APP_NAME,
   appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: 'default' },
@@ -20,6 +20,12 @@ export const metadata: Metadata = {
   },
   robots: { index: false, follow: false },
 };
+
+export async function generateMetadata(): Promise<Metadata> {
+  const jar = await cookies();
+  const stored = jar.get(THEME_COOKIE)?.value;
+  return { ...base, manifest: `/manifest.webmanifest?t=${isTheme(stored) ? stored : DEFAULT_THEME}` };
+}
 
 export async function generateViewport(): Promise<Viewport> {
   const jar = await cookies();

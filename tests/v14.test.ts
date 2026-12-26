@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { AUDIO_ACCEPT, audioTypeOf, partCount, titleFromFileName } from '@/lib/audioFile';
-import manifest from '@/app/manifest';
+import { GET as manifestRoute } from '@/app/manifest.webmanifest/route';
+
+const manifest = async (theme = '') => (await manifestRoute(new Request(`http://localhost/manifest.webmanifest${theme ? `?t=${theme}` : ''}`)).json()) as { share_target?: { action?: string; method?: string; enctype?: string; params?: unknown }; icons?: { sizes: string; src: string }[]; theme_color?: string; background_color?: string };
 import { MIGRATIONS } from '@/lib/schema';
 import { AUDIO_DIRECT_MAX_BYTES, AUDIO_MAX_BYTES, AUDIO_MAX_LABEL, AUDIO_MAX_PARTS, AUDIO_PART_BYTES, AUDIO_UPLOAD_ID, SONG_MAX, songTitle } from '@/lib/song';
 
@@ -237,8 +239,8 @@ describe('chunked audio upload (pglite)', () => {
 });
 
 describe('receiving audio from the Android share sheet', () => {
-  it('declares a share target that takes audio files', () => {
-    const target = manifest().share_target;
+  it('declares a share target that takes audio files', async () => {
+    const target = (await manifest()).share_target;
     expect(target?.action).toBe('/share-target');
     expect(target?.method).toBe('POST');
     expect(target?.enctype).toBe('multipart/form-data');

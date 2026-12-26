@@ -24,6 +24,7 @@ import { AddLine, Empty, MoreButton, Shell, rowBorder, type FolderViewProps } fr
 import { IconCalendar, IconCheck, IconChat, IconChevron, IconClose, IconLock, IconPlus, IconQuote } from './icons';
 import { Inline, Rich } from './Rich';
 import { SwipeRow } from './SwipeRow';
+import { FloatActions } from './FloatActions';
 
 const firstLine = (text: string) => text.split('\n')[0];
 const panel = 'flex min-w-0 flex-col gap-4 rounded-[var(--r)] border border-line p-5 md:p-6';
@@ -734,6 +735,7 @@ export function EventosView(p: FolderViewProps) {
       icon={<IconCalendar width={28} height={28} />}
       caption="Agenda"
       title="Eventos próximos"
+      actionDesktop
       subtitle={`${upcoming.length} ${upcoming.length === 1 ? 'próximo' : 'próximos'} · las fechas de tus notas se detectan solas`}
       action={
         <button type="button" className="btn-dark gap-2" onClick={() => setDialog(true)}>
@@ -742,6 +744,7 @@ export function EventosView(p: FolderViewProps) {
         </button>
       }
     >
+      <FloatActions actions={[{ key: 'event', label: 'Nuevo evento', icon: <IconPlus width={22} height={22} />, primary: true, onClick: () => setDialog(true) }]} />
       <div className="@container flex flex-col gap-5">
         <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
           <section className={calendarPanel} aria-label="Calendario">

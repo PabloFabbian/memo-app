@@ -14,4 +14,5 @@ export function applyTheme(id: ThemeId): void {
   const color = THEMES.find((t) => t.id === id)?.bg;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta && color) meta.setAttribute('content', color);
+  document.querySelector('link[rel="manifest"]')?.setAttribute('href', `/manifest.webmanifest?t=${id}`);
 }

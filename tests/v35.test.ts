@@ -3,7 +3,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Brand } from '@/components/Brand';
-import manifest from '@/app/manifest';
+import { GET as manifestRoute } from '@/app/manifest.webmanifest/route';
+
+const manifest = async (theme = '') => (await manifestRoute(new Request(`http://localhost/manifest.webmanifest${theme ? `?t=${theme}` : ''}`)).json()) as { share_target?: { action?: string; method?: string; enctype?: string; params?: unknown }; icons?: { sizes: string; src: string }[]; theme_color?: string; background_color?: string };
 import { EMPTY_VIEW, HOME_VIEW, pageTitle } from '@/lib/view';
 
 function pngSize(path: string) {
@@ -37,8 +39,8 @@ describe('app icons', () => {
     expect(pngSize('public/icons/favicon-48.png')).toEqual({ w: 48, h: 48 });
   });
 
-  it('lists the manifest icons that exist on disk', () => {
-    const icons = manifest().icons ?? [];
+  it('lists the manifest icons that exist on disk', async () => {
+    const icons = (await manifest()).icons ?? [];
     expect(icons.map((i) => i.sizes)).toEqual(['192x192', '512x512', '512x512']);
     for (const icon of icons) expect(() => readFileSync('public' + icon.src)).not.toThrow();
   });

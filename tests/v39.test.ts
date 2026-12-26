@@ -75,3 +75,20 @@ describe('appending a drawn chord', () => {
     expect(appendChord('F C\n', 'Am')).toBe('F C - Am');
   });
 });
+
+import { GET as manifestRoute } from '@/app/manifest.webmanifest/route';
+
+describe('manifest colors follow the theme', () => {
+  const read = async (query: string) => (await manifestRoute(new Request(`http://localhost/manifest.webmanifest${query}`)).json()) as { theme_color: string; background_color: string };
+
+  it('uses the asked theme background for the system bars', async () => {
+    const dark = await read('?t=ciruela');
+    expect(dark.theme_color).toBe('#1A1221');
+    expect(dark.background_color).toBe('#1A1221');
+  });
+
+  it('falls back to the default theme for unknown values', async () => {
+    expect((await read('?t=nada')).theme_color).toBe('#FFFFFF');
+    expect((await read('')).theme_color).toBe('#FFFFFF');
+  });
+});

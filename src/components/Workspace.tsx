@@ -31,6 +31,7 @@ import { folderKind, MedicoView, MusicaView, type NotePatch } from './FolderView
 import { GoogleDialog } from './GoogleDialog';
 import { HabitDialog, HabitLine, type HabitChange } from './HabitLine';
 import { LinkPicker } from './LinkPicker';
+import { useSectionSwipe } from './useSectionSwipe';
 import { LinksView } from './LinksView';
 import { LockedScreen } from './LockedScreen';
 import { GastosView } from './GastosView';
@@ -1523,6 +1524,27 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     if (folder) openFolder(folder);
     else openSearch();
   };
+  const mainRef = useRef<HTMLElement>(null);
+  const stepSection = (side: 'next' | 'prev') => {
+    const to = tabIndex + (side === 'next' ? 1 : -1);
+    if (to < 0 || to > 2) return;
+    if (to === 1) openHome();
+    else goTab(to === 0 ? 0 : 1);
+  };
+  useSectionSwipe(mainRef, !desktop && tabIndex >= 0 && view.item === null, stepSection);
+  const lastTab = useRef(tabIndex);
+  useLayoutEffect(() => {
+    const before = lastTab.current;
+    lastTab.current = tabIndex;
+    const host = mainRef.current;
+    if (!host || desktop || before < 0 || tabIndex < 0 || before === tabIndex) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const sign = tabIndex > before ? 1 : -1;
+    for (const el of Array.from(host.children)) {
+      if (!(el instanceof HTMLElement) || !el.classList.contains('flex-1') || el.hasAttribute('data-static')) continue;
+      el.animate([{ opacity: 0, transform: `translateX(${sign * 36}px)` }, { opacity: 1, transform: 'translateX(0)' }], { duration: 280, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+    }
+  }, [tabIndex, desktop]);
   const pickTab = (slot: 0 | 1, token: string) => {
     const next = assignTab(navTabs, slot, token);
     const raw = JSON.stringify(next);
@@ -1615,7 +1637,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
             />
           </aside>
 
-          <main className="relative flex min-w-0 flex-1 flex-col">
+          <main ref={mainRef} className="relative flex min-w-0 flex-1 flex-col">
             <MonthBar now={now} className="md:hidden" />
             {!online && (
               <div role="status" className="flex flex-none items-center gap-2.5 border-b border-line bg-surface px-5 py-2.5 text-[14px] md:px-12">
@@ -1663,7 +1685,6 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                   onUnfiled={openUnfiled}
                   onFolder={openFolder}
                   onKey={openKey}
-                  onSwipeTab={(side) => goTab(side === 'left' ? 0 : 1)}
                   onNewFolder={sidebarProps.onNewFolder}
                   onTheme={sidebarProps.onTheme}
                   onLockAll={lockEverything}
@@ -1886,7 +1907,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
               </>
             )}
 
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden">
+            <div data-static className="pointer-events-none absolute inset-x-0 bottom-0 z-40 px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden">
               <nav aria-label="Secciones" className="tabbar pointer-events-auto" data-on={tabIndex >= 0 || undefined} style={{ ['--i' as string]: Math.max(tabIndex, 0) }}>
                 {navTabs.flatMap((t, i) => {
                   const folder = t === SEARCH_TAB ? null : navFolders.find((f) => tabToken(f) === t);

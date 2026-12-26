@@ -1,16 +1,20 @@
-import type { MetadataRoute } from 'next';
 import { APP_NAME } from '@/lib/config';
+import { DEFAULT_THEME, isTheme, themeById } from '@/lib/themes';
 
-export default function manifest(): MetadataRoute.Manifest {
-  return {
+export const dynamic = 'force-dynamic';
+
+export function GET(request: Request) {
+  const asked = new URL(request.url).searchParams.get('t');
+  const theme = themeById(isTheme(asked) ? asked : DEFAULT_THEME);
+  const manifest = {
     name: APP_NAME,
     short_name: APP_NAME,
     description: 'Notas, tareas y recordatorios en un solo lugar.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
-    background_color: '#ffffff',
-    theme_color: '#ffffff',
+    background_color: theme.bg,
+    theme_color: theme.bg,
     lang: 'es',
     share_target: {
       action: '/share-target',
@@ -24,4 +28,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   };
+  return new Response(JSON.stringify(manifest), {
+    headers: { 'content-type': 'application/manifest+json', 'cache-control': 'no-cache' },
+  });
 }
