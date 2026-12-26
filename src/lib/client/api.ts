@@ -9,7 +9,7 @@ import type { HabitDto, HabitMode } from '../habit';
 import type { ReminderDto } from '../reminders';
 import type { BriefDto, BriefJobDto, DocBrief, DocDto, DocPatch, DocSummary, PromptTemplateDto } from '../proyectos';
 import type { EventEdit } from '../events';
-import type { CreateResult, EntriesDto, EntryDto, GcalDto, GcalEventDto, GcalSyncDto, GcalTestDto, LinkDto, MetricDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, StateDto, TodayDto } from '../types';
+import type { CreateResult, EntriesDto, EntryDto, GcalDto, GcalEventDto, GcalSyncDto, GcalTestDto, LinkDto, MetricDto, ObjetivosDto, FolderDto, ImportsDto, NoteDto, NoteFilter, NotesPage, RecapDto, StateDto, TodayDto } from '../types';
 
 export class ApiError extends Error {
   constructor(
@@ -88,6 +88,8 @@ export function fetchState(p: StateQuery): Promise<StateDto> {
 }
 
 export const fetchObjetivos = () => request<ObjetivosDto>('/api/objetivos');
+
+export const fetchResumen = (month?: string) => request<RecapDto>(month ? `/api/resumen?month=${month}` : '/api/resumen');
 
 export const pickGoal = (noteId: number) => request<{ today: TodayDto }>('/api/picks', { method: 'POST', body: JSON.stringify({ noteId }) }).then((r) => r.today);
 

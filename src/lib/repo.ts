@@ -639,10 +639,16 @@ export async function updateNote(id: number, p: UpdateParams): Promise<NoteDto> 
     set('folder_id', p.folderId);
     set('folder_source', 'manual');
   }
-  if (p.done !== undefined) set('done', p.done);
+  if (p.done !== undefined) {
+    set('done', p.done);
+    if (p.done !== current.done) set('done_at', p.done ? (p.now ?? new Date()) : null);
+  }
   if (p.isTask !== undefined) {
     set('is_task', p.isTask);
-    if (!p.isTask) set('done', false);
+    if (!p.isTask) {
+      set('done', false);
+      set('done_at', null);
+    }
   }
   if (p.eventAt !== undefined) {
     if (p.eventAt === null) {

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { todayOf } from '@/lib/client/picks';
 import { tabToken } from '@/lib/navTabs';
 import { longDate } from '@/lib/time';
@@ -9,6 +9,8 @@ import { Dial } from './Dial';
 import { GoalSection, hasGoalContent } from './GoalSection';
 import { HistoryFloat } from './HistoryFloat';
 import { IconLock, IconLogout, IconPalette, IconPlus } from './icons';
+import { markRecapSeen, RecapCard } from './RecapCard';
+import { ResumenDialog } from './ResumenDialog';
 
 export interface HomeProps {
   desktop: boolean;
@@ -42,13 +44,23 @@ export interface HomeProps {
 }
 
 export function Home(p: HomeProps) {
+  const [recap, setRecap] = useState(false);
   const accent = p.folders.find((f) => f.key === 'objetivos')?.color ?? '#2FA866';
   const unfiled = p.stats?.unfiled ?? 0;
   const today = todayOf(p.home);
   const lists = p.home?.lists ?? [];
   const date = longDate(p.now);
   const historyKey = today.picks.map((x) => `${x.note.id}:${x.note.done ? 1 : 0}`).join(',');
-  const history = <HistoryFloat accent={accent} refreshKey={historyKey} />;
+  const history = <HistoryFloat accent={accent} refreshKey={historyKey} onRecap={() => setRecap(true)} />;
+  const recapCard = <RecapCard now={p.now} onOpen={() => setRecap(true)} />;
+  const recapDialog = recap ? (
+    <ResumenDialog
+      onClose={() => {
+        markRecapSeen(p.now);
+        setRecap(false);
+      }}
+    />
+  ) : null;
   const showHero = !hasGoalContent(lists, p.folders, today);
   const hero = (size: string) => (
     <div style={{ ['--a' as string]: accent }}>
@@ -86,6 +98,7 @@ export function Home(p: HomeProps) {
           <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto p-5 pb-44 ${p.fade ? 'vfade' : ''}`}>
             <h1 className="sr-only">Inicio</h1>
             {showHero ? <div className="pb-5">{hero('text-[26px] leading-tight')}</div> : null}
+            {recapCard}
             {goalSection}
             <div className="mt-5 flex flex-col border-t border-line pt-3">
               <button type="button" className={secondary} onClick={p.onNewFolder}>
@@ -111,6 +124,7 @@ export function Home(p: HomeProps) {
             </div>
           </div>
           {history}
+          {recapDialog}
           <Dial folders={p.folders.filter((f) => f.parentId === null && f.key !== 'objetivos' && !p.navTabs.includes(tabToken(f))).sort((a, b) => a.position - b.position)} unfiled={unfiled} onFolder={p.onFolder} onUnfiled={p.onUnfiled} onNew={p.onNew} />
         </div>
       </>
@@ -122,9 +136,11 @@ export function Home(p: HomeProps) {
       <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto px-12 pt-9 pb-24 ${p.fade ? 'vfade' : ''}`}>
         <h1 className="sr-only">Inicio</h1>
         {showHero ? <div className="pb-7">{hero('text-[32px] leading-tight')}</div> : null}
+        {recapCard}
         {goalSection}
       </div>
       {history}
+      {recapDialog}
     </div>
   );
 }

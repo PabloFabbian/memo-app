@@ -237,3 +237,53 @@ export interface GcalTestDto {
 }
 
 export type { ExpenseDto, GastosDto } from './gastos';
+
+export interface RecapItem {
+  id: number;
+  body: string;
+  day: string | null;
+  later: boolean;
+}
+
+export interface RecapList {
+  key: string;
+  name: string;
+  color: string;
+  done: RecapItem[];
+  pending: RecapItem[];
+  doneTotal: number;
+  summary: boolean;
+}
+
+export interface RecapEvent {
+  id: number;
+  day: string;
+  time: string | null;
+  title: string;
+}
+
+export interface RecapSong {
+  id: number;
+  day: string;
+  title: string;
+  hasAudio: boolean;
+}
+
+export interface RecapDay {
+  day: string;
+  done: number;
+  events: number;
+  songs: number;
+}
+
+export interface RecapDto {
+  month: string;
+  label: string;
+  first: string;
+  last: string;
+  totals: { done: number; pending: number; events: number; songs: number; entries: number };
+  days: RecapDay[];
+  lists: RecapList[];
+  events: RecapEvent[];
+  songs: RecapSong[];
+}

@@ -4,9 +4,9 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { fetchObjetivos } from '@/lib/client/api';
 import type { GoalHistoryDay } from '@/lib/types';
 import { GoalHistory } from './GoalHistory';
-import { IconClock, IconClose } from './icons';
+import { IconCalendar, IconClock, IconClose } from './icons';
 
-export function HistoryFloat({ accent, refreshKey }: { accent: string; refreshKey: string }) {
+export function HistoryFloat({ accent, refreshKey, onRecap }: { accent: string; refreshKey: string; onRecap: () => void }) {
   const [open, setOpen] = useState(false);
   const [days, setDays] = useState<GoalHistoryDay[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -67,6 +67,17 @@ export function HistoryFloat({ accent, refreshKey }: { accent: string; refreshKe
           </button>
         </header>
         <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-5 pb-5">
+          <button
+            type="button"
+            className="mb-3 flex min-h-11 w-full items-center gap-2.5 rounded-[var(--rc)] border border-line-strong px-3 text-left text-[14px] font-medium hover:bg-surface"
+            onClick={() => {
+              setOpen(false);
+              onRecap();
+            }}
+          >
+            <IconCalendar width={18} height={18} />
+            Resumen del mes
+          </button>
           {days !== null ? (
             <GoalHistory days={days} accent={accent} bare />
           ) : failed ? (
