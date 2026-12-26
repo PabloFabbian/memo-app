@@ -908,9 +908,10 @@ export function MusicaView(p: FolderViewProps) {
     [p.notes, rankOf],
   );
   const [query, setQuery] = useState('');
-  const { albums, setAlbums } = useAlbums(p.notes.length, p.online);
+  const { albums, settled, setAlbums } = useAlbums(p.notes.length, p.online);
   const albumId = p.itemId;
   const inArea = albumId !== null;
+  const resolving = !inArea && albums === null && !settled;
   const [albumDialog, setAlbumDialog] = useState(false);
   const chosen = albums?.find((a) => a.id === albumId) ?? null;
   const albumSongs = useMemo(() => songs.map((s) => ({ id: s.note.id, title: s.title })), [songs]);
@@ -933,8 +934,8 @@ export function MusicaView(p: FolderViewProps) {
   const albumNames = useMemo(() => new Map((albums ?? []).flatMap((a) => a.songIds.map((id) => [id, a.name] as const))), [albums]);
   const needle = normalize(query.trim());
   const pool = useMemo(
-    () => (inArea ? (chosen ? songs.filter((s) => chosen.songIds.includes(s.note.id)) : []) : albums === null ? songs : songs.filter((s) => !albumNames.has(s.note.id))),
-    [songs, inArea, chosen, albums, albumNames],
+    () => (inArea ? (chosen ? songs.filter((s) => chosen.songIds.includes(s.note.id)) : []) : resolving ? [] : albums === null ? songs : songs.filter((s) => !albumNames.has(s.note.id))),
+    [songs, inArea, chosen, albums, albumNames, resolving],
   );
   const visible = useMemo(() => sortSongs(needle ? pool.filter((s) => normalize(`${s.title}\n${s.fields.lyrics}`).includes(needle)) : pool, 'manual'), [pool, needle]);
   const barras = useMemo(() => p.folders.find((f) => f.key === 'musica.barras') ?? null, [p.folders]);
@@ -1356,7 +1357,7 @@ export function MusicaView(p: FolderViewProps) {
               )}
               {songs.length > 0 && visible.length === 0 && (
                 <p className="px-3.5 py-3 text-[14px] text-faint">
-                  {p.hasMore || (inArea && !chosen)
+                  {p.hasMore || resolving || (inArea && !chosen)
                     ? 'Buscando…'
                     : inArea && needle === ''
                       ? 'Este álbum todavía no tiene canciones.'
@@ -1374,7 +1375,7 @@ export function MusicaView(p: FolderViewProps) {
                 <SongDetail key={active.note.id} song={active} online={p.online} enter={enter} albums={albums ?? []} hideAlbum={inArea} onEdit={() => p.onEdit(active.note)} onRate={(rating) => p.onPatch(active.note, { song: { ...active.fields, rating } })} onToast={(message) => p.onToast(message)} />
               </div>
             ) : (
-              <Empty loading={p.loading} text={inArea ? 'Sumá canciones desde «Editar álbum».' : 'Elegí o creá una canción.'} />
+              <Empty loading={p.loading || resolving} text={inArea ? 'Sumá canciones desde «Editar álbum».' : 'Elegí o creá una canción.'} />
             )}
           </div>
           {barrasOn && barras && (
@@ -1397,7 +1398,7 @@ export function MusicaView(p: FolderViewProps) {
           )}
           {songs.length > 0 && visible.length === 0 && (
             <p className="px-3.5 py-3 text-[14px] text-faint">
-              {p.hasMore || (inArea && !chosen)
+              {p.hasMore || resolving || (inArea && !chosen)
                 ? 'Buscando…'
                 : inArea && needle === ''
                   ? 'Este álbum todavía no tiene canciones.'

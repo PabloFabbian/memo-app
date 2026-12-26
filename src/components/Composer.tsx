@@ -59,7 +59,7 @@ export function Composer({ placeholder, onSubmit }: { placeholder: string; onSub
   return (
     <form
       ref={form}
-      className="cmp flex flex-none items-end gap-2 border-t border-line bg-bg px-3 pt-2.5 pb-2.5 max-md:pointer-events-none max-md:absolute max-md:inset-x-0 max-md:bottom-[calc(var(--navh)+8px)] max-md:z-30 max-md:border-t-0 max-md:bg-transparent max-md:py-0 md:gap-3 md:px-12 md:pt-4 md:pb-6"
+      className="cmp flex flex-none items-end gap-2 border-t border-line bg-bg px-3 pt-2.5 pb-2.5 max-md:pointer-events-none max-md:absolute max-md:inset-x-0 max-md:bottom-[calc(max(var(--navh),var(--kb,0px))+8px)] max-md:z-30 max-md:border-t-0 max-md:bg-transparent max-md:py-0 md:gap-3 md:px-12 md:pt-4 md:pb-6"
       onSubmit={(e) => {
         e.preventDefault();
         send();

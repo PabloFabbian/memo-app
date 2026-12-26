@@ -1,28 +1,14 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useKeyboard } from '@/lib/client/keyboard';
 import { IconClose } from './icons';
 
 export function Dialog({ title, onClose, children, wide, huge, top, lockBackdrop, busy }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; huge?: boolean; top?: boolean; lockBackdrop?: boolean; busy?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const [lifted, setLifted] = useState<CSSProperties | undefined>(undefined);
-
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const fit = () => {
-      const covered = window.innerHeight - vv.height > 120;
-      setLifted(covered ? { margin: '0 auto', position: 'fixed', top: vv.offsetTop + 8, maxHeight: vv.height - 16 } : undefined);
-    };
-    fit();
-    vv.addEventListener('resize', fit);
-    vv.addEventListener('scroll', fit);
-    return () => {
-      vv.removeEventListener('resize', fit);
-      vv.removeEventListener('scroll', fit);
-    };
-  }, []);
+  const kb = useKeyboard();
+  const lifted: CSSProperties | undefined = kb.inset > 120 ? { margin: '0 auto', position: 'fixed', top: kb.top + 8, maxHeight: window.innerHeight - kb.inset - kb.top - 16 } : undefined;
 
   useEffect(() => {
     const el = ref.current;

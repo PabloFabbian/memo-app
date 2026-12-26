@@ -1,29 +1,19 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useKeyboard } from '@/lib/client/keyboard';
 import { IconClose } from './icons';
 
 export function SongPicker({ title, count, onClose, controls, children }: { title: string; count: number; onClose: () => void; controls: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [fit, setFit] = useState<CSSProperties>({ height: '86dvh' });
+  const kb = useKeyboard();
+  const room = typeof window === 'undefined' ? 0 : window.innerHeight - kb.inset - kb.top;
+  const fit: CSSProperties = room > 0 ? { height: Math.min(room * 0.86, room - 8), bottom: kb.inset } : { height: '86dvh' };
 
   useEffect(() => {
     const el = ref.current;
     if (el && !el.open) el.showModal();
     return () => el?.close();
-  }, []);
-
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const measure = () => setFit({ height: Math.min(vv.height * 0.86, vv.height - 8), bottom: window.innerHeight - vv.offsetTop - vv.height });
-    measure();
-    vv.addEventListener('resize', measure);
-    vv.addEventListener('scroll', measure);
-    return () => {
-      vv.removeEventListener('resize', measure);
-      vv.removeEventListener('scroll', measure);
-    };
   }, []);
 
   return (

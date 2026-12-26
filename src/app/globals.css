@@ -2530,3 +2530,7 @@ dialog {
     font-variant-numeric: tabular-nums;
   }
 }
+
+.kb-pad {
+  padding-bottom: var(--kb, 0px);
+}

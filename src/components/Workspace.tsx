@@ -1862,7 +1862,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                   )}
                 </header>
 
-                <div key={`${viewKey(view)}${view.q ? ':q' : ''}`} ref={scrollRef} className={`scroll-thin min-h-0 flex-1 overflow-y-auto ${navigated ? 'vfade' : ''}`}>
+                <div key={`${viewKey(view)}${view.q ? ':q' : ''}`} ref={scrollRef} className={`scroll-thin kb-pad min-h-0 flex-1 overflow-y-auto ${navigated ? 'vfade' : ''}`}>
                   <div className="flex w-full flex-col px-5 pb-4 md:px-12">
                     {searchOnly(view) ? (
                       <p className="mt-16 text-center text-[14px] text-faint">Escribí arriba para buscar en todas tus notas.</p>

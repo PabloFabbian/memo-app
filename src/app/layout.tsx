@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import './globals.css';
 import { FormatKeys } from '@/components/FormatKeys';
+import { KeyboardGuard } from '@/components/KeyboardGuard';
 import { PwaRegister } from '@/components/PwaRegister';
 import { APP_NAME } from '@/lib/config';
 import { DEFAULT_THEME, THEMES, THEME_COOKIE, THEME_STORAGE, isTheme, themeById } from '@/lib/themes';
@@ -29,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export async function generateViewport(): Promise<Viewport> {
   const jar = await cookies();
-  return { themeColor: themeById(jar.get(THEME_COOKIE)?.value).bg, width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+  return { themeColor: themeById(jar.get(THEME_COOKIE)?.value).bg, width: 'device-width', initialScale: 1, viewportFit: 'cover', interactiveWidget: 'overlays-content' };
 }
 
 const colors = Object.fromEntries(THEMES.map((t) => [t.id, t.bg]));
@@ -48,6 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {children}
         <PwaRegister />
         <FormatKeys />
+        <KeyboardGuard />
       </body>
     </html>
   );

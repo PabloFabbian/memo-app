@@ -10,7 +10,7 @@ export function LoginForm({ appName }: { appName: string }) {
   const [busy, setBusy] = useState(false);
 
   return (
-    <main className="grid min-h-dvh place-items-center px-5">
+    <main className="grid min-h-dvh place-items-center px-5" style={{ paddingBottom: 'var(--kb, 0px)' }}>
       <form
         className="flex w-full max-w-xs flex-col gap-3"
         onSubmit={async (e) => {

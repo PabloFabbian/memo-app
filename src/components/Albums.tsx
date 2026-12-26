@@ -31,8 +31,9 @@ interface AlbumInput {
 
 const FIRST_ALBUMS = 2;
 
-export function useAlbums(stamp: number, online: boolean): { albums: AlbumDto[] | null; setAlbums: (next: AlbumDto[]) => void } {
+export function useAlbums(stamp: number, online: boolean): { albums: AlbumDto[] | null; settled: boolean; setAlbums: (next: AlbumDto[]) => void } {
   const [albums, setList] = useState<AlbumDto[] | null>(null);
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
     let alive = true;
     api
@@ -40,13 +41,16 @@ export function useAlbums(stamp: number, online: boolean): { albums: AlbumDto[] 
       .then((next) => {
         if (alive) setList(next);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setSettled(true);
+      });
     return () => {
       alive = false;
     };
   }, [stamp, online]);
   const setAlbums = useCallback((next: AlbumDto[]) => setList(next), []);
-  return { albums, setAlbums };
+  return { albums, settled, setAlbums };
 }
 
 const sameSet = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((id) => b.includes(id));
