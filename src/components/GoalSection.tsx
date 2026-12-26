@@ -6,7 +6,7 @@ import { moveId, shiftId } from '@/lib/goalOrder';
 import type { FolderDto, HomeList, NoteDto, PickDto, TodayDto } from '@/lib/types';
 import { GoalItem } from './GoalItem';
 import { clearField } from '@/lib/client/ime';
-import { IconCheck, IconChevron, IconGrip } from './icons';
+import { IconCheck, IconGrip } from './icons';
 import { Inline } from './Rich';
 import { TodayCard } from './TodayCard';
 import { useGoalDrag, type DragSource } from './useGoalDrag';
@@ -40,23 +40,17 @@ export function hasGoalContent(lists: HomeList[], folders: FolderDto[], today: T
 }
 
 function Head({ list, onOpen }: { list: HomeList; onOpen: () => void }) {
-  const pct = list.total > 0 ? Math.round((list.done / list.total) * 100) : 0;
   return (
-    <div className="flex flex-col gap-2 pb-2">
-      <div className="flex items-center gap-2.5">
-        <span className="kd" />
-        <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left text-[17px] font-bold tracking-tight">
-          {list.name}
-        </button>
-        {list.total > 0 && (
-          <span className="flex-none text-[13px] font-medium text-muted">
-            {list.done}/{list.total}
-          </span>
-        )}
-      </div>
-      <span className="gbar" aria-hidden="true">
-        <span style={{ width: `${pct}%` }} />
-      </span>
+    <div className="flex items-center gap-2.5 pb-1">
+      <span className="kd" />
+      <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left text-[16px] font-bold tracking-tight">
+        {list.name}
+      </button>
+      {list.total > 0 && (
+        <span className="flex-none text-[13px] font-medium hm">
+          {list.done}/{list.total}
+        </span>
+      )}
     </div>
   );
 }
@@ -186,15 +180,7 @@ export function GoalSection(p: GoalSectionProps) {
     if (next !== ids) p.onReorder(folderId, ids, next);
   };
   const { drag, begin, swallowed } = useGoalDrag(
-    (id, from) => {
-      if (from === 'list') {
-        const note = p.lists.flatMap((l) => l.items).find((n) => n.id === id);
-        if (note) p.onPick(note);
-        return;
-      }
-      const pick = p.today.picks.find((x) => x.note.id === id);
-      if (pick) p.onUnpick(pick);
-    },
+    () => undefined,
     (folderId, id, index) => reorder(folderId, id, (ids) => moveId(ids, id, index)),
   );
   const shift = (folderId: number, id: number, delta: number) => {
@@ -205,27 +191,6 @@ export function GoalSection(p: GoalSectionProps) {
   const others = OTHER_KEYS.map((key) => p.folders.find((f) => f.key === key)).filter((f): f is FolderDto => f !== undefined && !f.locked);
   if (!hasGoalContent(p.lists, p.folders, p.today)) return null;
   const accent = p.folders.find((f) => f.key === 'objetivos')?.color ?? '#2FA866';
-
-  const todayCard = (
-    <TodayCard
-      desktop={p.desktop}
-      date={p.date}
-      accent={accent}
-      today={p.today}
-      celebration={p.celebration}
-      dragFrom={drag?.from ?? null}
-      dragId={drag?.id ?? null}
-      over={drag?.from === 'list' && drag.over}
-      swallowed={swallowed}
-      onBegin={begin}
-      onToggle={p.onToggle}
-      onUnpick={p.onUnpick}
-      onEdit={p.onEdit}
-      onDelete={p.onDelete}
-      onHistory={() => p.onOpenKey('objetivos')}
-      habit={p.habit}
-    />
-  );
 
   const bodyProps = {
     dragId: drag?.id ?? null,
@@ -257,93 +222,57 @@ export function GoalSection(p: GoalSectionProps) {
     </div>
   );
 
-  if (!p.desktop) {
-    const shown = p.lists.filter((l) => l.total > 0 || (p.queued[l.folderId]?.length ?? 0) > 0 || open[l.key] === true);
-    const quiet = p.lists.filter((l) => !shown.includes(l));
-    return (
-      <div className="pb-5">
-        {todayCard}
-        <section aria-label="Objetivos" className="pt-6">
-          <div className="flex items-baseline justify-between gap-3 pb-2">
-            <h2 className="text-[17px] font-bold tracking-tight">Objetivos</h2>
-            <button type="button" className="text-[13px] text-muted underline underline-offset-2" onClick={() => p.onOpenKey('objetivos')}>
-              Ver todos
-            </button>
+  const queuedOf = (list: HomeList) => p.queued[list.folderId] ?? [];
+  const shown = p.desktop ? p.lists : p.lists.filter((l) => l.total > 0 || queuedOf(l).length > 0 || open[l.key] === true);
+  const quiet = p.desktop ? [] : p.lists.filter((l) => !shown.includes(l));
+  const done = p.lists.reduce((n, l) => n + l.done, 0) + p.today.picks.filter((x) => x.note.done).length;
+  const total = p.lists.reduce((n, l) => n + l.total, 0) + p.today.picks.length;
+
+  const card = (
+    <TodayCard
+      desktop={p.desktop}
+      date={p.date}
+      accent={accent}
+      today={p.today}
+      celebration={p.celebration}
+      done={done}
+      total={total}
+      swallowed={swallowed}
+      onToggle={p.onToggle}
+      onUnpick={p.onUnpick}
+      onEdit={p.onEdit}
+      onDelete={p.onDelete}
+      onHistory={() => p.onOpenKey('objetivos')}
+      onAll={() => p.onOpenKey('objetivos')}
+      habit={p.habit}
+    >
+      <div className="hgroups">
+        {shown.map((list) => (
+          <div key={list.key} className="hgroup" style={{ ['--a' as string]: list.color }}>
+            <Head list={list} onOpen={() => openList(list)} />
+            <Body {...bodyProps} list={list} slot={drag?.folderId === list.folderId ? drag.index : null} queued={queuedOf(list)} draggable={p.desktop} onMore={() => openList(list)} />
           </div>
-          <div className="flex flex-col gap-2.5">
-            {shown.map((list) => {
-              const isOpen = open[list.key] !== false;
-              return (
-                <div key={list.key} className="gcard" style={{ ['--a' as string]: list.color }}>
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    aria-controls={`goals-${list.folderId}`}
-                    onClick={() => setOpen((prev) => ({ ...prev, [list.key]: !isOpen }))}
-                    className="flex min-h-11 w-full items-center gap-2.5 text-left"
-                  >
-                    <span className="kd" />
-                    <span className="min-w-0 flex-1 truncate text-[16px] font-bold">{list.name}</span>
-                    {list.total > 0 && (
-                      <span className="flex-none text-[13px] font-medium text-muted">
-                        {list.done}/{list.total}
-                      </span>
-                    )}
-                    <IconChevron width={18} height={18} className={`flex-none text-faint transition-transform ${isOpen ? 'rotate-90' : ''}`} />
-                  </button>
-                  {isOpen && (
-                    <div id={`goals-${list.folderId}`} className="vfade pt-1">
-                      <Body {...bodyProps} list={list} slot={drag?.folderId === list.folderId ? drag.index : null} queued={p.queued[list.folderId] ?? []} draggable={false} onMore={() => openList(list)} />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-            {quiet.length > 0 && (
-              <div className="gcard" style={{ ['--a' as string]: accent }}>
-                <h3 className="pb-2.5 text-[15px] font-bold tracking-tight">Sin objetivos todavía</h3>
-                <div className="flex flex-wrap gap-2">
-                  {quiet.map((list) => (
-                    <button key={list.key} type="button" className="pill" onClick={() => setOpen((prev) => ({ ...prev, [list.key]: true }))}>
-                      {list.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {otherTerms}
-          </div>
-        </section>
+        ))}
       </div>
-    );
-  }
+    </TodayCard>
+  );
 
   return (
-    <div className="mb-8 flex flex-col gap-9">
-      {todayCard}
-      <section aria-labelledby="goals-title">
-        <div className="flex items-baseline justify-between gap-3 pb-3">
-          <h2 id="goals-title" className="text-[20px] font-bold tracking-tight">
-            Objetivos
-          </h2>
-          {drag?.from === 'today' ? (
-            <span className="text-[13px] text-muted">Soltalo acá para sacarlo de hoy</span>
-          ) : (
-            <button type="button" className="text-[13px] text-muted underline underline-offset-2" onClick={() => p.onOpenKey('objetivos')}>
-              Ver todos
-            </button>
-          )}
+    <div className={p.desktop ? 'mb-8 flex flex-col gap-6' : 'flex flex-col gap-4 pb-5'}>
+      {card}
+      {quiet.length > 0 && (
+        <div className="gcard" style={{ ['--a' as string]: accent }}>
+          <h3 className="pb-2.5 text-[15px] font-bold tracking-tight">Sin objetivos todavía</h3>
+          <div className="flex flex-wrap gap-2">
+            {quiet.map((list) => (
+              <button key={list.key} type="button" className="pill" onClick={() => setOpen((prev) => ({ ...prev, [list.key]: true }))}>
+                {list.name}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="ggrid" data-drop="lists" data-over={(drag?.from === 'today' && drag.over) || undefined} style={{ ['--a' as string]: accent }}>
-          {p.lists.map((list) => (
-            <div key={list.key} className="gcard" style={{ ['--a' as string]: list.color }}>
-              <Head list={list} onOpen={() => openList(list)} />
-              <Body {...bodyProps} list={list} slot={drag?.folderId === list.folderId ? drag.index : null} queued={p.queued[list.folderId] ?? []} draggable onMore={() => openList(list)} />
-            </div>
-          ))}
-          {otherTerms}
-        </div>
-      </section>
+      )}
+      {otherTerms}
     </div>
   );
 }

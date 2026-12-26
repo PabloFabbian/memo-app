@@ -1484,7 +1484,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const searchActive = !view.home && !scoped && (searchOpen || view.q !== '');
   const navActive = navTabs.map((t) => (t === SEARCH_TAB ? searchActive : navFolders.some((f) => tabToken(f) === t && view.folderId === f.id)));
   const activeSlot = navActive.indexOf(true);
-  const tabIndex = view.home ? 0 : activeSlot >= 0 ? activeSlot + 1 : -1;
+  const tabIndex = view.home ? 1 : activeSlot >= 0 ? (activeSlot === 0 ? 0 : 2) : -1;
 
   const clearPress = () => {
     if (pressTimer.current) clearTimeout(pressTimer.current);
@@ -1881,14 +1881,16 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden">
               <nav aria-label="Secciones" className="tabbar pointer-events-auto" data-on={tabIndex >= 0 || undefined} style={{ ['--i' as string]: Math.max(tabIndex, 0) }}>
-                <button type="button" className="tab" aria-current={view.home} onClick={openHome}>
-                  <IconHome width={24} height={24} />
-                  Inicio
-                </button>
-                {navTabs.map((t, i) => {
+                {navTabs.flatMap((t, i) => {
                   const folder = t === SEARCH_TAB ? null : navFolders.find((f) => tabToken(f) === t);
                   const slot = i as 0 | 1;
-                  return (
+                  const homeTab = (
+                    <button key="home" type="button" className="tab" aria-current={view.home} onClick={openHome}>
+                      <IconHome width={24} height={24} />
+                      Inicio
+                    </button>
+                  );
+                  const tab = (
                     <button
                       key={t}
                       type="button"
@@ -1902,6 +1904,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                       <span className="tab-label">{tabLabel(t)}</span>
                     </button>
                   );
+                  return i === 0 ? [tab, homeTab] : [tab];
                 })}
               </nav>
             </div>
