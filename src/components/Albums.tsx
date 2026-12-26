@@ -29,8 +29,7 @@ interface AlbumInput {
   cover: Cover;
 }
 
-const FIRST_ROWS = 6;
-const TRACKS_SHOWN = 12;
+const FIRST_ALBUMS = 2;
 
 export function useAlbums(stamp: number, online: boolean): { albums: AlbumDto[] | null; setAlbums: (next: AlbumDto[]) => void } {
   const [albums, setList] = useState<AlbumDto[] | null>(null);
@@ -329,9 +328,7 @@ export function AlbumStrip({
   const shift = (id: number, to: (shown: number[]) => number[]) => {
     const album = albums?.find((a) => a.songIds.includes(id));
     if (!album) return;
-    const shown = listOf(album)
-      .slice(0, TRACKS_SHOWN)
-      .map((t) => t.id);
+    const shown = listOf(album).map((t) => t.id);
     const moved = to(shown);
     if (moved.join(',') !== shown.join(',')) onReorder(shown, moved, id);
   };
@@ -354,7 +351,7 @@ export function AlbumStrip({
 
   if (albums === null) return null;
 
-  const shown = all ? albums : albums.slice(0, FIRST_ROWS);
+  const shown = all ? albums : albums.slice(0, FIRST_ALBUMS);
 
   return (
     <section aria-labelledby={`${uid}-h`} className="mb-5 flex min-w-0 flex-col gap-3.5">
@@ -379,12 +376,11 @@ export function AlbumStrip({
           Crear un álbum o EP
         </button>
       ) : (
-        <ul aria-label="Álbumes" className="m-0 grid list-none grid-cols-1 gap-2 p-0 md:gap-4">
+        <ul aria-label="Álbumes" className="m-0 grid list-none grid-cols-1 items-start gap-2 p-0 md:grid-cols-2 md:gap-x-6 md:gap-y-4">
           {shown.map((a) => {
             const cover = albumCover(a);
             const listed = listOf(a);
-            const extra = listed.length - TRACKS_SHOWN;
-            const shownTracks = listed.slice(0, TRACKS_SHOWN);
+            const shownTracks = listed;
             const holding = hold && shownTracks.some((t) => t.id === hold.id) ? hold : null;
             const rest = holding ? shownTracks.filter((t) => t.id !== holding.id) : shownTracks;
             const before = holding ? (rest[holding.index]?.id ?? null) : null;
@@ -434,13 +430,6 @@ export function AlbumStrip({
                         </li>
                       );
                     })}
-                    {extra > 0 && (
-                      <li className="min-w-0 max-w-full">
-                        <button type="button" className="trk trk-more" onClick={() => onOpen(a.id)}>
-                          <span>+{extra} más</span>
-                        </button>
-                      </li>
-                    )}
                   </ul>
                 )}
                 </div>
@@ -457,7 +446,7 @@ export function AlbumStrip({
         </p>
       )}
 
-      {albums.length > FIRST_ROWS && (
+      {albums.length > FIRST_ALBUMS && (
         <button type="button" className="btn-line self-start" aria-expanded={all} onClick={() => setAll((v) => !v)}>
           {all ? 'Ver menos álbumes' : `Ver todos los álbumes (${albums.length})`}
         </button>

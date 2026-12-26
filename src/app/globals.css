@@ -2292,9 +2292,6 @@ dialog {
     color: var(--muted);
     border-style: dashed;
   }
-  .trk-more {
-    color: var(--muted);
-  }
   .trk-lifted > .trk {
     opacity: 0.4;
   }
@@ -2325,7 +2322,7 @@ dialog {
       -webkit-line-clamp: 3;
     }
   }
-  @container (min-width: 36rem) {
+  @container (min-width: 56rem) {
     .alb-in {
       flex-direction: row;
       align-items: flex-start;
