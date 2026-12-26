@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { todayOf } from '@/lib/client/picks';
 import { tabToken } from '@/lib/navTabs';
 import { longDate } from '@/lib/time';
@@ -34,6 +34,7 @@ export interface HomeProps {
   onUnfiled: () => void;
   onFolder: (f: FolderDto) => void;
   onKey: (key: string) => void;
+  onSwipeTab?: (side: 'left' | 'right') => void;
   onNewFolder: () => void;
   onTheme: () => void;
   habit?: ReactNode;
@@ -41,7 +42,64 @@ export interface HomeProps {
   onLogout: () => void;
 }
 
+const SWIPE_BLOCK = 'input, textarea, select, audio, video, dialog, [data-noswipe], .swipe, .dial';
+const SWIPE_MIN = 90;
+const SWIPE_EDGE = 28;
+const SWIPE_MAX_MS = 700;
+
+function scrollsSideways(el: Element | null, root: Element): boolean {
+  for (let node = el; node && node !== root; node = node.parentElement) {
+    if (node.scrollWidth > node.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(node).overflowX)) return true;
+  }
+  return false;
+}
+
+function useSideSwipe(onSwipe: ((side: 'left' | 'right') => void) | undefined, enabled: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const handler = useRef(onSwipe);
+  handler.current = onSwipe;
+  useEffect(() => {
+    const root = ref.current;
+    if (!root || !enabled) return;
+    let from: { x: number; y: number; at: number } | null = null;
+    const down = (e: TouchEvent) => {
+      const t = e.touches[0];
+      const target = e.target instanceof Element ? e.target : null;
+      const blocked = e.touches.length !== 1 || !t || t.clientX < SWIPE_EDGE || t.clientX > window.innerWidth - SWIPE_EDGE || (target !== null && (target.closest(SWIPE_BLOCK) !== null || scrollsSideways(target, root))) || document.body.classList.contains('dragging') || document.querySelector('dialog[open]') !== null;
+      from = blocked || !t ? null : { x: t.clientX, y: t.clientY, at: e.timeStamp };
+    };
+    const move = (e: TouchEvent) => {
+      if (e.touches.length > 1 || document.body.classList.contains('dragging')) from = null;
+    };
+    const up = (e: TouchEvent) => {
+      const start = from;
+      from = null;
+      const t = e.changedTouches[0];
+      if (!start || !t) return;
+      const dx = t.clientX - start.x;
+      const dy = t.clientY - start.y;
+      if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * 2 || e.timeStamp - start.at > SWIPE_MAX_MS) return;
+      handler.current?.(dx < 0 ? 'left' : 'right');
+    };
+    const cancel = () => {
+      from = null;
+    };
+    root.addEventListener('touchstart', down, { passive: true });
+    root.addEventListener('touchmove', move, { passive: true });
+    root.addEventListener('touchend', up, { passive: true });
+    root.addEventListener('touchcancel', cancel, { passive: true });
+    return () => {
+      root.removeEventListener('touchstart', down);
+      root.removeEventListener('touchmove', move);
+      root.removeEventListener('touchend', up);
+      root.removeEventListener('touchcancel', cancel);
+    };
+  }, [enabled]);
+  return ref;
+}
+
 export function Home(p: HomeProps) {
+  const swipeRef = useSideSwipe(p.onSwipeTab, !p.desktop);
   const accent = p.folders.find((f) => f.key === 'objetivos')?.color ?? '#2FA866';
   const unfiled = p.stats?.unfiled ?? 0;
   const today = todayOf(p.home);
@@ -83,7 +141,7 @@ export function Home(p: HomeProps) {
     return (
       <>
         <div className="relative flex min-h-0 flex-1 flex-col">
-          <div className={`scroll-thin min-h-0 flex-1 overflow-y-auto p-5 pb-44 ${p.fade ? 'vfade' : ''}`}>
+          <div ref={swipeRef} className={`scroll-thin min-h-0 flex-1 overflow-y-auto p-5 pb-44 ${p.fade ? 'vfade' : ''}`}>
             <h1 className="sr-only">Inicio</h1>
             {showHero ? <div className="pb-5">{hero('text-[26px] leading-tight')}</div> : null}
             {goalSection}

@@ -69,9 +69,10 @@ interface BodyProps {
   onEdit: (note: NoteDto) => void;
   onDelete: (note: NoteDto) => void;
   onMore: () => void;
+  wide?: boolean;
 }
 
-function Body({ list, queued, dragId, draggable, slot, swallowed, onBegin, onShift, onToggle, onAdd, onEdit, onDelete, onMore }: BodyProps) {
+function Body({ wide, list, queued, dragId, draggable, slot, swallowed, onBegin, onShift, onToggle, onAdd, onEdit, onDelete, onMore }: BodyProps) {
   const [value, setValue] = useState('');
   const pending = list.items.filter((n) => !n.done);
   const rest = pending.filter((n) => n.id !== dragId);
@@ -82,7 +83,7 @@ function Body({ list, queued, dragId, draggable, slot, swallowed, onBegin, onShi
       {list.items.length === 0 && queued.length === 0 ? (
         <p className="px-1.5 pt-1 text-[14px] text-faint">Todavía no hay objetivos en esta lista.</p>
       ) : (
-        <ul className="flex flex-col" data-reorder={list.folderId}>
+        <ul className={`flex flex-col ${wide ? 'min-[900px]:grid min-[900px]:grid-cols-2 min-[900px]:gap-x-9' : ''}`} data-reorder={list.folderId}>
           {list.items.map((n) => (
             <GoalItem
               key={n.id}
@@ -248,9 +249,9 @@ export function GoalSection(p: GoalSectionProps) {
     >
       <div className="hgroups">
         {shown.map((list) => (
-          <div key={list.key} className="hgroup" style={{ ['--a' as string]: list.color }}>
+          <div key={list.key} className={`hgroup${list.key === 'objetivos.diarios' ? ' hgroup-wide' : ''}`} style={{ ['--a' as string]: list.color }}>
             <Head list={list} onOpen={() => openList(list)} />
-            <Body {...bodyProps} list={list} slot={drag?.folderId === list.folderId ? drag.index : null} queued={queuedOf(list)} draggable={p.desktop} onMore={() => openList(list)} />
+            <Body {...bodyProps} list={list} slot={drag?.folderId === list.folderId ? drag.index : null} queued={queuedOf(list)} draggable={p.desktop} wide={list.key === 'objetivos.diarios'} onMore={() => openList(list)} />
           </div>
         ))}
       </div>

@@ -1427,6 +1427,11 @@ dialog {
       padding-top: 0;
       border-top: 0;
     }
+    .hgroup-wide {
+      grid-column: 1 / -1;
+      padding-bottom: 18px;
+      border-bottom: 1px solid color-mix(in srgb, var(--a) 22%, var(--line));
+    }
   }
   .hslots {
     display: grid;
@@ -2497,5 +2502,11 @@ dialog {
       align-content: flex-start;
       padding: 12px 12px 12px 0;
     }
+  }
+}
+
+@media (max-width: 767px) {
+  .alb-tracks {
+    display: none;
   }
 }

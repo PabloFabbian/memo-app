@@ -1517,6 +1517,12 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       run();
     },
   });
+  const goTab = (slot: 0 | 1) => {
+    const token = navTabs[slot];
+    const folder = token === SEARCH_TAB ? null : navFolders.find((f) => tabToken(f) === token);
+    if (folder) openFolder(folder);
+    else openSearch();
+  };
   const pickTab = (slot: 0 | 1, token: string) => {
     const next = assignTab(navTabs, slot, token);
     const raw = JSON.stringify(next);
@@ -1657,6 +1663,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                   onUnfiled={openUnfiled}
                   onFolder={openFolder}
                   onKey={openKey}
+                  onSwipeTab={(side) => goTab(side === 'left' ? 0 : 1)}
                   onNewFolder={sidebarProps.onNewFolder}
                   onTheme={sidebarProps.onTheme}
                   onLockAll={lockEverything}

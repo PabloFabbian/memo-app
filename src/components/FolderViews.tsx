@@ -26,6 +26,7 @@ import { NoteLinks } from './LinkedNotes';
 import { Inline, Rich } from './Rich';
 import { PlayBar, PlayButton, takePlay, useSongPlayer } from './SongPlayer';
 import { shareAudio } from '@/lib/client/shareAudio';
+import { copyText } from './NoteMenu';
 import { useHoldReorder } from './useHoldReorder';
 import { Rating } from './Rating';
 import { SongPicker } from './SongPicker';
@@ -712,6 +713,7 @@ function SongDetail({
   online,
   enter,
   albums,
+  hideAlbum,
   onEdit,
   onRate,
   onToast,
@@ -720,6 +722,7 @@ function SongDetail({
   online: boolean;
   enter: SwipeDirection | null;
   albums: AlbumDto[];
+  hideAlbum: boolean;
   onEdit: () => void;
   onRate: (rating: number) => void;
   onToast: (message: string) => void;
@@ -737,10 +740,14 @@ function SongDetail({
     if (!active || sharing) return;
     setSharing(true);
     const label = audios.length > 1 ? `${fields.title || 'Canción'} - ${audioLabel(active, audios.indexOf(active))}` : fields.title || 'Canción';
+    const lyrics = fields.lyrics.replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '');
+    const copying = lyrics === '' ? Promise.resolve(false) : copyText(fields.title ? `${fields.title}\n\n${lyrics}` : lyrics);
     try {
       const result = await shareAudio(audioUrl(note.id, active.id, note.updatedAt), label);
-      if (result === 'saved') onToast('Se descargó el audio.');
-      else if (result === 'retry') onToast('Tocá Compartir de nuevo para enviarlo.');
+      const copied = await copying;
+      if (result === 'saved') onToast(copied ? 'Se descargó el audio y se copió la letra.' : 'Se descargó el audio.');
+      else if (result === 'retry') onToast(copied ? 'Letra copiada. Tocá Compartir de nuevo para enviar el audio.' : 'Tocá Compartir de nuevo para enviarlo.');
+      else if (result === 'shared' && copied) onToast('Letra copiada al portapapeles.');
     } catch {
       onToast('No se pudo cargar el audio para compartirlo.');
     } finally {
@@ -786,7 +793,7 @@ function SongDetail({
                 disabled={!online || audios.length === 0}
                 hint={online ? 'Para calificarla, la canción necesita al menos una grabación.' : undefined}
               />
-              {albumOfSong(albums, note.id) && (
+              {!hideAlbum && albumOfSong(albums, note.id) && (
                 <span className="text-[13px] text-muted">
                   Álbum <strong className="font-semibold text-fg">{albumOfSong(albums, note.id)?.name}</strong>
                 </span>
@@ -1190,7 +1197,7 @@ export function MusicaView(p: FolderViewProps) {
                 <span
                   aria-hidden="true"
                   title="Mantené y arrastrá para reordenar"
-                  className="flex w-8 flex-none cursor-grab items-center justify-center rounded-[var(--rc)] text-muted select-none hover:text-fg [-webkit-touch-callout:none]"
+                  className="mr-2.5 flex w-8 flex-none cursor-grab items-center justify-center rounded-[var(--rc)] text-muted select-none hover:text-fg [-webkit-touch-callout:none]"
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     begin(e, s.note.id, s.title, true);
@@ -1262,8 +1269,9 @@ export function MusicaView(p: FolderViewProps) {
           Soltá acá para sacarla del álbum
         </div>
       )}
-      {!inArea && <AlbumStrip albums={stripAlbums} tracks={tracks} online={p.online} onOpen={p.onOpenItem} onNew={() => editor.edit(null)} onReorder={commitOrder} onPlay={listen} onAssign={(id, target) => void assignAlbum(id, target)} over={over} />}
-      <div className="@container">
+      <div className="flex flex-col">
+      {!inArea && <div className="max-md:order-2 max-md:mt-6"><AlbumStrip albums={stripAlbums} tracks={tracks} online={p.online} onOpen={p.onOpenItem} onNew={() => editor.edit(null)} onReorder={commitOrder} onPlay={listen} onAssign={(id, target) => void assignAlbum(id, target)} over={over} /></div>}
+      <div className="@container max-md:order-1">
         <div
           className={`grid items-start gap-5 ${barrasOn ? '@4xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}
         >
@@ -1350,7 +1358,7 @@ export function MusicaView(p: FolderViewProps) {
 
             {active ? (
               <div ref={detail} className="min-w-0 pointer-coarse:touch-pan-y pointer-coarse:touch-pinch-zoom" {...swipe}>
-                <SongDetail key={active.note.id} song={active} online={p.online} enter={enter} albums={albums ?? []} onEdit={() => p.onEdit(active.note)} onRate={(rating) => p.onPatch(active.note, { song: { ...active.fields, rating } })} onToast={(message) => p.onToast(message)} />
+                <SongDetail key={active.note.id} song={active} online={p.online} enter={enter} albums={albums ?? []} hideAlbum={inArea} onEdit={() => p.onEdit(active.note)} onRate={(rating) => p.onPatch(active.note, { song: { ...active.fields, rating } })} onToast={(message) => p.onToast(message)} />
               </div>
             ) : (
               <Empty loading={p.loading} text={inArea ? 'Sumá canciones desde «Editar álbum».' : 'Elegí o creá una canción.'} />
@@ -1362,6 +1370,7 @@ export function MusicaView(p: FolderViewProps) {
             </div>
           )}
         </div>
+      </div>
       </div>
       {sheet && (
         <SongPicker

@@ -38,11 +38,12 @@ function zoneAt(x: number, y: number): Zone | null {
 function indexAt(x: number, y: number, folderId: number, dragged: number): number | null {
   const list = document.elementFromPoint(x, y)?.closest('[data-reorder]');
   if (!list || Number(list.getAttribute('data-reorder')) !== folderId) return null;
+  const rows = [...list.querySelectorAll<HTMLElement>('[data-item]')].filter((row) => Number(row.getAttribute('data-item')) !== dragged);
+  const boxes = rows.map((row) => row.getBoundingClientRect());
+  const wrapped = boxes.some((r) => Math.abs(r.left - boxes[0].left) > 4);
   let index = 0;
-  for (const row of list.querySelectorAll<HTMLElement>('[data-item]')) {
-    if (Number(row.getAttribute('data-item')) === dragged) continue;
-    const r = row.getBoundingClientRect();
-    if (y > r.top + r.height / 2) index += 1;
+  for (const r of boxes) {
+    if (wrapped ? y > r.bottom || (y >= r.top && x > r.left + r.width / 2) : y > r.top + r.height / 2) index += 1;
   }
   return index;
 }
