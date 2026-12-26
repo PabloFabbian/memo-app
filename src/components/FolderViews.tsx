@@ -948,7 +948,9 @@ export function MusicaView(p: FolderViewProps) {
   const detail = useRef<HTMLDivElement>(null);
   const asked = useRef(-1);
   const [enter, setEnter] = useState<SwipeDirection | null>(null);
-  const active = pool.find((s) => s.note.id === selected) ?? (inArea ? sortSongs(pool, 'manual')[0] : pool[0]) ?? null;
+  const [listening, setListening] = useState<number | null>(null);
+  const followed = listening !== null && selected === listening ? (songs.find((s) => s.note.id === listening) ?? null) : null;
+  const active = followed ?? pool.find((s) => s.note.id === selected) ?? (inArea ? sortSongs(pool, 'manual')[0] : pool[0]) ?? null;
   const topId = songs[0]?.note.id ?? null;
   const previousTop = useRef(topId);
 
@@ -1059,6 +1061,13 @@ export function MusicaView(p: FolderViewProps) {
       .querySelector<HTMLElement>('dialog [data-song][aria-current="true"]')
       ?.scrollIntoView({ block: 'center' });
   }, [sheet]);
+
+  const listen = (id: number) => {
+    setListening(id);
+    setEnter(null);
+    setSelected(id);
+    requestAnimationFrame(() => detail.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+  };
 
   const go = (direction: SwipeDirection) => {
     const target = neighbour(
@@ -1269,7 +1278,7 @@ export function MusicaView(p: FolderViewProps) {
         )
       }
     >
-      {!inArea && <AlbumStrip albums={stripAlbums} tracks={tracks} online={p.online} onOpen={p.onOpenItem} onNew={() => editor.edit(null)} onReorder={commitOrder} />}
+      {!inArea && <AlbumStrip albums={stripAlbums} tracks={tracks} online={p.online} onOpen={p.onOpenItem} onNew={() => editor.edit(null)} onReorder={commitOrder} onPlay={listen} />}
       <div className="@container">
         <div
           className={`grid items-start gap-5 ${barrasOn ? '@4xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}

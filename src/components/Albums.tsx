@@ -307,6 +307,7 @@ export function AlbumStrip({
   onOpen,
   onNew,
   onReorder,
+  onPlay,
 }: {
   albums: AlbumDto[] | null;
   tracks: ReadonlyMap<number, AlbumTrack>;
@@ -314,6 +315,7 @@ export function AlbumStrip({
   onOpen: (id: number) => void;
   onNew: () => void;
   onReorder: (shown: number[], moved: number[], id: number) => void;
+  onPlay: (id: number) => void;
 }) {
   const uid = useId();
   const player = useQuickPlayer();
@@ -416,7 +418,9 @@ export function AlbumStrip({
                             onPointerDown={(e) => begin(e, t.id, t.title)}
                             onClick={() => {
                               if (swallowed()) return;
-                              if (t.src !== null) player.toggle(t.id, t.src);
+                              if (t.src === null) return;
+                              if (!on) onPlay(t.id);
+                              player.toggle(t.id, t.src);
                             }}
                             onKeyDown={(e) => {
                               if (!online || !e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
