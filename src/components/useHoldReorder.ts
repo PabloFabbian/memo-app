@@ -20,7 +20,9 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: number) => void) {
+export type HoldLayout = 'list' | 'wrap';
+
+export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: number) => void, layout: HoldLayout = 'list') {
   const [hold, setHold] = useState<HoldView | null>(null);
   const swallow = useRef(false);
   const stop = useRef<(() => void) | null>(null);
@@ -39,9 +41,12 @@ export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: num
 
   const begin = useCallback(
     (e: ReactPointerEvent<HTMLElement>, id: number, label: string) => {
-      if (!enabled || e.pointerType !== 'touch' || stop.current) return;
+      if (!enabled || stop.current) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       const row = e.currentTarget;
-      const list = row.closest('.swipe')?.parentElement ?? null;
+      const wrap = layout === 'wrap';
+      const attr = wrap ? 'data-track' : 'data-song';
+      const list = wrap ? row.closest<HTMLElement>('[data-track-list]') : (row.closest('.swipe')?.parentElement ?? null);
       if (!list) return;
       const scroller = scrollParent(row);
       const origin = { x: e.clientX, y: e.clientY };
@@ -52,14 +57,21 @@ export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: num
       let frame = 0;
       let timer: ReturnType<typeof setTimeout> | null = null;
 
-      const others = () => [...list.querySelectorAll<HTMLElement>('[data-song]')].filter((r) => Number(r.getAttribute('data-song')) !== id);
+      const others = () => [...list.querySelectorAll<HTMLElement>(`[${attr}]`)].filter((r) => Number(r.getAttribute(attr)) !== id);
 
-      const locate = () => {
+      const count = () => {
         let next = 0;
         for (const r of others()) {
           const box = r.getBoundingClientRect();
-          if (pointer.y > box.top + box.height / 2) next += 1;
+          if (wrap) {
+            if (pointer.y > box.bottom || (pointer.y >= box.top && pointer.x > box.left + box.width / 2)) next += 1;
+          } else if (pointer.y > box.top + box.height / 2) next += 1;
         }
+        return next;
+      };
+
+      const locate = () => {
+        const next = count();
         if (next !== index) {
           index = next;
           setHold({ id, index });
@@ -136,7 +148,7 @@ export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: num
         (row.closest('dialog[open]') ?? document.body).appendChild(ghost);
         document.body.classList.add('dragging');
         place();
-        index = others().filter((r) => r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2 < pointer.y).length;
+        index = count();
         setHold({ id, index });
         frame = requestAnimationFrame(tick);
       }, HOLD_MS);
@@ -148,7 +160,7 @@ export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: num
       window.addEventListener('contextmenu', quiet);
       stop.current = () => finish(false);
     },
-    [enabled],
+    [enabled, layout],
   );
 
   const swallowed = useCallback(() => swallow.current, []);

@@ -123,6 +123,10 @@ export function SwipeRow({ onEdit, onDelete, note, copy, disabled, fill, holdMen
   const move = (e: ReactPointerEvent<HTMLDivElement>) => {
     const g = gesture.current;
     if (!g || g.id !== e.pointerId) return;
+    if (document.body.classList.contains('dragging')) {
+      gesture.current = null;
+      return;
+    }
     const dx = e.clientX - g.x;
     const dy = e.clientY - g.y;
     if (g.mode === 'idle') {

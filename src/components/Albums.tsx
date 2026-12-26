@@ -8,6 +8,7 @@ import { normalize } from '@/lib/text';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
 import { IconMusic, IconPause, IconPlay, IconPlus } from './icons';
 import { useQuickPlayer } from './SongPlayer';
+import { useHoldReorder } from './useHoldReorder';
 
 export interface AlbumTrack {
   title: string;
@@ -299,9 +300,54 @@ export function useAlbumEditor({
   };
 }
 
-export function AlbumStrip({ albums, tracks, online, onOpen, onNew }: { albums: AlbumDto[] | null; tracks: ReadonlyMap<number, AlbumTrack>; online: boolean; onOpen: (id: number) => void; onNew: () => void }) {
+export function AlbumStrip({
+  albums,
+  tracks,
+  online,
+  onOpen,
+  onNew,
+  onReorder,
+}: {
+  albums: AlbumDto[] | null;
+  tracks: ReadonlyMap<number, AlbumTrack>;
+  online: boolean;
+  onOpen: (id: number) => void;
+  onNew: () => void;
+  onReorder: (shown: number[], moved: number[], id: number) => void;
+}) {
   const uid = useId();
   const player = useQuickPlayer();
+
+  const listOf = (a: AlbumDto) =>
+    a.songIds.flatMap((id) => {
+      const track = tracks.get(id);
+      return track ? [{ id, ...track }] : [];
+    });
+
+  const shift = (id: number, to: (shown: number[]) => number[]) => {
+    const album = albums?.find((a) => a.songIds.includes(id));
+    if (!album) return;
+    const shown = listOf(album)
+      .slice(0, TRACKS_SHOWN)
+      .map((t) => t.id);
+    const moved = to(shown);
+    if (moved.join(',') !== shown.join(',')) onReorder(shown, moved, id);
+  };
+
+  const { hold, begin, swallowed } = useHoldReorder(online, (id, index) => shift(id, (shown) => {
+    const rest = shown.filter((x) => x !== id);
+    return [...rest.slice(0, index), id, ...rest.slice(index)];
+  }), 'wrap');
+
+  const nudge = (id: number, delta: number) =>
+    shift(id, (shown) => {
+      const at = shown.indexOf(id);
+      const to = at + delta;
+      if (at < 0 || to < 0 || to >= shown.length) return shown;
+      const moved = [...shown];
+      [moved[at], moved[to]] = [moved[to], moved[at]];
+      return moved;
+    });
   const [all, setAll] = useState(false);
 
   if (albums === null) return null;
@@ -334,11 +380,13 @@ export function AlbumStrip({ albums, tracks, online, onOpen, onNew }: { albums: 
         <ul aria-label="Álbumes" className="m-0 grid list-none grid-cols-1 gap-2 p-0 md:gap-4">
           {shown.map((a) => {
             const cover = albumCover(a);
-            const listed = a.songIds.flatMap((id) => {
-              const track = tracks.get(id);
-              return track ? [{ id, ...track }] : [];
-            });
+            const listed = listOf(a);
             const extra = listed.length - TRACKS_SHOWN;
+            const shownTracks = listed.slice(0, TRACKS_SHOWN);
+            const holding = hold && shownTracks.some((t) => t.id === hold.id) ? hold : null;
+            const rest = holding ? shownTracks.filter((t) => t.id !== holding.id) : shownTracks;
+            const before = holding ? (rest[holding.index]?.id ?? null) : null;
+            const last = rest[rest.length - 1]?.id ?? null;
             return (
               <li key={a.id} className="alb">
                 <div className="alb-in">
@@ -351,19 +399,30 @@ export function AlbumStrip({ albums, tracks, online, onOpen, onNew }: { albums: 
                   </span>
                 </button>
                 {listed.length > 0 && (
-                  <ul aria-label={`Canciones de ${a.name}`} className="alb-tracks">
-                    {listed.slice(0, TRACKS_SHOWN).map((t) => {
+                  <ul aria-label={`Canciones de ${a.name}`} className="alb-tracks" data-track-list>
+                    {shownTracks.map((t) => {
                       const on = player.activeId === t.id && player.playing;
+                      const mark = !holding ? '' : holding.id === t.id ? 'trk-lifted' : before === t.id ? 'trk-before' : before === null && last === t.id ? 'trk-after' : '';
                       return (
-                        <li key={t.id} className="min-w-0 max-w-full">
+                        <li key={t.id} className={`min-w-0 max-w-full ${mark}`}>
                           <button
                             type="button"
                             className="trk"
+                            data-track={t.id}
                             aria-pressed={on}
-                            disabled={t.src === null}
+                            aria-disabled={t.src === null}
                             title={t.src === null ? `${t.title} · sin audio` : undefined}
                             aria-label={t.src === null ? `${t.title}, sin audio` : `${on ? 'Pausar' : 'Reproducir'}: ${t.title}`}
-                            onClick={() => t.src !== null && player.toggle(t.id, t.src)}
+                            onPointerDown={(e) => begin(e, t.id, t.title)}
+                            onClick={() => {
+                              if (swallowed()) return;
+                              if (t.src !== null) player.toggle(t.id, t.src);
+                            }}
+                            onKeyDown={(e) => {
+                              if (!online || !e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+                              e.preventDefault();
+                              nudge(t.id, e.key === 'ArrowLeft' ? -1 : 1);
+                            }}
                           >
                             {t.src !== null && (on ? <IconPause width={14} height={14} /> : <IconPlay width={14} height={14} />)}
                             <span>{t.title}</span>

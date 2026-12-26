@@ -926,6 +926,11 @@ export function MusicaView(p: FolderViewProps) {
       ),
     [songs],
   );
+  const stripAlbums = useMemo(() => {
+    if (albums === null) return null;
+    const order = new Map(sortSongs(songs, 'manual').map((s, i) => [s.note.id, i] as const));
+    return albums.map((a) => ({ ...a, songIds: [...a.songIds].sort((x, y) => (order.get(x) ?? 1e9) - (order.get(y) ?? 1e9)) }));
+  }, [albums, songs]);
   const albumNames = useMemo(() => new Map((albums ?? []).flatMap((a) => a.songIds.map((id) => [id, a.name] as const))), [albums]);
   const needle = normalize(query.trim());
   const pool = useMemo(
@@ -1264,7 +1269,7 @@ export function MusicaView(p: FolderViewProps) {
         )
       }
     >
-      {!inArea && <AlbumStrip albums={albums} tracks={tracks} online={p.online} onOpen={p.onOpenItem} onNew={() => editor.edit(null)} />}
+      {!inArea && <AlbumStrip albums={stripAlbums} tracks={tracks} online={p.online} onOpen={p.onOpenItem} onNew={() => editor.edit(null)} onReorder={commitOrder} />}
       <div className="@container">
         <div
           className={`grid items-start gap-5 ${barrasOn ? '@4xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}

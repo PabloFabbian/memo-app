@@ -2265,6 +2265,8 @@ dialog {
     line-height: 1.25;
     text-align: left;
     color: var(--fg);
+    user-select: none;
+    -webkit-touch-callout: none;
     transition:
       background-color 0.15s,
       border-color 0.15s;
@@ -2276,7 +2278,7 @@ dialog {
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .trk:hover:not(:disabled):not([aria-pressed='true']) {
+  .trk:hover:not([aria-disabled='true']):not([aria-pressed='true']) {
     border-color: var(--fg);
     background: var(--surface);
   }
@@ -2285,13 +2287,22 @@ dialog {
     background: color-mix(in srgb, var(--a) var(--tint-pct), var(--bg));
     font-weight: 700;
   }
-  .trk:disabled {
+  .trk[aria-disabled='true'] {
     cursor: default;
     color: var(--muted);
     border-style: dashed;
   }
   .trk-more {
     color: var(--muted);
+  }
+  .trk-lifted > .trk {
+    opacity: 0.4;
+  }
+  .trk-before > .trk {
+    box-shadow: -4px 0 0 0 var(--fg);
+  }
+  .trk-after > .trk {
+    box-shadow: 4px 0 0 0 var(--fg);
   }
   @container (min-width: 15rem) {
     .alb-card {
