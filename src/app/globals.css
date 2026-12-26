@@ -2240,8 +2240,38 @@ dialog {
   .alb-desc {
     display: none;
   }
-  .alb-in > .alb-card {
+  .alb-head {
+    position: relative;
+    min-width: 0;
+  }
+  .alb-head > .alb-card {
     height: auto;
+  }
+  .alb-play {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    display: grid;
+    width: calc(100% - 16px);
+    aspect-ratio: 1;
+    place-items: center;
+    border-radius: var(--rc);
+  }
+  .alb-play > span {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border-radius: 999px;
+    background: rgba(20, 16, 14, 0.62);
+    color: #fff;
+    transition:
+      transform 0.15s,
+      background-color 0.15s;
+  }
+  .alb-play:hover > span {
+    background: rgba(20, 16, 14, 0.82);
+    transform: scale(1.08);
   }
   .alb-tracks {
     display: flex;
@@ -2338,6 +2368,11 @@ dialog {
       width: 96px;
       flex: none;
     }
+    .alb-play {
+      top: 12px;
+      left: 12px;
+      width: 96px;
+    }
     .alb-tracks {
       padding: 0 12px 12px;
     }
@@ -2353,7 +2388,7 @@ dialog {
       flex-direction: row;
       align-items: flex-start;
     }
-    .alb-in > .alb-card {
+    .alb-in > .alb-head {
       width: 20rem;
       flex: none;
     }

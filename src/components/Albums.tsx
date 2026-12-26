@@ -321,7 +321,7 @@ export function AlbumStrip({
   over: string | null;
 }) {
   const uid = useId();
-  const player = useQuickPlayer();
+  const player = useQuickPlayer(onPlay);
 
   const listOf = (a: AlbumDto) =>
     a.songIds.flatMap((id) => {
@@ -392,6 +392,8 @@ export function AlbumStrip({
             const cover = albumCover(a);
             const listed = listOf(a);
             const shownTracks = listed;
+            const queue = listed.flatMap((t) => (t.src === null ? [] : [{ id: t.id, src: t.src }]));
+            const albumOn = player.owner === a.id;
             const holding = hold && trackOver === null && shownTracks.some((t) => t.id === hold.id) ? hold : null;
             const rest = holding ? shownTracks.filter((t) => t.id !== holding.id) : shownTracks;
             const before = holding ? (rest[holding.index]?.id ?? null) : null;
@@ -399,6 +401,7 @@ export function AlbumStrip({
             return (
               <li key={a.id} className={`alb${over === String(a.id) ? ' alb-over' : ''}`} data-album-drop={a.id}>
                 <div className="alb-in">
+                <div className="alb-head">
                 <button type="button" className="alb-card" onClick={() => onOpen(a.id)}>
                   <span className="alb-cover">{cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : <IconMusic width={28} height={28} />}</span>
                   <span className="alb-text">
@@ -407,6 +410,20 @@ export function AlbumStrip({
                     {a.description !== '' && <span className="alb-desc text-[13px] leading-snug text-muted">{a.description}</span>}
                   </span>
                 </button>
+                {queue.length > 0 && (
+                  <button
+                    type="button"
+                    className="alb-play"
+                    aria-label={albumOn && player.playing ? `Pausar ${a.name}` : `Reproducir ${a.name} completo`}
+                    onClick={() => {
+                      if (albumOn) player.pauseResume();
+                      else player.playQueue(a.id, queue);
+                    }}
+                  >
+                    <span>{albumOn && player.playing ? <IconPause width={20} height={20} /> : <IconPlay width={20} height={20} />}</span>
+                  </button>
+                )}
+                </div>
                 {listed.length > 0 && (
                   <ul aria-label={`Canciones de ${a.name}`} className="alb-tracks" data-track-list>
                     {shownTracks.map((t) => {

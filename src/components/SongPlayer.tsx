@@ -107,35 +107,98 @@ export function useSongPlayer(src: string, seconds: number | null): SongPlayerSt
   return { audioProps, playing, started, failed, current, total, toggle, seek };
 }
 
+export interface QuickTrack {
+  id: number;
+  src: string;
+}
+
 export interface QuickPlayer {
   audioProps: AudioHTMLAttributes<HTMLAudioElement> & { ref: RefObject<HTMLAudioElement | null> };
   activeId: number | null;
+  owner: number | null;
   playing: boolean;
   failed: boolean;
   toggle: (id: number, src: string) => void;
+  playQueue: (owner: number, tracks: QuickTrack[]) => void;
+  pauseResume: () => void;
 }
 
-export function useQuickPlayer(): QuickPlayer {
+export function useQuickPlayer(onTrack?: (id: number) => void): QuickPlayer {
   const ref = useRef<HTMLAudioElement>(null);
   const [activeId, setActiveId] = useState<number | null>(null);
+  const [owner, setOwner] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
+  const current = useRef<number | null>(null);
+  const queue = useRef<QuickTrack[]>([]);
+  const notify = useRef(onTrack);
+
+  useEffect(() => {
+    notify.current = onTrack;
+  });
+
+  const startAt = (id: number, src: string) => {
+    const audio = ref.current;
+    if (!audio) return;
+    setFailed(false);
+    audio.src = src;
+    current.current = id;
+    setActiveId(id);
+    audio.play().catch(() => {
+      if (ref.current?.paused) setPlaying(false);
+    });
+  };
+
+  const clearQueue = () => {
+    queue.current = [];
+    setOwner(null);
+  };
 
   const toggle = (id: number, src: string) => {
     const audio = ref.current;
     if (!audio) return;
-    if (id === activeId && !audio.paused) {
+    if (id === current.current && !audio.paused) {
       audio.pause();
       return;
     }
-    setFailed(false);
-    if (id !== activeId) {
-      audio.src = src;
-      setActiveId(id);
+    clearQueue();
+    if (id !== current.current) {
+      startAt(id, src);
+      return;
     }
+    setFailed(false);
     audio.play().catch(() => {
       if (ref.current?.paused) setPlaying(false);
     });
+  };
+
+  const playQueue = (who: number, tracks: QuickTrack[]) => {
+    const first = tracks[0];
+    if (!first) return;
+    queue.current = tracks;
+    setOwner(who);
+    startAt(first.id, first.src);
+    notify.current?.(first.id);
+  };
+
+  const pauseResume = () => {
+    const audio = ref.current;
+    if (!audio) return;
+    if (audio.paused) audio.play().catch(() => undefined);
+    else audio.pause();
+  };
+
+  const advance = () => {
+    const line = queue.current;
+    const at = line.findIndex((t) => t.id === current.current);
+    const next = at >= 0 ? line[at + 1] : undefined;
+    if (!next) {
+      setPlaying(false);
+      clearQueue();
+      return;
+    }
+    startAt(next.id, next.src);
+    notify.current?.(next.id);
   };
 
   const audioProps = {
@@ -147,15 +210,18 @@ export function useQuickPlayer(): QuickPlayer {
       sounding = audio;
       setPlaying(true);
     },
-    onPause: () => setPlaying(false),
-    onEnded: () => setPlaying(false),
+    onPause: () => {
+      if (!ref.current?.ended) setPlaying(false);
+    },
+    onEnded: advance,
     onError: () => {
       setPlaying(false);
       setFailed(true);
+      clearQueue();
     },
   };
 
-  return { audioProps, activeId, playing, failed, toggle };
+  return { audioProps, activeId, owner, playing, failed, toggle, playQueue, pauseResume };
 }
 
 export function PlayButton({ player, seconds, label: name }: { player: SongPlayerState; seconds: number | null; label?: string }) {
