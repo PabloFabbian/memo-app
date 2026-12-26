@@ -22,14 +22,17 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
 
 export type HoldLayout = 'list' | 'wrap';
 
-export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: number) => void, layout: HoldLayout = 'list') {
+export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: number) => void, layout: HoldLayout = 'list', onDropTo?: (id: number, key: string) => void) {
   const [hold, setHold] = useState<HoldView | null>(null);
+  const [over, setOver] = useState<string | null>(null);
   const swallow = useRef(false);
   const stop = useRef<(() => void) | null>(null);
   const drop = useRef(onDrop);
+  const dropTo = useRef(onDropTo);
 
   useEffect(() => {
     drop.current = onDrop;
+    dropTo.current = onDropTo;
   });
 
   useEffect(
@@ -40,7 +43,7 @@ export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: num
   );
 
   const begin = useCallback(
-    (e: ReactPointerEvent<HTMLElement>, id: number, label: string) => {
+    (e: ReactPointerEvent<HTMLElement>, id: number, label: string, anywhere = false) => {
       if (!enabled || stop.current) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       const row = e.currentTarget;
@@ -54,6 +57,7 @@ export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: num
       const pointer = { x: e.clientX, y: e.clientY };
       let active = false;
       let index = 0;
+      let target: string | null = null;
       let ghost: HTMLDivElement | null = null;
       let frame = 0;
       let timer: ReturnType<typeof setTimeout> | null = null;
@@ -72,6 +76,11 @@ export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: num
       };
 
       const locate = () => {
+        const found = dropTo.current ? (document.elementFromPoint(pointer.x, pointer.y)?.closest<HTMLElement>('[data-album-drop]')?.getAttribute('data-album-drop') ?? null) : null;
+        if (found !== target) {
+          target = found;
+          setOver(found);
+        }
         const next = count();
         if (next !== index) {
           index = next;
@@ -115,7 +124,11 @@ export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: num
         ghost = null;
         document.body.classList.remove('dragging');
         if (!active) return;
-        if (commit) drop.current(id, index);
+        if (commit) {
+          if (target !== null) dropTo.current?.(id, target);
+          else drop.current(id, index);
+        }
+        setOver(null);
         setTimeout(() => {
           swallow.current = false;
         }, 60);
@@ -129,7 +142,7 @@ export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: num
           const dx = pointer.x - origin.x;
           const dy = pointer.y - origin.y;
           if (Math.hypot(dx, dy) <= SLOP) return;
-          if (direct && (wrap || Math.abs(dy) >= Math.abs(dx))) {
+          if (direct && (wrap || anywhere || Math.abs(dy) >= Math.abs(dx))) {
             if (timer) clearTimeout(timer);
             timer = null;
             start();
@@ -179,5 +192,5 @@ export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: num
 
   const swallowed = useCallback(() => swallow.current, []);
 
-  return { hold, begin, swallowed };
+  return { hold, over, begin, swallowed };
 }

@@ -714,7 +714,6 @@ function SongDetail({
   albums,
   onEdit,
   onRate,
-  onAlbum,
   onToast,
 }: {
   song: Song;
@@ -723,7 +722,6 @@ function SongDetail({
   albums: AlbumDto[];
   onEdit: () => void;
   onRate: (rating: number) => void;
-  onAlbum: (albumId: number | null) => void;
   onToast: (message: string) => void;
 }) {
   const { note, fields } = song;
@@ -788,18 +786,10 @@ function SongDetail({
                 disabled={!online || audios.length === 0}
                 hint={online ? 'Para calificarla, la canción necesita al menos una grabación.' : undefined}
               />
-              {albums.length > 0 && (
-                <label className="flex items-center gap-2 text-[13px] text-muted">
-                  <span>Álbum</span>
-                  <select value={albumOfSong(albums, note.id)?.id ?? ''} disabled={!online} onChange={(e) => onAlbum(e.target.value === '' ? null : Number(e.target.value))} className="pillinput h-9 w-auto max-w-[14rem] px-3 text-[14px]">
-                    <option value="">Sin álbum</option>
-                    {albums.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+              {albumOfSong(albums, note.id) && (
+                <span className="text-[13px] text-muted">
+                  Álbum <strong className="font-semibold text-fg">{albumOfSong(albums, note.id)?.name}</strong>
+                </span>
               )}
               {tags.length > 0 && (
                 <div className="flex flex-wrap gap-2">
@@ -1029,7 +1019,7 @@ export function MusicaView(p: FolderViewProps) {
     commitOrder(shown, moved, id);
   };
 
-  const { hold, begin, swallowed } = useHoldReorder(arranging, place);
+  const { hold, over, begin, swallowed } = useHoldReorder(arranging, place, 'list', (id, key) => void assignAlbum(id, key === 'out' ? null : Number(key)));
 
   useEffect(() => {
     if (!p.hasMore || p.loadingMore || asked.current === p.notes.length) return;
@@ -1090,6 +1080,8 @@ export function MusicaView(p: FolderViewProps) {
   const assignAlbum = async (noteId: number, target: number | null) => {
     try {
       setAlbums(await api.putSongAlbum(noteId, target));
+      const name = target === null ? null : (albums?.find((a) => a.id === target)?.name ?? null);
+      p.onToast(target === null ? 'Canción sacada del álbum.' : `Canción agregada a «${name ?? 'álbum'}».`);
     } catch {
       p.onToast('No se pudo cambiar el álbum. Probá de nuevo.');
     }
@@ -1127,7 +1119,7 @@ export function MusicaView(p: FolderViewProps) {
   );
 
   const rest = hold ? visible.filter((s) => s.note.id !== hold.id) : visible;
-  const before = hold ? (rest[hold.index]?.note.id ?? null) : null;
+  const before = hold && over === null ? (rest[hold.index]?.note.id ?? null) : null;
   const last = rest[rest.length - 1]?.note.id ?? null;
 
   const rows = (after: () => void) => (
@@ -1136,7 +1128,7 @@ export function MusicaView(p: FolderViewProps) {
         const on = s.note.id === active?.note.id;
         const hit = needle ? lyricHit(s, needle) : null;
         const lifted = hold?.id === s.note.id;
-        const mark = !hold ? '' : lifted ? 'opacity-40' : before === s.note.id ? 'shadow-[0_-2px_0_0_var(--fg)]' : before === null && last === s.note.id ? 'shadow-[0_2px_0_0_var(--fg)]' : '';
+        const mark = !hold ? '' : lifted ? 'opacity-40' : over !== null ? '' : before === s.note.id ? 'shadow-[0_-2px_0_0_var(--fg)]' : before === null && last === s.note.id ? 'shadow-[0_2px_0_0_var(--fg)]' : '';
         return (
           <SwipeRow
             key={s.note.clientId}
@@ -1199,7 +1191,10 @@ export function MusicaView(p: FolderViewProps) {
                   aria-hidden="true"
                   title="Mantené y arrastrá para reordenar"
                   className="flex w-8 flex-none cursor-grab items-center justify-center rounded-[var(--rc)] text-muted select-none hover:text-fg [-webkit-touch-callout:none]"
-                  onPointerDown={(e) => begin(e, s.note.id, s.title)}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    begin(e, s.note.id, s.title, true);
+                  }}
                 >
                   <IconHandle width={18} height={18} />
                 </span>
@@ -1262,7 +1257,12 @@ export function MusicaView(p: FolderViewProps) {
         )
       }
     >
-      {!inArea && <AlbumStrip albums={stripAlbums} tracks={tracks} online={p.online} onOpen={p.onOpenItem} onNew={() => editor.edit(null)} onReorder={commitOrder} onPlay={listen} />}
+      {inArea && hold && (
+        <div data-album-drop="out" className={`out-zone${over === 'out' ? ' alb-over' : ''}`}>
+          Soltá acá para sacarla del álbum
+        </div>
+      )}
+      {!inArea && <AlbumStrip albums={stripAlbums} tracks={tracks} online={p.online} onOpen={p.onOpenItem} onNew={() => editor.edit(null)} onReorder={commitOrder} onPlay={listen} onAssign={(id, target) => void assignAlbum(id, target)} over={over} />}
       <div className="@container">
         <div
           className={`grid items-start gap-5 ${barrasOn ? '@4xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}
@@ -1350,7 +1350,7 @@ export function MusicaView(p: FolderViewProps) {
 
             {active ? (
               <div ref={detail} className="min-w-0 pointer-coarse:touch-pan-y pointer-coarse:touch-pinch-zoom" {...swipe}>
-                <SongDetail key={active.note.id} song={active} online={p.online} enter={enter} albums={albums ?? []} onEdit={() => p.onEdit(active.note)} onRate={(rating) => p.onPatch(active.note, { song: { ...active.fields, rating } })} onAlbum={(target) => void assignAlbum(active.note.id, target)} onToast={(message) => p.onToast(message)} />
+                <SongDetail key={active.note.id} song={active} online={p.online} enter={enter} albums={albums ?? []} onEdit={() => p.onEdit(active.note)} onRate={(rating) => p.onPatch(active.note, { song: { ...active.fields, rating } })} onToast={(message) => p.onToast(message)} />
               </div>
             ) : (
               <Empty loading={p.loading} text={inArea ? 'Sumá canciones desde «Editar álbum».' : 'Elegí o creá una canción.'} />

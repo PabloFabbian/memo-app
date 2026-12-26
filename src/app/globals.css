@@ -2292,6 +2292,32 @@ dialog {
     color: var(--muted);
     border-style: dashed;
   }
+  .alb-over {
+    outline: 2px solid var(--a);
+    outline-offset: 4px;
+    border-radius: var(--rc);
+    background: color-mix(in srgb, var(--a) var(--tint-pct), transparent);
+  }
+  .out-zone {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    z-index: 80;
+    transform: translateX(-50%);
+    padding: 16px 28px;
+    border: 2px dashed var(--fg);
+    border-radius: var(--rc);
+    background: var(--bg);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
+    color: var(--fg);
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .out-zone.alb-over {
+    outline-offset: 0;
+    background: var(--bg);
+    border-color: var(--a);
+  }
   .trk-lifted > .trk {
     opacity: 0.4;
   }

@@ -307,6 +307,8 @@ export function AlbumStrip({
   onNew,
   onReorder,
   onPlay,
+  onAssign,
+  over: listOver,
 }: {
   albums: AlbumDto[] | null;
   tracks: ReadonlyMap<number, AlbumTrack>;
@@ -315,6 +317,8 @@ export function AlbumStrip({
   onNew: () => void;
   onReorder: (shown: number[], moved: number[], id: number) => void;
   onPlay: (id: number) => void;
+  onAssign: (id: number, albumId: number | null) => void;
+  over: string | null;
 }) {
   const uid = useId();
   const player = useQuickPlayer();
@@ -333,10 +337,17 @@ export function AlbumStrip({
     if (moved.join(',') !== shown.join(',')) onReorder(shown, moved, id);
   };
 
-  const { hold, begin, swallowed } = useHoldReorder(online, (id, index) => shift(id, (shown) => {
-    const rest = shown.filter((x) => x !== id);
-    return [...rest.slice(0, index), id, ...rest.slice(index)];
-  }), 'wrap');
+  const { hold, over: trackOver, begin, swallowed } = useHoldReorder(
+    online,
+    (id, index) =>
+      shift(id, (shown) => {
+        const rest = shown.filter((x) => x !== id);
+        return [...rest.slice(0, index), id, ...rest.slice(index)];
+      }),
+    'wrap',
+    (id, key) => onAssign(id, key === 'out' ? null : Number(key)),
+  );
+  const over = trackOver ?? listOver;
 
   const nudge = (id: number, delta: number) =>
     shift(id, (shown) => {
@@ -381,12 +392,12 @@ export function AlbumStrip({
             const cover = albumCover(a);
             const listed = listOf(a);
             const shownTracks = listed;
-            const holding = hold && shownTracks.some((t) => t.id === hold.id) ? hold : null;
+            const holding = hold && trackOver === null && shownTracks.some((t) => t.id === hold.id) ? hold : null;
             const rest = holding ? shownTracks.filter((t) => t.id !== holding.id) : shownTracks;
             const before = holding ? (rest[holding.index]?.id ?? null) : null;
             const last = rest[rest.length - 1]?.id ?? null;
             return (
-              <li key={a.id} className="alb">
+              <li key={a.id} className={`alb${over === String(a.id) ? ' alb-over' : ''}`} data-album-drop={a.id}>
                 <div className="alb-in">
                 <button type="button" className="alb-card" onClick={() => onOpen(a.id)}>
                   <span className="alb-cover">{cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : <IconMusic width={28} height={28} />}</span>
@@ -440,6 +451,11 @@ export function AlbumStrip({
       )}
 
       <audio {...player.audioProps} />
+      {hold && (
+        <div data-album-drop="out" className={`out-zone${trackOver === 'out' ? ' alb-over' : ''}`}>
+          Soltá acá para sacarla del álbum
+        </div>
+      )}
       {player.failed && (
         <p role="alert" className="m-0 text-[13px] font-medium" style={{ color: 'var(--danger)' }}>
           No se pudo reproducir este audio.
