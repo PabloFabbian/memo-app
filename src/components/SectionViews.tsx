@@ -744,7 +744,7 @@ export function EventosView(p: FolderViewProps) {
         </button>
       }
     >
-      <FloatActions actions={[{ key: 'event', label: 'Nuevo evento', icon: <IconPlus width={22} height={22} />, primary: true, onClick: () => setDialog(true) }]} />
+      <FloatActions label="Acciones de eventos" actions={[{ key: 'event', label: 'Nuevo evento', icon: <IconPlus width={20} height={20} />, onClick: () => setDialog(true) }]} />
       <div className="@container flex flex-col gap-5">
         <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
           <section className={calendarPanel} aria-label="Calendario">

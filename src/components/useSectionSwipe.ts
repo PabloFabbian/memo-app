@@ -27,7 +27,7 @@ export function useSectionSwipe(ref: RefObject<HTMLElement | null>, enabled: boo
       const dx = t.clientX - start.x;
       const dy = t.clientY - start.y;
       if (Math.abs(dx) < MIN || Math.abs(dx) < Math.abs(dy) * 1.5 || e.timeStamp - start.at > MAX_MS) return;
-      handler.current(dx < 0 ? 'next' : 'prev');
+      handler.current(dx < 0 ? 'prev' : 'next');
     };
     const cancel = () => {
       from = null;

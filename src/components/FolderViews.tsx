@@ -1269,10 +1269,11 @@ export function MusicaView(p: FolderViewProps) {
     >
       {!inArea && (
         <FloatActions
+          label="Acciones de música"
           actions={[
-            ...(barras ? [{ key: 'barras', label: 'Barras sueltas', icon: <IconLines width={20} height={20} />, badge: barras.count, active: panel, onClick: () => showPanel(!panel) }] : []),
+            ...(barras ? [{ key: 'barras', label: 'Barras sueltas', icon: <IconLines width={20} height={20} />, badge: barras.count, onClick: () => showPanel(!panel) }] : []),
             { key: 'audios', label: 'Subir audios', icon: <IconUpload width={20} height={20} />, onClick: chooseAudio },
-            { key: 'song', label: 'Nueva canción', icon: <IconPlus width={22} height={22} />, primary: true, onClick: p.onNewSong },
+            { key: 'song', label: 'Nueva canción', icon: <IconPlus width={20} height={20} />, onClick: p.onNewSong },
           ]}
         />
       )}
