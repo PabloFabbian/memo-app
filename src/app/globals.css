@@ -2187,6 +2187,11 @@ dialog {
     container-type: inline-size;
     min-width: 0;
   }
+  .alb-in {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+  }
   .alb-card {
     display: flex;
     width: 100%;
@@ -2235,7 +2240,7 @@ dialog {
   .alb-desc {
     display: none;
   }
-  .alb > .alb-card {
+  .alb-in > .alb-card {
     height: auto;
   }
   .alb-tracks {
@@ -2307,6 +2312,22 @@ dialog {
       overflow: hidden;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 3;
+    }
+  }
+  @container (min-width: 36rem) {
+    .alb-in {
+      flex-direction: row;
+      align-items: flex-start;
+    }
+    .alb-in > .alb-card {
+      width: 20rem;
+      flex: none;
+    }
+    .alb-in > .alb-tracks {
+      min-width: 0;
+      flex: 1;
+      align-content: flex-start;
+      padding: 12px 12px 12px 0;
     }
   }
 }

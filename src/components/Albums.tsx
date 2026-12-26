@@ -331,7 +331,7 @@ export function AlbumStrip({ albums, tracks, online, onOpen, onNew }: { albums: 
           Crear un álbum o EP
         </button>
       ) : (
-        <ul aria-label="Álbumes" className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-2 p-0 md:gap-4">
+        <ul aria-label="Álbumes" className="m-0 grid list-none grid-cols-1 gap-2 p-0 md:gap-4">
           {shown.map((a) => {
             const cover = albumCover(a);
             const listed = a.songIds.flatMap((id) => {
@@ -341,6 +341,7 @@ export function AlbumStrip({ albums, tracks, online, onOpen, onNew }: { albums: 
             const extra = listed.length - TRACKS_SHOWN;
             return (
               <li key={a.id} className="alb">
+                <div className="alb-in">
                 <button type="button" className="alb-card" onClick={() => onOpen(a.id)}>
                   <span className="alb-cover">{cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : <IconMusic width={28} height={28} />}</span>
                   <span className="alb-text">
@@ -379,6 +380,7 @@ export function AlbumStrip({ albums, tracks, online, onOpen, onNew }: { albums: 
                     )}
                   </ul>
                 )}
+                </div>
               </li>
             );
           })}
