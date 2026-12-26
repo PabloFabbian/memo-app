@@ -45,6 +45,7 @@ export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: num
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       const row = e.currentTarget;
       const wrap = layout === 'wrap';
+      const direct = e.pointerType !== 'touch';
       const attr = wrap ? 'data-track' : 'data-song';
       const list = wrap ? row.closest<HTMLElement>('[data-track-list]') : (row.closest('.swipe')?.parentElement ?? null);
       if (!list) return;
@@ -125,8 +126,17 @@ export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: num
         pointer.x = ev.clientX;
         pointer.y = ev.clientY;
         if (!active) {
-          if (Math.hypot(pointer.x - origin.x, pointer.y - origin.y) > SLOP) finish(false);
-          return;
+          const dx = pointer.x - origin.x;
+          const dy = pointer.y - origin.y;
+          if (Math.hypot(dx, dy) <= SLOP) return;
+          if (direct && (wrap || Math.abs(dy) >= Math.abs(dx))) {
+            if (timer) clearTimeout(timer);
+            timer = null;
+            start();
+          } else {
+            finish(false);
+            return;
+          }
         }
         ev.preventDefault();
         place();
@@ -135,8 +145,7 @@ export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: num
       const up = () => finish(true);
       const cancel = () => finish(false);
 
-      timer = setTimeout(() => {
-        timer = null;
+      const start = () => {
         active = true;
         swallow.current = true;
         navigator.vibrate?.(12);
@@ -151,6 +160,11 @@ export function useHoldReorder(enabled: boolean, onDrop: (id: number, index: num
         index = count();
         setHold({ id, index });
         frame = requestAnimationFrame(tick);
+      };
+
+      timer = setTimeout(() => {
+        timer = null;
+        start();
       }, HOLD_MS);
 
       window.addEventListener('pointermove', move);
