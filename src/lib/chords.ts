@@ -66,3 +66,11 @@ export function shapeChordInput(previous: string, next: string, caret: number): 
   }
   return null;
 }
+
+export function appendChord(line: string, chord: string): string {
+  const text = line.trimEnd();
+  if (text === '') return chord;
+  const last = text[text.length - 1];
+  if (GLUE.test(last)) return `${text} ${chord}`;
+  return `${text} - ${chord}`;
+}

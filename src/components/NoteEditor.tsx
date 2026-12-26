@@ -11,11 +11,12 @@ import { prepareImage } from '@/lib/client/image';
 import type { EditorKind } from '@/lib/editor';
 import { LINK_MAX } from '@/lib/linkmeta';
 import { AUDIO_MAX_BYTES, AUDIO_MAX_LABEL, SONG_FRET_MAX, cleanSong, isEmptySong, songOfNote } from '@/lib/song';
-import { shapeChordInput } from '@/lib/chords';
+import { appendChord, shapeChordInput } from '@/lib/chords';
 import { extractUrls } from '@/lib/text';
 import { formatDuration } from '@/lib/time';
 import type { NoteDto } from '@/lib/types';
 import { AutoGrow } from './AutoGrow';
+import { ChordPad } from './ChordPad';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
 import { IconChevron, IconMic, IconStop, IconTrash, IconUpload } from './icons';
 import { LinkPreviewCard } from './LinkPreviewCard';
@@ -503,6 +504,7 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
   const [title, setTitle] = useState(initial.title);
   const [lyrics, setLyrics] = useState(initial.lyrics);
   const [chords, setChords] = useState(initial.chords);
+  const [drawing, setDrawing] = useState(false);
   const [rating, setRating] = useState(initial.rating ?? 0);
   const [fret, setFret] = useState(initial.fret ? String(initial.fret) : '');
   const [audios, setAudios] = useState<AudioItem[]>(() => savedItems(note));
@@ -653,6 +655,10 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
           />
           <span className="text-[12px] font-normal text-faint">Al tocar espacio se agrega « - » solo. Una línea por parte si querés. Con (x2) o (x3) marcás cuántas veces se repite.</span>
         </label>
+        <button type="button" onClick={() => setDrawing(true)} className={`${quietButton} -mt-1 self-start`}>
+          Dibujar un acorde
+        </button>
+        {drawing && <ChordPad onClose={() => setDrawing(false)} onAdd={(name) => setChords((cur) => appendChord(cur, name))} />}
         <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
           <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
             Traste
