@@ -8,7 +8,8 @@ import type { FolderDto, HomeDto, NoteDto, PickDto, StatsDto } from '@/lib/types
 import { Dial } from './Dial';
 import { GoalSection, hasGoalContent } from './GoalSection';
 import { HistoryFloat } from './HistoryFloat';
-import { IconLock, IconLogout, IconPalette, IconPlus } from './icons';
+import { IconCloudOff, IconLock, IconLogout, IconPalette, IconPlus } from './icons';
+import { OfflineDialog } from './OfflineDialog';
 import { markRecapSeen, RecapCard } from './RecapCard';
 import { ResumenDialog } from './ResumenDialog';
 
@@ -45,6 +46,7 @@ export interface HomeProps {
 
 export function Home(p: HomeProps) {
   const [recap, setRecap] = useState(false);
+  const [offline, setOffline] = useState(false);
   const accent = p.folders.find((f) => f.key === 'objetivos')?.color ?? '#2FA866';
   const unfiled = p.stats?.unfiled ?? 0;
   const today = todayOf(p.home);
@@ -53,6 +55,7 @@ export function Home(p: HomeProps) {
   const historyKey = today.picks.map((x) => `${x.note.id}:${x.note.done ? 1 : 0}`).join(',');
   const history = <HistoryFloat accent={accent} refreshKey={historyKey} onRecap={() => setRecap(true)} />;
   const recapCard = <RecapCard now={p.now} onOpen={() => setRecap(true)} />;
+  const offlineDialog = offline ? <OfflineDialog folders={p.folders} onClose={() => setOffline(false)} /> : null;
   const recapDialog = recap ? (
     <ResumenDialog
       onClose={() => {
@@ -109,6 +112,10 @@ export function Home(p: HomeProps) {
                 <IconPalette width={18} height={18} />
                 Tema
               </button>
+              <button type="button" className={secondary} onClick={() => setOffline(true)}>
+                <IconCloudOff width={18} height={18} />
+                Sin conexión
+              </button>
               {p.anyUnlocked && (
                 <button type="button" className={secondary} onClick={p.onLockAll}>
                   <IconLock width={18} height={18} />
@@ -125,6 +132,7 @@ export function Home(p: HomeProps) {
           </div>
           {history}
           {recapDialog}
+          {offlineDialog}
           <Dial folders={p.folders.filter((f) => f.parentId === null && f.key !== 'objetivos' && !p.navTabs.includes(tabToken(f))).sort((a, b) => a.position - b.position)} unfiled={unfiled} onFolder={p.onFolder} onUnfiled={p.onUnfiled} onNew={p.onNew} />
         </div>
       </>
@@ -138,9 +146,14 @@ export function Home(p: HomeProps) {
         {showHero ? <div className="pb-7">{hero('text-[32px] leading-tight')}</div> : null}
         {recapCard}
         {goalSection}
+        <button type="button" className={`${secondary} mt-6 w-auto text-muted`} onClick={() => setOffline(true)}>
+          <IconCloudOff width={18} height={18} />
+          Sin conexión
+        </button>
       </div>
       {history}
       {recapDialog}
+      {offlineDialog}
     </div>
   );
 }

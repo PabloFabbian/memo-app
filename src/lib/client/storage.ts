@@ -1,5 +1,6 @@
 import type { FolderDto, HomeDto, NoteDto, StatsDto } from '../types';
 import { clearApiCache } from './offline';
+import { overlay } from './ops';
 
 export interface OutboxItem {
   clientId: string;
@@ -45,7 +46,7 @@ export function saveSnapshot(key: string, snap: Snapshot): void {
 export function readSnapshot(key: string): Snapshot | null {
   try {
     const raw = localStorage.getItem(SNAP + key);
-    return raw ? (JSON.parse(raw) as Snapshot) : null;
+    return raw ? overlay(JSON.parse(raw) as Snapshot) : null;
   } catch {
     return null;
   }

@@ -1,6 +1,7 @@
 import { AUDIO_DIRECT_MAX_BYTES, AUDIO_PART_BYTES, type SongFields } from '../song';
 import type { AiStatus } from '../ai';
 import { markStale, recall, remember } from './offline';
+import { overlay, queueOffline } from './ops';
 import type { AlbumDto } from '../albums';
 import type { BoardDto, TileInput } from '../boards';
 import type { ConsultaDto, ConsultaEventDto } from '../consultas';
@@ -32,8 +33,11 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
       const saved = await recall(url);
       if (saved !== undefined) {
         markStale(true);
-        return saved as T;
+        return overlay(saved) as T;
       }
+    } else {
+      const queued = await queueOffline(init?.method ?? '', url, typeof init?.body === 'string' ? init.body : null);
+      if (queued !== undefined) return queued as T;
     }
     throw new NetworkError('network');
   }

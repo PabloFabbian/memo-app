@@ -8,6 +8,7 @@ import { editedMirror, paintedNotes } from '@/lib/client/eventEdit';
 import { addPick, flipPick, giveBackToLists, PICKS_MAX, removePick, swapPick, takeFromLists, todayOf } from '@/lib/client/picks';
 import { takeSharedFiles } from '@/lib/client/share';
 import { servedStale } from '@/lib/client/offline';
+import { flushOps, pendingOps } from '@/lib/client/ops';
 import { warmOffline } from '@/lib/client/warm';
 import { clearPageCache, clearSnapshots, newClientId, readOutbox, readSnapshot, saveSnapshot, writeOutbox, type OutboxItem } from '@/lib/client/storage';
 import { editorKind } from '@/lib/editor';
@@ -215,7 +216,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const refreshing = useRef(false);
   const refreshAgain = useRef(false);
   const cache = useRef(new Map<string, ViewData>());
-  const fresh = useRef(initial !== null && Date.now() - new Date(initialNow).getTime() < FRESH_MS);
+  const fresh = useRef(initial !== null && Date.now() - new Date(initialNow).getTime() < FRESH_MS && pendingOps() === 0 && (typeof navigator === 'undefined' || navigator.onLine !== false));
   const lastView = useRef<View | null>(null);
   const replaceNext = useRef(false);
   const backing = useRef(false);
@@ -511,6 +512,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
           showToast(e instanceof ApiError && e.code === 'locked' ? 'Esa carpeta está bloqueada: nota descartada.' : 'No se pudo guardar una nota.');
         }
       }
+      const ops = await flushOps();
+      if (ops.sent > 0) sent = true;
       if (sent) void refresh();
     } finally {
       flushing.current = false;
@@ -520,11 +523,11 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   useEffect(() => {
     void flush();
     const retry = setInterval(() => {
-      if (readOutbox().length > 0) void flush();
+      if (readOutbox().length > 0 || pendingOps() > 0) void flush();
     }, 15000);
     const poll = setInterval(() => {
       const idle = Date.now() - lastActive.current > IDLE_MS;
-      if (document.visibilityState === 'visible' && !idle && readOutbox().length === 0) void loadFirst(viewRef.current, 'silent');
+      if (document.visibilityState === 'visible' && !idle && readOutbox().length === 0 && pendingOps() === 0) void loadFirst(viewRef.current, 'silent');
     }, POLL_MS);
     const activity = () => {
       const gap = Date.now() - lastActive.current;

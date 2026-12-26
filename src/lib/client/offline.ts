@@ -1,9 +1,18 @@
+import { findMedia } from './media';
+import { indexNotes } from './ops';
+
 const CACHE = 'mn-api-v1';
-const KEEP_MAX = 400;
+const KEEP_MAX = 4000;
 const SKIP = /^\/api\/(auth|lock|ai|health|push|import|gcal\/(test|sync))(\/|\?|$)/;
 
 let stale = false;
 let writes = 0;
+
+let collector: Set<string> | null = null;
+
+export const collectMediaInto = (target: Set<string> | null) => {
+  collector = target;
+};
 
 export const servedStale = () => stale;
 export const markStale = (value: boolean) => {
@@ -23,6 +32,8 @@ async function trim(cache: Cache): Promise<void> {
 }
 
 export async function remember(url: string, data: unknown): Promise<void> {
+  if (collector) findMedia(data, collector);
+  indexNotes(data);
   if (!usable() || !cacheable(url)) return;
   try {
     const cache = await caches.open(CACHE);
