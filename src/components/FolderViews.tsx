@@ -1088,7 +1088,7 @@ export function MusicaView(p: FolderViewProps) {
   };
 
   const swipe = useSwipe(go);
-  const recorded = pool.filter((s) => s.note.hasAudio).length;
+  const recorded = songs.filter((s) => s.note.hasAudio).length;
   const cover = chosen ? albumCover(chosen) : null;
   const barrasOn = panel && barras !== null && !inArea;
 
@@ -1138,12 +1138,12 @@ export function MusicaView(p: FolderViewProps) {
             onEdit={() => p.onEdit(s.note)}
             onDelete={() => p.onDelete(s.note)}
           >
-            <div className="flex items-stretch gap-1">
+            <div className={`flex items-stretch gap-1 rounded-[var(--rc)] ${on ? 'tint' : 'hover:bg-surface'}`}>
               <button
                 type="button"
                 data-song={s.note.id}
                 aria-current={on}
-                onPointerDown={(e) => begin(e, s.note.id, s.title)}
+                onPointerDown={(e) => begin(e, s.note.id, s.title, true)}
                 onClick={() => {
                   if (swallowed()) return;
                   setEnter(null);
@@ -1160,16 +1160,16 @@ export function MusicaView(p: FolderViewProps) {
                   e.preventDefault();
                   move(s.note.id, e.key === 'ArrowUp' ? -1 : 1);
                 }}
-                className={`flex min-w-0 flex-1 flex-col gap-0.5 rounded-[var(--rc)] px-3.5 py-3 text-left ${arranging ? 'select-none [-webkit-touch-callout:none]' : ''} ${on ? 'tint' : 'hover:bg-surface'}`}
+                className={`flex min-w-0 flex-1 flex-col gap-0.5 rounded-[var(--rc)] px-3.5 py-3 text-left ${arranging ? 'select-none [-webkit-touch-callout:none]' : ''}`}
               >
-                <span className="flex items-baseline justify-between gap-2">
+                <span className="flex items-center gap-2">
                   <span
                     className={`min-w-0 truncate text-[16px] ${on ? 'font-bold' : 'font-medium'}`}
                   >
                     {s.title}
                   </span>
                   {s.rating > 0 && (
-                    <span className="ink flex-none text-[12px] font-bold tabular-nums">
+                    <span className="rate-chip">
                       <span aria-hidden="true">{s.rating}/7</span>
                       <span className="sr-only">
                         calificación {s.rating} de 7
@@ -1213,7 +1213,7 @@ export function MusicaView(p: FolderViewProps) {
       icon={cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : <IconMusic width={inArea ? 36 : 28} height={inArea ? 36 : 28} />}
       caption={inArea ? 'Álbum' : 'Canciones'}
       title={inArea ? (chosen?.name ?? 'Álbum') : p.folder.name}
-      subtitle={inArea ? (chosen ? albumTag(chosen.songIds.length) : 'Cargando…') : `${pool.length} ${pool.length === 1 ? 'canción' : 'canciones'} · ${recorded} con audio`}
+      subtitle={inArea ? (chosen ? albumTag(chosen.songIds.length) : 'Cargando…') : `${songs.length} ${songs.length === 1 ? 'canción' : 'canciones'} · ${recorded} con audio`}
       back={inArea ? { label: p.folder.name, run: () => p.onOpenItem(null) } : undefined}
       cover={inArea}
       detail={chosen && chosen.description !== '' ? <AlbumDescription text={chosen.description} /> : undefined}

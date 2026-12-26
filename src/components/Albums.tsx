@@ -176,12 +176,11 @@ function AlbumDialog({
           }}
         />
         {preview ? (
-          <div className="flex flex-col gap-2">
-            <button type="button" className="alb-hero" aria-label="Ver la foto en grande" onClick={() => setZoom(true)}>
-              <img className="alb-hero-bg" src={preview} alt="" aria-hidden="true" />
-              <img className="alb-hero-img" src={preview} alt="" />
+          <div className="flex items-center gap-4">
+            <button type="button" className="alb-cover h-32 w-32 flex-none cursor-zoom-in" aria-label="Ver la foto en grande" onClick={() => setZoom(true)}>
+              <img src={preview} alt="" />
             </button>
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 flex-col items-start gap-1">
               <button type="button" className={quietButton} disabled={busy} onClick={() => file.current?.click()}>
                 Cambiar foto
               </button>
@@ -192,7 +191,7 @@ function AlbumDialog({
           </div>
         ) : (
           <div className="flex items-center gap-4">
-            <div className="alb-cover h-24 w-24 flex-none" aria-hidden="true">
+            <div className="alb-cover h-32 w-32 flex-none" aria-hidden="true">
               <IconMusic width={30} height={30} />
             </div>
             <button type="button" className={quietButton} disabled={busy} onClick={() => file.current?.click()}>
