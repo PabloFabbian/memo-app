@@ -107,6 +107,57 @@ export function useSongPlayer(src: string, seconds: number | null): SongPlayerSt
   return { audioProps, playing, started, failed, current, total, toggle, seek };
 }
 
+export interface QuickPlayer {
+  audioProps: AudioHTMLAttributes<HTMLAudioElement> & { ref: RefObject<HTMLAudioElement | null> };
+  activeId: number | null;
+  playing: boolean;
+  failed: boolean;
+  toggle: (id: number, src: string) => void;
+}
+
+export function useQuickPlayer(): QuickPlayer {
+  const ref = useRef<HTMLAudioElement>(null);
+  const [activeId, setActiveId] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const toggle = (id: number, src: string) => {
+    const audio = ref.current;
+    if (!audio) return;
+    if (id === activeId && !audio.paused) {
+      audio.pause();
+      return;
+    }
+    setFailed(false);
+    if (id !== activeId) {
+      audio.src = src;
+      setActiveId(id);
+    }
+    audio.play().catch(() => {
+      if (ref.current?.paused) setPlaying(false);
+    });
+  };
+
+  const audioProps = {
+    ref,
+    preload: 'none' as const,
+    onPlay: () => {
+      const audio = ref.current;
+      if (sounding && sounding !== audio) sounding.pause();
+      sounding = audio;
+      setPlaying(true);
+    },
+    onPause: () => setPlaying(false),
+    onEnded: () => setPlaying(false),
+    onError: () => {
+      setPlaying(false);
+      setFailed(true);
+    },
+  };
+
+  return { audioProps, activeId, playing, failed, toggle };
+}
+
 export function PlayButton({ player, seconds, label: name }: { player: SongPlayerState; seconds: number | null; label?: string }) {
   const base = player.playing ? 'Pausar audio' : 'Reproducir audio';
   const label = name ? `${base}: ${name}` : base;

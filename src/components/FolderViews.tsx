@@ -16,7 +16,7 @@ import { normalize } from '@/lib/text';
 import { CONSULTA_TITLE_MAX } from '@/lib/consultas';
 import { dayKey, eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
 import type { FolderDto, GcalDto, GcalEventDto, NoteDto } from '@/lib/types';
-import { AlbumStrip, useAlbumEditor, useAlbums } from './Albums';
+import { AlbumStrip, useAlbumEditor, useAlbums, type AlbumTrack } from './Albums';
 import { BarrasPanel } from './Barras';
 import { DateTile } from './DateTile';
 import { EventDialog } from './EventDialog';
@@ -916,6 +916,16 @@ export function MusicaView(p: FolderViewProps) {
   const chosen = albums?.find((a) => a.id === albumId) ?? null;
   const albumSongs = useMemo(() => songs.map((s) => ({ id: s.note.id, title: s.title })), [songs]);
   const editor = useAlbumEditor({ albums, songs: albumSongs, complete: !p.hasMore, online: p.online, onChange: setAlbums, onEditing: setAlbumDialog, onToast: p.onToast });
+  const tracks = useMemo(
+    () =>
+      new Map<number, AlbumTrack>(
+        songs.map((s) => {
+          const first = s.note.audios[0];
+          return [s.note.id, { title: s.title, src: first ? audioUrl(s.note.id, first.id, s.note.updatedAt) : null }] as const;
+        }),
+      ),
+    [songs],
+  );
   const albumNames = useMemo(() => new Map((albums ?? []).flatMap((a) => a.songIds.map((id) => [id, a.name] as const))), [albums]);
   const needle = normalize(query.trim());
   const pool = useMemo(
@@ -1254,7 +1264,7 @@ export function MusicaView(p: FolderViewProps) {
         )
       }
     >
-      {!inArea && <AlbumStrip albums={albums} online={p.online} onOpen={p.onOpenItem} onNew={() => editor.edit(null)} />}
+      {!inArea && <AlbumStrip albums={albums} tracks={tracks} online={p.online} onOpen={p.onOpenItem} onNew={() => editor.edit(null)} />}
       <div className="@container">
         <div
           className={`grid items-start gap-5 ${barrasOn ? '@4xl:grid-cols-[minmax(0,1fr)_320px]' : ''}`}

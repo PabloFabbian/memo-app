@@ -6,7 +6,13 @@ import * as api from '@/lib/client/api';
 import { prepareImage } from '@/lib/client/image';
 import { normalize } from '@/lib/text';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
-import { IconMusic, IconPlus } from './icons';
+import { IconMusic, IconPause, IconPlay, IconPlus } from './icons';
+import { useQuickPlayer } from './SongPlayer';
+
+export interface AlbumTrack {
+  title: string;
+  src: string | null;
+}
 
 export interface AlbumSong {
   id: number;
@@ -23,6 +29,7 @@ interface AlbumInput {
 }
 
 const FIRST_ROWS = 6;
+const TRACKS_SHOWN = 12;
 
 export function useAlbums(stamp: number, online: boolean): { albums: AlbumDto[] | null; setAlbums: (next: AlbumDto[]) => void } {
   const [albums, setList] = useState<AlbumDto[] | null>(null);
@@ -292,8 +299,9 @@ export function useAlbumEditor({
   };
 }
 
-export function AlbumStrip({ albums, online, onOpen, onNew }: { albums: AlbumDto[] | null; online: boolean; onOpen: (id: number) => void; onNew: () => void }) {
+export function AlbumStrip({ albums, tracks, online, onOpen, onNew }: { albums: AlbumDto[] | null; tracks: ReadonlyMap<number, AlbumTrack>; online: boolean; onOpen: (id: number) => void; onNew: () => void }) {
   const uid = useId();
+  const player = useQuickPlayer();
   const [all, setAll] = useState(false);
 
   if (albums === null) return null;
@@ -323,9 +331,14 @@ export function AlbumStrip({ albums, online, onOpen, onNew }: { albums: AlbumDto
           Crear un álbum o EP
         </button>
       ) : (
-        <ul aria-label="Álbumes" className="m-0 grid list-none grid-cols-3 gap-2 p-0 md:gap-4">
+        <ul aria-label="Álbumes" className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-2 p-0 md:gap-4">
           {shown.map((a) => {
             const cover = albumCover(a);
+            const listed = a.songIds.flatMap((id) => {
+              const track = tracks.get(id);
+              return track ? [{ id, ...track }] : [];
+            });
+            const extra = listed.length - TRACKS_SHOWN;
             return (
               <li key={a.id} className="alb">
                 <button type="button" className="alb-card" onClick={() => onOpen(a.id)}>
@@ -336,10 +349,47 @@ export function AlbumStrip({ albums, online, onOpen, onNew }: { albums: AlbumDto
                     {a.description !== '' && <span className="alb-desc text-[13px] leading-snug text-muted">{a.description}</span>}
                   </span>
                 </button>
+                {listed.length > 0 && (
+                  <ul aria-label={`Canciones de ${a.name}`} className="alb-tracks">
+                    {listed.slice(0, TRACKS_SHOWN).map((t) => {
+                      const on = player.activeId === t.id && player.playing;
+                      return (
+                        <li key={t.id} className="min-w-0 max-w-full">
+                          <button
+                            type="button"
+                            className="trk"
+                            aria-pressed={on}
+                            disabled={t.src === null}
+                            title={t.src === null ? `${t.title} · sin audio` : undefined}
+                            aria-label={t.src === null ? `${t.title}, sin audio` : `${on ? 'Pausar' : 'Reproducir'}: ${t.title}`}
+                            onClick={() => t.src !== null && player.toggle(t.id, t.src)}
+                          >
+                            {t.src !== null && (on ? <IconPause width={14} height={14} /> : <IconPlay width={14} height={14} />)}
+                            <span>{t.title}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                    {extra > 0 && (
+                      <li className="min-w-0 max-w-full">
+                        <button type="button" className="trk trk-more" onClick={() => onOpen(a.id)}>
+                          <span>+{extra} más</span>
+                        </button>
+                      </li>
+                    )}
+                  </ul>
+                )}
               </li>
             );
           })}
         </ul>
+      )}
+
+      <audio {...player.audioProps} />
+      {player.failed && (
+        <p role="alert" className="m-0 text-[13px] font-medium" style={{ color: 'var(--danger)' }}>
+          No se pudo reproducir este audio.
+        </p>
       )}
 
       {albums.length > FIRST_ROWS && (
