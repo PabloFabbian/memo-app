@@ -1,24 +1,9 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
-const BLOCK = 'input, textarea, select, audio, video, dialog, [data-noswipe], .swipe, .dial';
-const MIN = 90;
-const EDGE = 28;
-const MAX_MS = 700;
+const MIN = 40;
+const MAX_MS = 800;
 
 type Side = 'next' | 'prev';
-
-function scrollsSideways(el: Element | null, root: Element): boolean {
-  for (let node = el; node && node !== root; node = node.parentElement) {
-    if (node.scrollWidth > node.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(node).overflowX)) return true;
-  }
-  return false;
-}
-
-function ownedBySongs(target: Element | null, side: Side): boolean {
-  const zone = target?.closest<HTMLElement>('[data-songswipe]');
-  if (!zone) return false;
-  return zone.getAttribute(side === 'next' ? 'data-can-next' : 'data-can-prev') !== 'false';
-}
 
 export function useSectionSwipe(ref: RefObject<HTMLElement | null>, enabled: boolean, onSwipe: (side: Side) => void) {
   const handler = useRef(onSwipe);
@@ -26,22 +11,13 @@ export function useSectionSwipe(ref: RefObject<HTMLElement | null>, enabled: boo
   useEffect(() => {
     const root = ref.current;
     if (!root || !enabled) return;
-    let from: { x: number; y: number; at: number; target: Element | null } | null = null;
+    let from: { x: number; y: number; at: number } | null = null;
     const down = (e: TouchEvent) => {
       const t = e.touches[0];
-      const target = e.target instanceof Element ? e.target : null;
-      const blocked =
-        e.touches.length !== 1 ||
-        !t ||
-        t.clientX < EDGE ||
-        t.clientX > window.innerWidth - EDGE ||
-        (target !== null && (target.closest(BLOCK) !== null || scrollsSideways(target, root))) ||
-        document.body.classList.contains('dragging') ||
-        document.querySelector('dialog[open]') !== null;
-      from = blocked || !t ? null : { x: t.clientX, y: t.clientY, at: e.timeStamp, target };
+      from = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY, at: e.timeStamp } : null;
     };
     const move = (e: TouchEvent) => {
-      if (e.touches.length > 1 || document.body.classList.contains('dragging')) from = null;
+      if (e.touches.length > 1) from = null;
     };
     const up = (e: TouchEvent) => {
       const start = from;
@@ -50,10 +26,8 @@ export function useSectionSwipe(ref: RefObject<HTMLElement | null>, enabled: boo
       if (!start || !t) return;
       const dx = t.clientX - start.x;
       const dy = t.clientY - start.y;
-      if (Math.abs(dx) < MIN || Math.abs(dx) < Math.abs(dy) * 2 || e.timeStamp - start.at > MAX_MS) return;
-      const side: Side = dx < 0 ? 'next' : 'prev';
-      if (ownedBySongs(start.target, side)) return;
-      handler.current(side);
+      if (Math.abs(dx) < MIN || Math.abs(dx) < Math.abs(dy) * 1.5 || e.timeStamp - start.at > MAX_MS) return;
+      handler.current(dx < 0 ? 'next' : 'prev');
     };
     const cancel = () => {
       from = null;

@@ -1491,10 +1491,15 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     if (pressTimer.current) clearTimeout(pressTimer.current);
     pressTimer.current = null;
   };
+  const pressOrigin = useRef({ x: 0, y: 0 });
   const pressProps = (slot: 0 | 1, run: () => void) => ({
+    onPointerMove: (e: React.PointerEvent) => {
+      if (pressTimer.current && Math.hypot(e.clientX - pressOrigin.current.x, e.clientY - pressOrigin.current.y) > 10) clearPress();
+    },
     onPointerDown: (e: React.PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       pressFired.current = false;
+      pressOrigin.current = { x: e.clientX, y: e.clientY };
       clearPress();
       pressTimer.current = setTimeout(() => {
         pressTimer.current = null;
@@ -1531,7 +1536,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     if (to === 1) openHome();
     else goTab(to === 0 ? 0 : 1);
   };
-  useSectionSwipe(mainRef, !desktop && tabIndex >= 0 && view.item === null, stepSection);
+  const tabbarRef = useRef<HTMLElement>(null);
+  useSectionSwipe(tabbarRef, !desktop && tabIndex >= 0, stepSection);
   const lastTab = useRef(tabIndex);
   useLayoutEffect(() => {
     const before = lastTab.current;
@@ -1908,7 +1914,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
             )}
 
             <div data-static className="pointer-events-none absolute inset-x-0 bottom-0 z-40 px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden">
-              <nav aria-label="Secciones" className="tabbar pointer-events-auto" data-on={tabIndex >= 0 || undefined} style={{ ['--i' as string]: Math.max(tabIndex, 0) }}>
+              <nav ref={tabbarRef} aria-label="Secciones" className="tabbar pointer-events-auto" data-on={tabIndex >= 0 || undefined} style={{ ['--i' as string]: Math.max(tabIndex, 0) }}>
                 {navTabs.flatMap((t, i) => {
                   const folder = t === SEARCH_TAB ? null : navFolders.find((f) => tabToken(f) === t);
                   const slot = i as 0 | 1;

@@ -1068,13 +1068,6 @@ export function MusicaView(p: FolderViewProps) {
     requestAnimationFrame(() => detail.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   };
 
-  const canGo = (direction: SwipeDirection) =>
-    neighbour(
-      visible.map((s) => ({ id: s.note.id })),
-      active?.note.id ?? null,
-      direction,
-    ) !== null;
-  const songZone = { 'data-songswipe': '', 'data-can-prev': canGo('prev'), 'data-can-next': canGo('next') };
   const go = (direction: SwipeDirection) => {
     const target = neighbour(
       visible.map((s) => ({ id: s.note.id })),
@@ -1300,7 +1293,7 @@ export function MusicaView(p: FolderViewProps) {
             className={`grid min-w-0 items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)] ${barrasOn ? '@4xl:grid-cols-[240px_minmax(0,1fr)]' : ''}`}
           >
             {songs.length > 0 && (
-              <div className="flex items-stretch gap-2 lg:hidden" {...songZone} {...swipe}>
+              <div className="flex items-stretch gap-2 lg:hidden" {...swipe}>
                 <button
                   type="button"
                   className="btn-line w-11 flex-none px-0"
@@ -1376,7 +1369,7 @@ export function MusicaView(p: FolderViewProps) {
             </nav>
 
             {active ? (
-              <div ref={detail} className="min-w-0 pointer-coarse:touch-pan-y pointer-coarse:touch-pinch-zoom" {...songZone} {...swipe}>
+              <div ref={detail} className="min-w-0 pointer-coarse:touch-pan-y pointer-coarse:touch-pinch-zoom" {...swipe}>
                 <SongDetail key={active.note.id} song={active} online={p.online} enter={enter} albums={albums ?? []} hideAlbum={inArea} onEdit={() => p.onEdit(active.note)} onRate={(rating) => p.onPatch(active.note, { song: { ...active.fields, rating } })} onToast={(message) => p.onToast(message)} />
               </div>
             ) : (
