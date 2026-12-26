@@ -21,7 +21,7 @@ import { BarrasPanel } from './Barras';
 import { DateTile } from './DateTile';
 import { EventDialog } from './EventDialog';
 import { HistorialSection, useHistorial, type Historial } from './HistorialClinico';
-import { IconBack, IconBriefcase, IconCheck, IconChevron, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconShare, IconUpload } from './icons';
+import { IconBack, IconBriefcase, IconCheck, IconChevron, IconHandle, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconShare, IconUpload } from './icons';
 import { NoteLinks } from './LinkedNotes';
 import { Inline, Rich } from './Rich';
 import { PlayBar, PlayButton, takePlay, useSongPlayer } from './SongPlayer';
@@ -1132,7 +1132,7 @@ export function MusicaView(p: FolderViewProps) {
 
   const rows = (after: () => void) => (
     <>
-      {visible.map((s, i) => {
+      {visible.map((s) => {
         const on = s.note.id === active?.note.id;
         const hit = needle ? lyricHit(s, needle) : null;
         const lifted = hold?.id === s.note.id;
@@ -1195,29 +1195,13 @@ export function MusicaView(p: FolderViewProps) {
                 </span>
               </button>
               {arranging && (
-                <span className="flex flex-none flex-col justify-center">
-                  <button
-                    type="button"
-                    className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface disabled:opacity-30"
-                    aria-label={`Subir ${s.title}`}
-                    disabled={i === 0}
-                    onClick={() => move(s.note.id, -1)}
-                  >
-                    <IconChevron
-                      className="-rotate-90"
-                      width={16}
-                      height={16}
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface disabled:opacity-30"
-                    aria-label={`Bajar ${s.title}`}
-                    disabled={i === visible.length - 1}
-                    onClick={() => move(s.note.id, 1)}
-                  >
-                    <IconChevron className="rotate-90" width={16} height={16} />
-                  </button>
+                <span
+                  aria-hidden="true"
+                  title="Mantené y arrastrá para reordenar"
+                  className="flex w-8 flex-none cursor-grab items-center justify-center rounded-[var(--rc)] text-muted select-none hover:text-fg [-webkit-touch-callout:none]"
+                  onPointerDown={(e) => begin(e, s.note.id, s.title)}
+                >
+                  <IconHandle width={18} height={18} />
                 </span>
               )}
             </div>

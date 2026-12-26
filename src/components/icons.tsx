@@ -13,6 +13,11 @@ export const IconMenu = (p: SVGProps<SVGSVGElement>) => (
     <path d="M4 7h16M4 12h16M4 17h10" />
   </Svg>
 );
+export const IconHandle = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M7 9h10M7 12h10M7 15h10" />
+  </Svg>
+);
 export const IconSearch = (p: SVGProps<SVGSVGElement>) => (
   <Svg {...p}>
     <circle cx="11" cy="11" r="6.5" />
