@@ -8,10 +8,10 @@ export const SEMANA_NAME_MAX = 20;
 export const SEMANA_COLORS = ['#7BAF1E', '#E8833A', '#7E5BEF', '#12A38F', '#1FA7D8', '#EE5A47', '#DB4F96', '#E0A100', '#4F6D8F', '#6B7280'] as const;
 
 export const SEMANA_BANDS = [
-  { name: 'Mañana', from: 9, to: 14 },
-  { name: 'Tarde', from: 14, to: 17 },
-  { name: 'Noche', from: 17, to: 21 },
-  { name: 'Cierre', from: 21, to: 24 },
+  { name: 'Mañana', from: 9, to: 12 },
+  { name: 'Tarde', from: 12, to: 16 },
+  { name: 'Noche', from: 16, to: 20 },
+  { name: 'Cierre', from: 20, to: 24 },
 ] as const;
 
 export const SEMANA_BAND_COUNT = SEMANA_BANDS.length;

@@ -31,9 +31,9 @@ describe('weekly sheet model', () => {
 
   it('adds hours per activity and per day', () => {
     const grid = ['aab.', '.a..', ...Array.from({ length: 5 }, () => '....')];
-    expect(activityHours(grid, 'a')).toBe(5 + 3 + 3);
-    expect(dayHours(grid[0])).toBe(12);
-    expect(plannedHours(grid)).toBe(12 + 3);
+    expect(activityHours(grid, 'a')).toBe(3 + 4 + 4);
+    expect(dayHours(grid[0])).toBe(3 + 4 + 4);
+    expect(plannedHours(grid)).toBe(3 + 4 + 4 + 4);
   });
 
   it('clears the cells of a removed activity', () => {
@@ -60,9 +60,11 @@ describe('weekly sheet model', () => {
   it('reads the weekday and the band in Buenos Aires time', () => {
     const sunday = new Date('2026-12-27T15:00:00.000Z');
     expect(weekdayIndex(sunday)).toBe(6);
-    expect(bandAt(sunday)).toBe(0);
+    expect(bandAt(sunday)).toBe(1);
+    expect(bandAt(new Date('2026-12-27T14:59:00.000Z'))).toBe(0);
     expect(bandAt(new Date('2026-12-27T18:30:00.000Z'))).toBe(1);
-    expect(bandAt(new Date('2026-12-27T21:00:00.000Z'))).toBe(2);
+    expect(bandAt(new Date('2026-12-27T19:00:00.000Z'))).toBe(2);
+    expect(bandAt(new Date('2026-12-27T23:00:00.000Z'))).toBe(3);
     expect(bandAt(new Date('2026-12-28T00:30:00.000Z'))).toBe(3);
     expect(bandAt(new Date('2026-12-27T10:00:00.000Z'))).toBeNull();
     expect(weekdayIndex(new Date('2026-12-28T03:30:00.000Z'))).toBe(0);

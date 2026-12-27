@@ -29,8 +29,8 @@ describe('public week', () => {
 
   it('adds the free hours of each day', () => {
     const week = publicWeek(sheet(), { names: false, title: '' });
-    expect(week.freeHours[0]).toBe(3);
-    expect(week.freeHours[1]).toBe(5 + 4 + 3);
+    expect(week.freeHours[0]).toBe(4);
+    expect(week.freeHours[1]).toBe(3 + 4 + 4);
     expect(week.freeHours[6]).toBe(15);
   });
 
