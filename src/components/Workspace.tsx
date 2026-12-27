@@ -36,6 +36,7 @@ import { useSectionSwipe } from './useSectionSwipe';
 import { LinksView } from './LinksView';
 import { LockedScreen } from './LockedScreen';
 import { GastosView } from './GastosView';
+import { SemanaView } from './SemanaView';
 import { ProyectosView } from './ProyectosView';
 import { RedesView } from './RedesView';
 import { EventosView, folderPath, FrasesView, PsicologaView } from './SectionViews';
@@ -1702,6 +1703,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                   onUnfiled={openUnfiled}
                   onFolder={openFolder}
                   onKey={openKey}
+                  onOpenSemana={() => openKey('semana')}
                   onNewFolder={sidebarProps.onNewFolder}
                   onTheme={sidebarProps.onTheme}
                   onLockAll={lockEverything}
@@ -1748,6 +1750,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                   now,
                   fade: navigated,
                   online,
+                  semana: home?.semana,
                   loading: status === 'loading',
                   hasMore: next !== null,
                   loadingMore,
@@ -1802,6 +1805,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                     return <ProyectosView {...props} />;
                   case 'gastos':
                     return <GastosView {...props} />;
+                  case 'semana':
+                    return <SemanaView {...props} />;
                   default:
                     return <MedicoView {...props} />;
                 }

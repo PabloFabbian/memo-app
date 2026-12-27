@@ -7,6 +7,7 @@ import type { BoardDto, TileInput } from '../boards';
 import type { ConsultaDto, ConsultaEventDto } from '../consultas';
 import type { ExpenseInput, GastosDto } from '../gastos';
 import type { HabitDto, HabitMode } from '../habit';
+import type { SemanaActivity, SemanaDto } from '../semana';
 import type { ReminderDto } from '../reminders';
 import type { BriefDto, BriefJobDto, DocBrief, DocDto, DocPatch, DocSummary, PromptTemplateDto } from '../proyectos';
 import type { EventEdit } from '../events';
@@ -335,6 +336,9 @@ export const addExpense = (input: Partial<ExpenseInput>) => request<GastosDto>('
 export const saveExpense = (id: number, input: Partial<ExpenseInput> & { paid?: boolean }) => request<GastosDto>(`/api/gastos/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
 export const removeExpense = (id: number) => request<GastosDto>(`/api/gastos/${id}`, { method: 'DELETE' });
 export const saveIncome = (income: number | null) => request<GastosDto>('/api/gastos/income', { method: 'PUT', body: JSON.stringify({ income }) });
+
+export const getSemana = () => request<SemanaDto>('/api/semana');
+export const saveSemana = (input: { grid?: string[]; activities?: SemanaActivity[] }) => request<SemanaDto>('/api/semana', { method: 'PUT', body: JSON.stringify(input) });
 
 export const getBoard = (folderId: number) => request<BoardDto>(`/api/boards?folder=${folderId}`);
 export const addBoardSection = (folderId: number, name: string) => request<BoardDto>('/api/boards/sections', { method: 'POST', body: JSON.stringify({ folderId, name }) });

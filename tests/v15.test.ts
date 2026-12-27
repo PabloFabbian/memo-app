@@ -271,7 +271,7 @@ describe('Redes folders and notes (pglite)', () => {
 
   it('puts the root right before Proyectos at the end of the built-in sections', () => {
     const roots = folders.filter((f) => f.parentId === null).sort((a, b) => a.position - b.position);
-    expect(roots.slice(-3).map((f) => f.key)).toEqual(['redes', 'proyectos', 'gastos']);
+    expect(roots.slice(-4, -1).map((f) => f.key)).toEqual(['redes', 'proyectos', 'gastos']);
   });
 
   it('files a tagged idea in its platform without turning it into a task', async () => {
@@ -496,7 +496,7 @@ describe('upgrade of an existing database (pglite)', () => {
     expect(kids.map((f) => f.key).sort()).toEqual(['redes.identidad', 'redes.instagram', 'redes.linkedin', 'redes.mejorar', 'redes.portfolio', 'redes.referentes', 'redes.seguimiento']);
     expect(kids.every((f) => f.color === '#B24FD9')).toBe(true);
     const topLevel = folders.filter((f) => f.parentId === null).sort((a, b) => a.position - b.position || a.id - b.id);
-    expect(topLevel.slice(-3).map((f) => f.key)).toEqual(['redes', 'proyectos', 'gastos']);
+    expect(topLevel.slice(-4, -1).map((f) => f.key)).toEqual(['redes', 'proyectos', 'gastos']);
 
     expect(await repo.listMetrics(none)).toEqual([]);
     const list = await repo.addMetric({ platform: 'portfolio', value: 7, unlocked: none }, new Date('2026-12-02T10:00:00-03:00'));

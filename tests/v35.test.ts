@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { Brand } from '@/components/Brand';
 import { GET as manifestRoute } from '@/app/manifest.webmanifest/route';
 
-const manifest = async (theme = '') => (await manifestRoute(new Request(`http://localhost/manifest.webmanifest${theme ? `?t=${theme}` : ''}`)).json()) as { share_target?: { action?: string; method?: string; enctype?: string; params?: unknown }; icons?: { sizes: string; src: string }[]; theme_color?: string; background_color?: string };
+const manifest = async (theme = '') => (await (await manifestRoute(new Request(`http://localhost/manifest.webmanifest${theme ? `?t=${theme}` : ''}`))).json()) as { share_target?: { action?: string; method?: string; enctype?: string; params?: unknown }; icons?: { sizes: string; src: string }[]; theme_color?: string; background_color?: string };
 import { EMPTY_VIEW, HOME_VIEW, pageTitle } from '@/lib/view';
 
 function pngSize(path: string) {

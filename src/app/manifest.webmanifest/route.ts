@@ -1,9 +1,19 @@
 import { APP_NAME } from '@/lib/config';
+import { loadFolders } from '@/lib/repo';
 import { DEFAULT_THEME, isTheme, themeById } from '@/lib/themes';
 
 export const dynamic = 'force-dynamic';
 
-export function GET(request: Request) {
+async function semanaShortcuts() {
+  try {
+    const folder = (await loadFolders()).find((f) => f.key === 'semana');
+    return folder ? [{ name: folder.name, short_name: folder.name, url: `/?f=${folder.id}`, icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }] }] : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function GET(request: Request) {
   const asked = new URL(request.url).searchParams.get('t');
   const theme = themeById(isTheme(asked) ? asked : DEFAULT_THEME);
   const manifest = {
@@ -16,6 +26,7 @@ export function GET(request: Request) {
     background_color: theme.bg,
     theme_color: theme.bg,
     lang: 'es',
+    shortcuts: await semanaShortcuts(),
     share_target: {
       action: '/share-target',
       method: 'POST',

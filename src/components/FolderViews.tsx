@@ -15,6 +15,7 @@ import { chordCells, chordRows, neighbour, songOfNote, songTitle, sortSongs, swi
 import { normalize } from '@/lib/text';
 import { CONSULTA_TITLE_MAX } from '@/lib/consultas';
 import { dayKey, eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
+import type { SemanaDto } from '@/lib/semana';
 import type { FolderDto, GcalDto, GcalEventDto, NoteDto } from '@/lib/types';
 import { AlbumDescription, AlbumStrip, useAlbumEditor, useAlbums, type AlbumTrack } from './Albums';
 import { BarrasPanel } from './Barras';
@@ -33,7 +34,7 @@ import { Rating } from './Rating';
 import { SongPicker } from './SongPicker';
 import { SwipeRow } from './SwipeRow';
 
-export type FolderKind = 'links' | 'musica' | 'medico' | 'frases' | 'psicologa' | 'eventos' | 'redes' | 'proyectos' | 'gastos';
+export type FolderKind = 'links' | 'musica' | 'medico' | 'frases' | 'psicologa' | 'eventos' | 'redes' | 'proyectos' | 'gastos' | 'semana';
 
 function underProyectos(folder: FolderDto, folders: FolderDto[]): boolean {
   let cursor: FolderDto | undefined = folder;
@@ -59,6 +60,7 @@ export function folderKind(folder: FolderDto | null | undefined, folders: Folder
   if (key === 'redes' || key.startsWith('redes.')) return 'redes';
   if (key === 'proyectos') return 'proyectos';
   if (key === 'gastos') return 'gastos';
+  if (key === 'semana') return 'semana';
   return null;
 }
 
@@ -78,6 +80,7 @@ export interface FolderViewProps {
   now: Date;
   fade: boolean;
   online: boolean;
+  semana?: SemanaDto;
   loading: boolean;
   hasMore: boolean;
   loadingMore: boolean;

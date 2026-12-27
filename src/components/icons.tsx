@@ -67,6 +67,12 @@ export const IconCalendar = (p: SVGProps<SVGSVGElement>) => (
     <path d="M4 10h16M9 3v4M15 3v4" />
   </Svg>
 );
+export const IconWeek = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <rect x="4" y="4" width="16" height="16" rx="2" />
+    <path d="M9.3 4v16M14.7 4v16M4 12h16" />
+  </Svg>
+);
 export const IconClock = (p: SVGProps<SVGSVGElement>) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="8" />

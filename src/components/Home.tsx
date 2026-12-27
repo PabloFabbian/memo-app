@@ -12,6 +12,7 @@ import { IconCloudOff, IconLock, IconLogout, IconPalette, IconPlus } from './ico
 import { OfflineDialog } from './OfflineDialog';
 import { markRecapSeen, RecapCard } from './RecapCard';
 import { ResumenDialog } from './ResumenDialog';
+import { SemanaCard } from './SemanaCard';
 
 export interface HomeProps {
   desktop: boolean;
@@ -41,6 +42,7 @@ export interface HomeProps {
   onNewFolder: () => void;
   onTheme: () => void;
   habit?: ReactNode;
+  onOpenSemana: () => void;
   onLockAll: () => void;
   onLogout: () => void;
 }
@@ -95,6 +97,8 @@ export function Home(p: HomeProps) {
     />
   );
 
+  const semanaCard = p.home?.semana && p.folders.some((f) => f.key === 'semana') ? <SemanaCard semana={p.home.semana} now={p.now} className="mt-5" onOpen={p.onOpenSemana} /> : null;
+
   if (!p.desktop) {
     return (
       <>
@@ -104,6 +108,7 @@ export function Home(p: HomeProps) {
             {showHero ? <div className="pb-5">{hero('text-[26px] leading-tight')}</div> : null}
             {recapCard}
             {goalSection}
+            {semanaCard}
             <div className="mt-5 flex flex-col border-t border-line pt-3">
               <button type="button" className={secondary} onClick={p.onNewFolder}>
                 <IconPlus width={18} height={18} />
@@ -147,6 +152,7 @@ export function Home(p: HomeProps) {
         {showHero ? <div className="pb-7">{hero('text-[32px] leading-tight')}</div> : null}
         {recapCard}
         {goalSection}
+        {semanaCard && <div className="max-w-xl">{semanaCard}</div>}
         <button type="button" className={`${secondary} mt-6 w-auto text-muted`} onClick={() => setOffline(true)}>
           <IconCloudOff width={18} height={18} />
           Sin conexión

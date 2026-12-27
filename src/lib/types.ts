@@ -1,5 +1,6 @@
 import type { NoteAudio } from './audios';
 import type { HabitDto } from './habit';
+import type { SemanaDto } from './semana';
 import type { LinkPreview } from './linkmeta';
 import type { MetricPoint } from './redes';
 import type { SongFields } from './song';
@@ -123,6 +124,7 @@ export interface HomeDto {
   lists: HomeList[];
   today: TodayDto;
   habit?: HabitDto | null;
+  semana?: SemanaDto;
 }
 
 export interface ImportBatchDto {

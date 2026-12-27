@@ -388,4 +388,10 @@ export const MIGRATIONS: string[][] = [
      FROM folders p WHERE p.key = 'psicologa'
      ON CONFLICT (key) DO NOTHING`,
   ],
+  [
+    `INSERT INTO folders (parent_id, key, name, color, position)
+     SELECT NULL, 'semana', 'Semana', '#4F6D8F', COALESCE((SELECT MAX(position) FROM folders WHERE parent_id IS NULL), 0) + 1
+     WHERE EXISTS (SELECT 1 FROM settings WHERE key = 'seeded')
+     ON CONFLICT (key) DO NOTHING`,
+  ],
 ];

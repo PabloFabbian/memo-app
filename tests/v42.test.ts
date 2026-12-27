@@ -14,7 +14,7 @@ describe('Procesos dentro de Psicóloga', () => {
   });
 
   it('el destino de compartir recibe título, texto y url', async () => {
-    const manifest = (await manifestRoute(new Request('http://localhost/manifest.webmanifest')).json()) as { share_target: { params: Record<string, unknown> } };
+    const manifest = (await (await manifestRoute(new Request('http://localhost/manifest.webmanifest'))).json()) as { share_target: { params: Record<string, unknown> } };
     expect(manifest.share_target.params).toMatchObject({ title: 'title', text: 'text', url: 'url' });
   });
 

@@ -79,7 +79,7 @@ describe('appending a drawn chord', () => {
 import { GET as manifestRoute } from '@/app/manifest.webmanifest/route';
 
 describe('manifest colors follow the theme', () => {
-  const read = async (query: string) => (await manifestRoute(new Request(`http://localhost/manifest.webmanifest${query}`)).json()) as { theme_color: string; background_color: string };
+  const read = async (query: string) => (await (await manifestRoute(new Request(`http://localhost/manifest.webmanifest${query}`))).json()) as { theme_color: string; background_color: string };
 
   it('uses the asked theme background for the system bars', async () => {
     const dark = await read('?t=ciruela');
