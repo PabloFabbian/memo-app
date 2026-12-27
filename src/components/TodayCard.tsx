@@ -60,10 +60,10 @@ export function TodayCard(p: TodayCardProps) {
       <div className="flex items-start justify-between gap-4">
         <h2 id="today-title" className="flex flex-wrap items-baseline gap-x-2.5 text-[22px] leading-tight font-bold tracking-tight md:text-[30px]">
           <span>Hoy</span>
-          <span aria-hidden="true" className="font-normal hm">
+          <span aria-hidden="true" className="hidden font-normal hm md:inline">
             |
           </span>
-          <span className="ink">{p.date}</span>
+          <span className="ink basis-full md:basis-auto">{p.date}</span>
         </h2>
         {p.total > 0 &&
           (complete ? (
@@ -129,9 +129,9 @@ export function TodayCard(p: TodayCardProps) {
 
       {p.children}
 
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         {p.habit ?? <span />}
-        <span className="flex items-center gap-4">
+        <span className="ml-auto flex items-center gap-4 whitespace-nowrap">
           <button type="button" className="py-1 text-[13px] hm underline underline-offset-2" onClick={p.onAll}>
             Ver todos
           </button>

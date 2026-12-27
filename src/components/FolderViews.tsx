@@ -423,7 +423,7 @@ function DateRow({ note, now, color, place, source, history }: { note: NoteDto; 
 function ConsultTick({ note, h, online }: { note: NoteDto; h: Historial; online: boolean }) {
   const on = h.pending.has(note.id);
   return (
-    <button type="button" role="checkbox" aria-checked={on} aria-label={`Consultada: ${stripMarks(firstLine(note.body))}`} className="cb relative mt-0.5 after:absolute after:-inset-2.5 after:content-['']" disabled={!online || on} onClick={() => void h.consult(note)}>
+    <button type="button" role="checkbox" aria-checked={on} aria-label={`Consultada: ${stripMarks(firstLine(note.body))}`} className="cb relative after:absolute after:-inset-2.5 after:content-['']" disabled={!online || on} onClick={() => void h.consult(note)}>
       {on && <IconCheck width={14} height={14} strokeWidth={3} />}
     </button>
   );

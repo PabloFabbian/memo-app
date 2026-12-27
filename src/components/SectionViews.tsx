@@ -488,7 +488,7 @@ export function PsicologaView(p: FolderViewProps) {
 
   const itemRow = (n: NoteDto) => (
     <SwipeRow key={n.clientId} note={n} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
-      <div className="flex items-center gap-3.5 py-3">
+      <div className="flex items-start gap-3.5 py-3">
         <button
           type="button"
           role="checkbox"
@@ -501,9 +501,9 @@ export function PsicologaView(p: FolderViewProps) {
         >
           {n.done && <IconCheck width={14} height={14} />}
         </button>
-        <button type="button" onClick={() => p.onOpenItem(n.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <button type="button" onClick={() => p.onOpenItem(n.id)} className="flex min-w-0 flex-1 items-start gap-3 text-left">
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className={`text-[16px] leading-snug break-words ${n.done ? 'text-muted' : ''}`}>
+            <span className={`text-[16px] leading-6 break-words ${n.done ? 'text-muted' : ''}`}>
               <Inline text={firstLine(n.body)} />
             </span>
             {(counts[n.id] ?? 0) > 0 && (
@@ -512,7 +512,7 @@ export function PsicologaView(p: FolderViewProps) {
               </span>
             )}
           </span>
-          <IconChevron width={16} height={16} className="flex-none text-faint" />
+          <IconChevron width={16} height={16} className="mt-1 flex-none text-faint" />
         </button>
       </div>
     </SwipeRow>
@@ -563,7 +563,7 @@ export function PsicologaView(p: FolderViewProps) {
                   <li key={n.clientId} className={rowBorder}>
                     <SwipeRow note={n} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
                       <div className="flex items-start gap-3 py-2.5">
-                        <span aria-hidden="true" className="dot mt-[9px] h-1.5 w-1.5 flex-none rounded-full" />
+                        <span aria-hidden="true" className="dot mt-2 h-1.5 w-1.5 flex-none rounded-full" />
                         <div className="min-w-0 flex-1 text-[16px] leading-snug break-words">
                           <Rich text={n.body} />
                         </div>
