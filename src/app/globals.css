@@ -933,6 +933,11 @@ dialog {
   opacity: 0.72;
 }
 
+div.gi:active:not(:disabled) {
+  opacity: 1;
+  transform: none;
+}
+
 @keyframes tick {
   from {
     opacity: 0;

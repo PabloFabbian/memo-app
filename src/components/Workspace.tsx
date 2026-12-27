@@ -1694,6 +1694,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                   celebration={celebration}
                   onSubmit={submit}
                   onToggleGoal={toggleGoal}
+                  onRefresh={() => void refresh()}
                   onPickGoal={(n) => void pickGoal(n)}
                   onUnpickGoal={(p) => void unpickGoal(p)}
                   onAddGoal={addGoal}

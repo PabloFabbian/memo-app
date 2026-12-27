@@ -95,17 +95,20 @@ export function TodayCard(p: TodayCardProps) {
               const label = stripMarks(firstLine(n.body));
               return (
                 <GoalItem key={n.id} note={n} onEdit={p.onEdit} onDelete={p.onDelete} className="hslot" data-done={n.done || undefined}>
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={n.done}
-                    aria-label={label}
-                    className="gi"
-                    onClick={() => {
-                      if (!p.swallowed()) p.onToggle(n);
-                    }}
-                  >
-                    <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
+                  <div className="gi">
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={n.done}
+                      aria-label={label}
+                      className="cb relative after:absolute after:-inset-3 after:content-['']"
+                      disabled={n.done}
+                      onClick={() => {
+                        if (!p.swallowed()) p.onToggle(n);
+                      }}
+                    >
+                      {n.done && <IconCheck width={14} height={14} strokeWidth={3} />}
+                    </button>
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className={`line-clamp-2 text-[15px] leading-snug transition-colors duration-200 ${n.done ? 'hm line-through' : ''}`}>
                         <Inline text={firstLine(n.body)} />
@@ -115,7 +118,7 @@ export function TodayCard(p: TodayCardProps) {
                         <span className="truncate">{pick.listName}</span>
                       </span>
                     </span>
-                  </button>
+                  </div>
                   {!n.done && <Remove label={`Sacar de Hoy: ${label}`} onClick={() => p.onUnpick(pick)} />}
                 </GoalItem>
               );

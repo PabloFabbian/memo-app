@@ -1,16 +1,17 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { fetchObjetivos } from '@/lib/client/api';
+import { fetchObjetivos, patchNote } from '@/lib/client/api';
 import type { GoalHistoryDay } from '@/lib/types';
 import { GoalHistory } from './GoalHistory';
 import { IconCalendar, IconClock, IconClose } from './icons';
 
-export function HistoryFloat({ accent, refreshKey, onRecap }: { accent: string; refreshKey: string; onRecap: () => void }) {
+export function HistoryFloat({ accent, refreshKey, onRecap, onChanged }: { accent: string; refreshKey: string; onRecap: () => void; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
   const [days, setDays] = useState<GoalHistoryDay[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [busy, setBusy] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const closer = useRef<HTMLButtonElement>(null);
@@ -40,6 +41,17 @@ export function HistoryFloat({ accent, refreshKey, onRecap }: { accent: string; 
       document.removeEventListener('pointerdown', away);
     };
   }, [open]);
+
+  const undo = (noteId: number) => {
+    setBusy(noteId);
+    patchNote(noteId, { done: false })
+      .then(() => {
+        onChanged();
+        setAttempt((n) => n + 1);
+      })
+      .catch(() => setFailed(true))
+      .finally(() => setBusy(null));
+  };
 
   const close = () => {
     setOpen(false);
@@ -79,7 +91,7 @@ export function HistoryFloat({ accent, refreshKey, onRecap }: { accent: string; 
             Resumen del mes
           </button>
           {days !== null ? (
-            <GoalHistory days={days} accent={accent} bare />
+            <GoalHistory days={days} accent={accent} bare busy={busy} onUndo={undo} />
           ) : failed ? (
             <p className="m-0 text-[14px] text-muted">
               No se pudo cargar el historial.{' '}

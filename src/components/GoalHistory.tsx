@@ -7,7 +7,7 @@ const HISTORY_VISIBLE = 7;
 
 const firstLine = (text: string) => text.split('\n')[0];
 
-export function GoalHistory({ days, accent, bare = false }: { days: GoalHistoryDay[]; accent: string; bare?: boolean }) {
+export function GoalHistory({ days, accent, bare = false, busy = null, onUndo }: { days: GoalHistoryDay[]; accent: string; bare?: boolean; busy?: number | null; onUndo?: (noteId: number) => void }) {
   const [all, setAll] = useState(false);
   const shown = all ? days : days.slice(0, HISTORY_VISIBLE);
   const completeDays = days.filter((d) => d.complete).length;
@@ -41,6 +41,11 @@ export function GoalHistory({ days, accent, bare = false }: { days: GoalHistoryD
                       <span className="text-muted"> · {item.listName}</span>
                       {!item.done && <span className="sr-only"> (sin cumplir)</span>}
                     </span>
+                    {item.done && onUndo && (
+                      <button type="button" className="min-h-8 flex-none px-2 text-[13px] text-muted underline underline-offset-2 disabled:opacity-50" disabled={busy === item.noteId} aria-label={`Deshacer: ${firstLine(item.body)}`} onClick={() => onUndo(item.noteId)}>
+                        Deshacer
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>

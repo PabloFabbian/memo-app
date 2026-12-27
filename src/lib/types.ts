@@ -163,6 +163,7 @@ export interface GoalDayDto {
 }
 
 export interface GoalHistoryItem {
+  noteId: number;
   body: string;
   listName: string;
   color: string;

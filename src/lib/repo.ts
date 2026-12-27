@@ -676,6 +676,12 @@ export async function updateNote(id: number, p: UpdateParams): Promise<NoteDto> 
   if (p.done !== undefined && saved.done !== current.done) {
     const at = p.now ?? new Date();
     await query('UPDATE goal_picks SET done_at = $1, body = $2 WHERE day = $3::date AND note_id = $4', [saved.done ? at : null, saved.body, dayKey(at), id]);
+    if (!saved.done) {
+      await query(
+        `UPDATE goal_picks SET done_at = NULL WHERE note_id = $1 AND done_at IS NOT NULL AND day = (SELECT max(day) FROM goal_picks WHERE note_id = $1 AND done_at IS NOT NULL)`,
+        [id],
+      );
+    }
     if (saved.done && saved.isTask) await query('DELETE FROM note_reminders WHERE note_id = $1', [id]);
   }
   return saved;
@@ -1367,11 +1373,13 @@ export async function objetivos(unlocked: ReadonlySet<number>, now: Date = new D
 
   const lists: GoalListDto[] = [];
   let dailyIds: number[] = [];
+  const goalIds: number[] = [];
   for (const name of GOAL_ORDER) {
     const folder = folders.find((f) => f.key === `objetivos.${name}`);
     if (!folder || locked.has(folder.id)) continue;
     const ids = subtreeIds(folders, folder.id).filter((id) => !locked.has(id));
     if (name === 'diarios') dailyIds = ids;
+    goalIds.push(...ids);
     const args: unknown[] = [ids];
     let scope = 'is_task = true AND folder_id = ANY($1::int[])';
     if (name === 'diarios') {
@@ -1416,18 +1424,36 @@ export async function objetivos(unlocked: ReadonlySet<number>, now: Date = new D
   const picks = await loadToday(locked, new Date(now));
   const since = dayKey(addDays(today, -HISTORY_DAYS));
   const past = await query(
-    `SELECT day::text AS day, body, list_name, color, done_at FROM goal_picks WHERE day >= $1::date AND day <= $2::date ORDER BY day DESC, position ASC, id ASC LIMIT ${HISTORY_ROWS}`,
+    `SELECT day::text AS day, note_id, body, list_name, color, done_at FROM goal_picks WHERE day >= $1::date AND day <= $2::date ORDER BY day DESC, position ASC, id ASC LIMIT ${HISTORY_ROWS}`,
     [since, dayKey(today)],
   );
   const days = new Map<string, GoalHistoryDay>();
+  const pickedDone = new Set<string>();
   for (const r of past) {
     const key = String(r.day).slice(0, 10);
     const entry = days.get(key) ?? { day: key, label: '', done: 0, total: 0, complete: false, items: [] };
     const done = r.done_at !== null && r.done_at !== undefined;
     entry.total += 1;
     if (done) entry.done += 1;
-    entry.items.push({ body: String(r.body), listName: String(r.list_name), color: String(r.color), done });
+    entry.items.push({ noteId: Number(r.note_id), body: String(r.body), listName: String(r.list_name), color: String(r.color), done });
     days.set(key, entry);
+    if (done) pickedDone.add(`${key}:${r.note_id}`);
+  }
+  if (goalIds.length > 0) {
+    const finished = await query(
+      `SELECT id, body, folder_id, done_at FROM notes WHERE is_task = true AND done = true AND done_at >= $1 AND folder_id = ANY($2::int[]) ORDER BY done_at DESC LIMIT ${HISTORY_ROWS}`,
+      [addDays(today, -HISTORY_DAYS), goalIds],
+    );
+    for (const r of finished) {
+      const key = dayKey(new Date(String(r.done_at instanceof Date ? r.done_at.toISOString() : r.done_at)));
+      if (pickedDone.has(`${key}:${r.id}`)) continue;
+      const folder = byId.get(Number(r.folder_id));
+      const entry = days.get(key) ?? { day: key, label: '', done: 0, total: 0, complete: false, items: [] };
+      entry.total += 1;
+      entry.done += 1;
+      entry.items.push({ noteId: Number(r.id), body: String(r.body), listName: folder?.name ?? '', color: effectiveColor(byId, Number(r.folder_id)), done: true });
+      days.set(key, entry);
+    }
   }
   const history = [...days.values()]
     .filter((d) => d.done > 0)

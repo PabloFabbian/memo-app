@@ -80,11 +80,11 @@ function Body({ wide, list, queued, dragId, draggable, slot, swallowed, onBegin,
   const after = slot !== null && slot >= rest.length && rest.length > 0 ? rest[rest.length - 1].id : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      {list.items.length === 0 && queued.length === 0 ? (
-        <p className="px-1.5 pt-1 text-[14px] text-faint">Todavía no hay objetivos en esta lista.</p>
+      {pending.length === 0 && queued.length === 0 ? (
+        <p className="px-1.5 pt-1 text-[14px] text-faint">{list.items.length === 0 ? 'Todavía no hay objetivos en esta lista.' : 'Sin pendientes. Lo cumplido está en el Historial.'}</p>
       ) : (
         <ul className={`flex flex-col ${wide ? 'min-[900px]:grid min-[900px]:grid-cols-2 min-[900px]:gap-x-9' : ''}`} data-reorder={list.folderId}>
-          {list.items.map((n) => (
+          {pending.map((n) => (
             <GoalItem
               key={n.id}
               note={n}
@@ -97,25 +97,28 @@ function Body({ wide, list, queued, dragId, draggable, slot, swallowed, onBegin,
               data-dragging={dragId === n.id || undefined}
               onPointerDown={draggable && !n.done ? (e) => onBegin(e, n.id, 'list', stripMarks(firstLine(n.body)), list.folderId) : undefined}
             >
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={n.done}
-                className="gi"
-                onClick={() => {
-                  if (!swallowed()) onToggle(n);
-                }}
-                onKeyDown={(e) => {
-                  if (!e.altKey || n.done || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-                  e.preventDefault();
-                  onShift(list.folderId, n.id, e.key === 'ArrowUp' ? -1 : 1);
-                }}
-              >
-                <span className="cb">{n.done && <IconCheck width={14} height={14} strokeWidth={3} />}</span>
+              <div className="gi">
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={n.done}
+                  aria-label={stripMarks(firstLine(n.body))}
+                  className="cb relative after:absolute after:-inset-3 after:content-['']"
+                  onClick={() => {
+                    if (!swallowed()) onToggle(n);
+                  }}
+                  onKeyDown={(e) => {
+                    if (!e.altKey || n.done || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+                    e.preventDefault();
+                    onShift(list.folderId, n.id, e.key === 'ArrowUp' ? -1 : 1);
+                  }}
+                >
+                  {n.done && <IconCheck width={14} height={14} strokeWidth={3} />}
+                </button>
                 <span className={`line-clamp-2 min-w-0 flex-1 text-[15px] leading-snug transition-colors duration-200 ${n.done ? 'text-faint line-through' : ''}`}>
                   <Inline text={firstLine(n.body)} />
                 </span>
-              </button>
+              </div>
               {!n.done && !draggable && (
                 <span
                   className="ggrip"
@@ -186,7 +189,7 @@ export function GoalSection(p: GoalSectionProps) {
   );
   const shift = (folderId: number, id: number, delta: number) => {
     reorder(folderId, id, (ids) => shiftId(ids, id, delta));
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-item="${id}"] .gi`)?.focus());
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-item="${id}"] .cb`)?.focus());
   };
   const byId = new Map(p.folders.map((f) => [f.id, f]));
   const others = OTHER_KEYS.map((key) => p.folders.find((f) => f.key === key)).filter((f): f is FolderDto => f !== undefined && !f.locked);

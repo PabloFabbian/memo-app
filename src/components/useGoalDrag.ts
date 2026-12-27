@@ -25,6 +25,7 @@ interface Press {
 }
 
 const SLOP = 6;
+const HOLD_MS = 260;
 const EDGE = 64;
 const STEP = 18;
 
@@ -77,6 +78,7 @@ export function useGoalDrag(onDrop: (id: number, from: DragSource) => void, onRe
     const scroller = e.currentTarget.closest<HTMLElement>('.scroll-thin');
     let ghost: HTMLDivElement | null = null;
     let frame = 0;
+    let hold: ReturnType<typeof setTimeout> | null = null;
 
     const target = () => {
       const over = !press.touch && accepts(press.from, zoneAt(pointer.x, pointer.y));
@@ -108,6 +110,8 @@ export function useGoalDrag(onDrop: (id: number, from: DragSource) => void, onRe
     };
 
     const finish = (commit: boolean) => {
+      if (hold) clearTimeout(hold);
+      hold = null;
       cancelAnimationFrame(frame);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
@@ -130,22 +134,30 @@ export function useGoalDrag(onDrop: (id: number, from: DragSource) => void, onRe
       setDrag(null);
     };
 
+    const arm = () => {
+      hold = null;
+      press.started = true;
+      swallow.current = true;
+      navigator.vibrate?.(8);
+      ghost = document.createElement('div');
+      ghost.className = 'dghost';
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.textContent = press.label;
+      document.body.appendChild(ghost);
+      document.body.classList.add('dragging');
+      window.getSelection()?.removeAllRanges();
+      setDrag({ id: press.id, from: press.from, over: false, folderId: press.folderId, index: null });
+      frame = requestAnimationFrame(tick);
+      place();
+      refreshOver();
+    };
+
     const move = (ev: PointerEvent) => {
       pointer.x = ev.clientX;
       pointer.y = ev.clientY;
       if (!press.started) {
-        if (Math.hypot(ev.clientX - press.x, ev.clientY - press.y) < SLOP) return;
-        press.started = true;
-        swallow.current = true;
-        ghost = document.createElement('div');
-        ghost.className = 'dghost';
-        ghost.setAttribute('aria-hidden', 'true');
-        ghost.textContent = press.label;
-        document.body.appendChild(ghost);
-        document.body.classList.add('dragging');
-        window.getSelection()?.removeAllRanges();
-        setDrag({ id: press.id, from: press.from, over: false, folderId: press.folderId, index: null });
-        frame = requestAnimationFrame(tick);
+        if (Math.hypot(ev.clientX - press.x, ev.clientY - press.y) >= SLOP) finish(false);
+        return;
       }
       place();
       refreshOver();
@@ -162,6 +174,7 @@ export function useGoalDrag(onDrop: (id: number, from: DragSource) => void, onRe
     window.addEventListener('keydown', key);
     window.addEventListener('blur', cancel);
     stop.current = () => finish(false);
+    hold = setTimeout(arm, HOLD_MS);
   }, []);
 
   const swallowed = useCallback(() => swallow.current, []);

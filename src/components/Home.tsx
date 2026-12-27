@@ -30,6 +30,7 @@ export interface HomeProps {
   onEditNote: (note: NoteDto) => void;
   onDeleteNote: (note: NoteDto) => void;
   onToggleGoal: (note: NoteDto) => void;
+  onRefresh: () => void;
   onPickGoal: (note: NoteDto) => void;
   onUnpickGoal: (pick: PickDto) => void;
   onAddGoal: (folderId: number, body: string) => void;
@@ -52,8 +53,8 @@ export function Home(p: HomeProps) {
   const today = todayOf(p.home);
   const lists = p.home?.lists ?? [];
   const date = longDate(p.now);
-  const historyKey = today.picks.map((x) => `${x.note.id}:${x.note.done ? 1 : 0}`).join(',');
-  const history = <HistoryFloat accent={accent} refreshKey={historyKey} onRecap={() => setRecap(true)} />;
+  const historyKey = `${today.picks.map((x) => `${x.note.id}:${x.note.done ? 1 : 0}`).join(',')}|${(p.home?.lists ?? []).map((l) => l.done).join(',')}`;
+  const history = <HistoryFloat accent={accent} refreshKey={historyKey} onRecap={() => setRecap(true)} onChanged={p.onRefresh} />;
   const recapCard = <RecapCard now={p.now} onOpen={() => setRecap(true)} />;
   const offlineDialog = offline ? <OfflineDialog folders={p.folders} onClose={() => setOffline(false)} /> : null;
   const recapDialog = recap ? (
