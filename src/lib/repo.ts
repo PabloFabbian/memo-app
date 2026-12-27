@@ -59,9 +59,15 @@ function toFolderRow(r: Row): FolderRow {
   };
 }
 
-export async function loadFolders(): Promise<FolderRow[]> {
-  const rows = await query('SELECT id, parent_id, key, name, color, position, password_hash FROM folders ORDER BY position, id');
-  return rows.map(toFolderRow);
+let foldersInflight: Promise<FolderRow[]> | null = null;
+
+export function loadFolders(): Promise<FolderRow[]> {
+  foldersInflight ??= query('SELECT id, parent_id, key, name, color, position, password_hash FROM folders ORDER BY position, id')
+    .then((rows) => rows.map(toFolderRow))
+    .finally(() => {
+      foldersInflight = null;
+    });
+  return foldersInflight.then((list) => [...list]);
 }
 
 function effectiveColor(folders: Map<number, FolderRow>, id: number): string {

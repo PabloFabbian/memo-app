@@ -93,7 +93,7 @@ const norm = (u: string): string => {
   return x.pathname + x.search;
 };
 
-export async function syncMedia(rawUrls: ReadonlySet<string>, opts: { force: boolean; prune: boolean }): Promise<{ have: number; failed: number; skipped: boolean }> {
+export async function syncMedia(rawUrls: ReadonlySet<string>, opts: { force: boolean; prune: boolean; pause?: () => Promise<void> }): Promise<{ have: number; failed: number; skipped: boolean }> {
   if (typeof caches === 'undefined') return { have: 0, failed: 0, skipped: true };
   const urls = new Set([...rawUrls].map(norm));
   const cache = await caches.open(MEDIA_CACHE);
@@ -112,6 +112,7 @@ export async function syncMedia(rawUrls: ReadonlySet<string>, opts: { force: boo
           continue;
         }
         try {
+          await opts.pause?.();
           const res = await fetch(u, { credentials: 'same-origin' });
           if (res.status === 200) await cache.put(u, res);
           else if (res.status !== 404 && res.status !== 403) failed += 1;

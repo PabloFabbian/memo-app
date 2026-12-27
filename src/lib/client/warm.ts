@@ -3,15 +3,48 @@ import * as api from './api';
 import { collectMediaInto } from './offline';
 import { keepStorage, setOfflineState, storageUsage, syncMedia } from './media';
 
-const EVERY_MS = 5 * 60_000;
+const EVERY_MS = 6 * 3600_000;
+const SETTLE_MS = 20_000;
 const PAGE_CAP = 60;
 let running = false;
 let last = 0;
 
 export const warming = () => running;
 
+let touched = Date.now();
+if (typeof window !== 'undefined') {
+  const mark = () => {
+    touched = Date.now();
+  };
+  window.addEventListener('pointerdown', mark, { passive: true });
+  window.addEventListener('keydown', mark);
+  window.addEventListener('scroll', mark, { passive: true, capture: true });
+}
+
+async function calm(manual: boolean): Promise<void> {
+  if (manual) return;
+  for (;;) {
+    const quiet = Date.now() - touched >= 2500 && document.visibilityState === 'visible';
+    if (quiet) return;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+}
+
+const doneRecently = (): boolean => {
+  const at = offlineAt();
+  return at !== null && Date.now() - Date.parse(at) < EVERY_MS;
+};
+
+let scheduled = false;
+
 export async function warmOffline(folders: readonly FolderDto[], force = false, manual = false): Promise<void> {
-  if (running || (!force && Date.now() - last < EVERY_MS)) return;
+  if (running || scheduled || (!force && (Date.now() - last < EVERY_MS || doneRecently()))) return;
+  if (!manual && !force) {
+    scheduled = true;
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+    scheduled = false;
+    if (running) return;
+  }
   running = true;
   last = Date.now();
   const reachable = navigator.onLine !== false && (await fetch('/api/health', { cache: 'no-store' }).then((r) => r.ok, () => false));
@@ -25,6 +58,7 @@ export async function warmOffline(folders: readonly FolderDto[], force = false, 
   setOfflineState({ running: true });
 
   const quiet = async <T>(job: () => Promise<T>): Promise<T | undefined> => {
+    await calm(manual);
     try {
       return await job();
     } catch {
@@ -74,7 +108,7 @@ export async function warmOffline(folders: readonly FolderDto[], force = false, 
       for (const [id, n] of Object.entries(counts ?? {})) if (n > 0) await quiet(() => api.fetchEntries(Number(id)));
     }
 
-    const result = await syncMedia(media, { force: manual, prune: failures === 0 && navigator.onLine !== false });
+    const result = await syncMedia(media, { force: manual, prune: failures === 0 && navigator.onLine !== false, pause: () => calm(manual) });
     setOfflineState({
       at: failures === 0 && !result.skipped && result.failed === 0 ? new Date().toISOString() : offlineAt(),
       total: media.size,

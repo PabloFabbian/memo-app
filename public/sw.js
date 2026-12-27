@@ -22,8 +22,10 @@ function refreshPrecache(force) {
       const manifest = await res.json();
       if (!manifest || !Array.isArray(manifest.files)) return;
       const pages = await caches.open(PAGES);
-      const home = await fetch('/', { cache: 'reload', credentials: 'same-origin' }).catch(() => null);
-      if (home && home.ok && !home.redirected) await pages.put('/', home);
+      if (force) {
+        const home = await fetch('/', { cache: 'reload', credentials: 'same-origin' }).catch(() => null);
+        if (home && home.ok && !home.redirected) await pages.put('/', home);
+      }
       const cache = await caches.open(ASSETS);
       const have = new Set((await cache.keys()).map((r) => new URL(r.url).pathname));
       const missing = [...manifest.files, ...ICONS].filter((f) => !have.has(f));
