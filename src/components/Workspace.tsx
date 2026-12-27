@@ -36,6 +36,7 @@ import { useSectionSwipe } from './useSectionSwipe';
 import { LinksView } from './LinksView';
 import { LockedScreen } from './LockedScreen';
 import { GastosView } from './GastosView';
+import { Onboarding } from './Onboarding';
 import { SemanaView } from './SemanaView';
 import { ProyectosView } from './ProyectosView';
 import { RedesView } from './RedesView';
@@ -180,6 +181,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const [themeOpen, setThemeOpen] = useState(false);
   const [habitOpen, setHabitOpen] = useState(false);
   const [habitBusy, setHabitBusy] = useState(false);
+  const [onboardingBusy, setOnboardingBusy] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [audioFiles, setAudioFiles] = useState<File[] | null>(null);
   const [shared, setShared] = useState<File[] | null>(null);
@@ -1586,6 +1588,19 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     return today && today.day === habitToday ? { total: today.picks.length, done: today.picks.filter((p) => p.note.done).length } : null;
   }, [home?.today, habitToday]);
 
+  const finishOnboarding = async (input: { keep?: string[]; skip?: boolean }) => {
+    setOnboardingBusy(true);
+    try {
+      await api.finishOnboarding(input);
+      setHome((h) => (h ? { ...h, onboarded: true } : h));
+      await refresh();
+    } catch {
+      showToast('No se pudo guardar. Probá de nuevo.');
+    } finally {
+      setOnboardingBusy(false);
+    }
+  };
+
   const changeHabit = async (job: Promise<HabitDto | null>, close: boolean) => {
     setHabitBusy(true);
     try {
@@ -2046,6 +2061,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
         )}
 
         {themeOpen && <ThemePicker onClose={() => setThemeOpen(false)} />}
+        {home?.onboarded === false && <Onboarding folders={folders} busy={onboardingBusy} onFinish={(keep) => void finishOnboarding({ keep })} onSkip={() => void finishOnboarding({ skip: true })} />}
         {habitOpen && home && (
           <HabitDialog
             habit={home.habit ?? null}

@@ -3,6 +3,7 @@ import { AUDIO_MAX_COUNT, audioBlobKind, cleanAudioName, isMainAudio, parseAudio
 import { classify, customClientId, customCollectionId, customDisciplineId, type Classified } from './classify';
 import { editedEvent, parseEvent, type EventEdit } from './events';
 import { loadHabit } from './habitRepo';
+import { isOnboarded } from './onboardingState';
 import { loadSemana } from './semanaRepo';
 import { setWish } from './eventColors';
 import { cleanColor, cleanPayUrl, EXPENSE_LIMIT, EXPENSE_NAME_MAX, INCOME_SETTING, isCurrency, parseAmount, parseDay, type ExpenseDto, type ExpenseInput, type GastosDto } from './gastos';
@@ -320,7 +321,7 @@ export async function homeSummary(unlocked: ReadonlySet<number>, now: Date = new
   const lists = found.filter((l): l is HomeList => l !== null);
   const daily = lists.find((l) => l.key === 'objetivos.diarios');
   const today = await loadToday(locked, now);
-  return { session, goals: { done: daily?.done ?? 0, total: daily?.total ?? 0 }, lists, today, habit: await loadHabit(), semana: await loadSemana() };
+  return { session, goals: { done: daily?.done ?? 0, total: daily?.total ?? 0 }, lists, today, habit: await loadHabit(), semana: await loadSemana(), onboarded: await isOnboarded() };
 }
 
 async function carryOver(day: string): Promise<void> {

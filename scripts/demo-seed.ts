@@ -67,6 +67,8 @@ if (!force && Number(stats.stats?.total ?? 0) > 0) {
   process.exit(1);
 }
 
+await call('/api/onboarding', 'POST', { skip: true });
+
 const folderList = (await call('/api/folders')) as Json;
 const keyed = new Map<string, number>();
 for (const f of (folderList.folders ?? folderList) as Json[]) if (f.key) keyed.set(String(f.key), Number(f.id));

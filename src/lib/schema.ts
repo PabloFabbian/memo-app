@@ -394,4 +394,10 @@ export const MIGRATIONS: string[][] = [
      WHERE EXISTS (SELECT 1 FROM settings WHERE key = 'seeded')
      ON CONFLICT (key) DO NOTHING`,
   ],
+  [
+    `INSERT INTO settings (key, value)
+     SELECT 'onboarded', '1'
+     WHERE EXISTS (SELECT 1 FROM settings WHERE key = 'seeded')
+     ON CONFLICT (key) DO NOTHING`,
+  ],
 ];

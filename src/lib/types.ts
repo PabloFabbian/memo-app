@@ -125,6 +125,7 @@ export interface HomeDto {
   today: TodayDto;
   habit?: HabitDto | null;
   semana?: SemanaDto;
+  onboarded?: boolean;
 }
 
 export interface ImportBatchDto {

@@ -7,6 +7,8 @@
 3. [Usar tu propia copia del repositorio](#usar-tu-propia-copia-del-repositorio)
 4. [Publicarla](#publicarla): GitHub, Neon, Vercel
 5. [Instalarla como app](#instalarla-como-app)
+6. [Primer ingreso](#primer-ingreso)
+7. [Costos](#costos)
 
 Necesitás Node 22 (o 20.12+).
 
@@ -105,6 +107,22 @@ Ya no se usa. En Vercel podés borrar `TELEGRAM_WEBHOOK_SECRET` y `TELEGRAM_ALLO
 Abrila una vez con internet para que quede disponible sin conexión.
 
 **Mandar audios desde la Grabadora (Android):** con la app instalada, abrí una grabación en la app Grabadora, tocá *Compartir* y elegí la app: se abre en Música con el diálogo «Subir audios» y ese archivo. Si la instalaste antes de esta función, Android puede tardar uno o dos días en enterarse; para forzarlo, desinstalala y volvé a instalarla. Desde la web, en **Subir audios** elegí «Archivos» o «Audio», no «Grabadora» (esa entrada solo graba en el momento). En iPhone no se probó.
+
+## Primer ingreso
+
+La primera vez que entrás a una base vacía, Memo muestra una guía corta de cuatro pasos: cómo funciona, qué secciones querés usar, el tema y cómo instalarla. Las secciones que desmarcás se quitan (las que ya tienen notas se conservan) y la guía no vuelve a aparecer. Si tu base ya tenía datos de antes, no se muestra.
+
+Con `APP_PASSWORD` cargada, primero ves la pantalla de contraseña y después la guía.
+
+## Costos
+
+Cada persona usa sus propias cuentas, así que el proyecto original no paga nada por tu copia y vos tampoco si te quedás en los planes gratis:
+
+- **Vercel:** plan Hobby, gratis para uso personal.
+- **Neon:** plan Free, sin tarjeta.
+- **Gemini (opcional):** `GEMINI_API_KEY` de Google AI Studio, que tiene nivel gratis. No cargues una clave de xAI (`XAI_API_KEY`): es prepago y es la única parte que se paga.
+
+Si no cargás las claves de IA, esa parte queda apagada y el resto funciona igual. No agregues una tarjeta en ninguno de los tres servicios, así un exceso de uso se frena en lugar de cobrarse. Los límites de cada plan los define cada proveedor y pueden cambiar: conviene mirarlos al crear la cuenta.
 
 ## Siguientes pasos
 
