@@ -265,8 +265,7 @@ export async function stats(unlocked: ReadonlySet<number>, folderId?: FolderScop
 }
 
 export async function homeSummary(unlocked: ReadonlySet<number>, now: Date = new Date()): Promise<HomeDto> {
-  await carryOver(dayKey(now));
-  const folders = await loadFolders();
+  const [, folders] = await Promise.all([carryOver(dayKey(now)), loadFolders()]);
   const locked = lockedIds(folders, unlocked);
   const visible = (key: string): number[] | null => {
     const root = folders.find((f) => f.key === key);
@@ -317,11 +316,17 @@ export async function homeSummary(unlocked: ReadonlySet<number>, now: Date = new
     };
   };
 
-  const [session, found] = await Promise.all([nextSession(sessionScope()), Promise.all(GOAL_LISTS.map(listFor))]);
+  const [session, found, today, habit, semana, onboarded] = await Promise.all([
+    nextSession(sessionScope()),
+    Promise.all(GOAL_LISTS.map(listFor)),
+    loadToday(locked, now, false),
+    loadHabit(),
+    loadSemana(),
+    isOnboarded(),
+  ]);
   const lists = found.filter((l): l is HomeList => l !== null);
   const daily = lists.find((l) => l.key === 'objetivos.diarios');
-  const today = await loadToday(locked, now);
-  return { session, goals: { done: daily?.done ?? 0, total: daily?.total ?? 0 }, lists, today, habit: await loadHabit(), semana: await loadSemana(), onboarded: await isOnboarded() };
+  return { session, goals: { done: daily?.done ?? 0, total: daily?.total ?? 0 }, lists, today, habit, semana, onboarded };
 }
 
 async function carryOver(day: string): Promise<void> {
@@ -339,9 +344,9 @@ async function carryOver(day: string): Promise<void> {
   );
 }
 
-async function loadToday(locked: ReadonlySet<number>, now: Date): Promise<TodayDto> {
+async function loadToday(locked: ReadonlySet<number>, now: Date, carry = true): Promise<TodayDto> {
   const day = dayKey(now);
-  await carryOver(day);
+  if (carry) await carryOver(day);
   const picks = await query('SELECT note_id, list_key, list_name, color, done_at FROM goal_picks WHERE day = $1::date ORDER BY position ASC, id ASC', [day]);
   if (picks.length === 0) return { day, picks: [] };
   const rows = await query(`SELECT ${NOTE_COLUMNS} FROM notes WHERE id = ANY($1::int[])`, [picks.map((r) => Number(r.note_id))]);

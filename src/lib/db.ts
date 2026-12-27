@@ -45,8 +45,18 @@ function driver(): Promise<Driver> {
   return holder.driver;
 }
 
+async function upToDate(d: Driver): Promise<boolean> {
+  try {
+    const [applied, seeded] = await Promise.all([d.query('SELECT id FROM _migrations'), d.query(`SELECT 1 FROM settings WHERE key = 'seeded'`)]);
+    return seeded.length > 0 && new Set(applied.map((r) => Number(r.id))).size >= MIGRATIONS.length;
+  } catch {
+    return false;
+  }
+}
+
 export async function migrate(): Promise<void> {
   const d = await driver();
+  if (await upToDate(d)) return;
   await d.query('CREATE TABLE IF NOT EXISTS _migrations (id integer PRIMARY KEY)');
   const done = new Set((await d.query('SELECT id FROM _migrations')).map((r) => Number(r.id)));
   for (let i = 0; i < MIGRATIONS.length; i += 1) {
