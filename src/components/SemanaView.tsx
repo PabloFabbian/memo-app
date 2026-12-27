@@ -30,7 +30,8 @@ import {
 } from '@/lib/semana';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
 import { Shell, type FolderViewProps } from './FolderViews';
-import { IconPencil, IconPlus, IconTrash, IconWeek } from './icons';
+import { SemanaShareDialog } from './SemanaShareDialog';
+import { IconPencil, IconPlus, IconShare, IconTrash, IconWeek } from './icons';
 
 const SAVE_DELAY_MS = 400;
 
@@ -106,6 +107,7 @@ export function SemanaView(p: FolderViewProps) {
   const [failed, setFailed] = useState(false);
   const [brush, setBrush] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [busy, setBusy] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const waiting = useRef<string[] | null>(null);
@@ -221,6 +223,10 @@ export function SemanaView(p: FolderViewProps) {
                 <IconPencil width={14} height={14} />
                 Actividades
               </button>
+              <button type="button" className="btn-line flex-none gap-2 text-muted" disabled={locked} onClick={() => setSharing(true)}>
+                <IconShare width={14} height={14} />
+                Compartir
+              </button>
             </div>
             <p className="text-[13px] text-muted" role="status">
               {locked ? 'Sin conexión: la semana se puede ver, pero no pintar.' : activities.length === 0 ? 'Creá una actividad para empezar a pintar.' : brush === EMPTY_CELL ? 'Tocá una franja para vaciarla.' : `Tocá una franja para pintarla de ${brushName}; otra vez para borrarla.`}
@@ -277,6 +283,7 @@ export function SemanaView(p: FolderViewProps) {
 
         </div>
       )}
+      {sharing && <SemanaShareDialog onClose={() => setSharing(false)} onToast={onToast} />}
       {editing && data && <ActivitiesDialog initial={data.activities} busy={busy} onClose={() => setEditing(false)} onSave={(list) => void saveActivities(list)} />}
     </Shell>
   );

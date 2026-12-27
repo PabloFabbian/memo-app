@@ -8,6 +8,7 @@ import type { ConsultaDto, ConsultaEventDto } from '../consultas';
 import type { ExpenseInput, GastosDto } from '../gastos';
 import type { HabitDto, HabitMode } from '../habit';
 import type { SemanaActivity, SemanaDto } from '../semana';
+import type { SemanaShare } from '../semanaShare';
 import type { ReminderDto } from '../reminders';
 import type { BriefDto, BriefJobDto, DocBrief, DocDto, DocPatch, DocSummary, PromptTemplateDto } from '../proyectos';
 import type { EventEdit } from '../events';
@@ -338,6 +339,10 @@ export const removeExpense = (id: number) => request<GastosDto>(`/api/gastos/${i
 export const saveIncome = (income: number | null) => request<GastosDto>('/api/gastos/income', { method: 'PUT', body: JSON.stringify({ income }) });
 
 export const finishOnboarding = (input: { keep?: string[]; skip?: boolean }) => request<{ removed: string[] }>('/api/onboarding', { method: 'POST', body: JSON.stringify(input) });
+
+export const getSemanaShare = () => request<{ share: SemanaShare | null }>('/api/semana/share');
+
+export const saveSemanaShare = (input: { enabled?: boolean; names?: boolean; title?: string; regenerate?: boolean }) => request<{ share: SemanaShare | null }>('/api/semana/share', { method: 'PUT', body: JSON.stringify(input) });
 
 export const getSemana = () => request<SemanaDto>('/api/semana');
 export const saveSemana = (input: { grid?: string[]; activities?: SemanaActivity[] }) => request<SemanaDto>('/api/semana', { method: 'PUT', body: JSON.stringify(input) });
