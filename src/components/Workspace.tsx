@@ -18,7 +18,7 @@ import { emptyHistory, record, reorderItems, stepBack, stepForward, type OrderHi
 import { groupLinks, linkedIds, noteAnchor, withNoteLink, withoutNoteLink } from '@/lib/links';
 import { isDue, reminderPreview, reminderWhen, type ReminderDto } from '@/lib/reminders';
 import { reportText } from '@/lib/gcal/messages';
-import { assignTab, parseTabs, SEARCH_TAB, tabFolders, tabToken, TABS_KEY } from '@/lib/navTabs';
+import { assignTab, navAlt, parseTabs, SEARCH_TAB, tabFolders, tabToken, TABS_KEY } from '@/lib/navTabs';
 import { SEED_FOLDERS, UNFILED_COLOR } from '@/lib/seed';
 import { cleanSong } from '@/lib/song';
 import { normalize } from '@/lib/text';
@@ -1496,7 +1496,13 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const navFolders = useMemo(() => tabFolders(folders), [folders]);
   const navTabs = useMemo(() => parseTabs(navStored, new Set([SEARCH_TAB, ...navFolders.map(tabToken)])), [navStored, navFolders]);
   const searchActive = !view.home && !scoped && (searchOpen || view.q !== '');
-  const navActive = navTabs.map((t) => (t === SEARCH_TAB ? searchActive : navFolders.some((f) => tabToken(f) === t && view.folderId === f.id)));
+  const navValid = useMemo(() => new Set(navFolders.map(tabToken)), [navFolders]);
+  const navAlts = navTabs.map((_, i) => navAlt(navTabs, i, navValid));
+  const navShown = navTabs.map((t, i) => {
+    const alt = navAlts[i];
+    return alt && navFolders.some((f) => tabToken(f) === alt && view.folderId === f.id) ? alt : t;
+  });
+  const navActive = navShown.map((t) => (t === SEARCH_TAB ? searchActive : navFolders.some((f) => tabToken(f) === t && view.folderId === f.id)));
   const activeSlot = navActive.indexOf(true);
   const tabIndex = view.home ? 1 : activeSlot >= 0 ? (activeSlot === 0 ? 0 : 2) : -1;
 
@@ -1536,11 +1542,16 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
       run();
     },
   });
-  const goTab = (slot: 0 | 1) => {
-    const token = navTabs[slot];
+  const openToken = (token: string) => {
     const folder = token === SEARCH_TAB ? null : navFolders.find((f) => tabToken(f) === token);
     if (folder) openFolder(folder);
     else openSearch();
+  };
+  const goTab = (slot: 0 | 1) => openToken(navTabs[slot]);
+  const tapTab = (slot: 0 | 1) => {
+    const alt = navAlts[slot];
+    if (alt && navActive[slot]) openToken(navShown[slot] === navTabs[slot] ? alt : navTabs[slot]);
+    else openToken(navTabs[slot]);
   };
   const mainRef = useRef<HTMLElement>(null);
   const stepSection = (side: 'next' | 'prev') => {
@@ -1946,9 +1957,12 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
 
             <div data-static className="pointer-events-none absolute inset-x-0 bottom-0 z-40 px-4 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden">
               <nav ref={tabbarRef} aria-label="Secciones" className="tabbar pointer-events-auto" data-on={tabIndex >= 0 || undefined} style={{ ['--i' as string]: Math.max(tabIndex, 0) }}>
-                {navTabs.flatMap((t, i) => {
+                {navShown.flatMap((t, i) => {
                   const folder = t === SEARCH_TAB ? null : navFolders.find((f) => tabToken(f) === t);
                   const slot = i as 0 | 1;
+                  const alt = navAlts[i];
+                  const next = alt ? (t === navTabs[i] ? alt : navTabs[i]) : null;
+                  const hint = alt && navActive[i] && next ? `${tabLabel(t)}. Tocá de nuevo para pasar a ${tabLabel(next)}` : undefined;
                   const homeTab = (
                     <button key="home" type="button" className="tab" aria-current={view.home} onClick={openHome}>
                       <IconHome width={24} height={24} />
@@ -1962,11 +1976,18 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                       className="tab"
                       aria-current={navActive[i]}
                       aria-haspopup="dialog"
-                      title="Mantené apretado para cambiarlo"
-                      {...pressProps(slot, folder ? () => openFolder(folder) : openSearch)}
+                      aria-label={hint}
+                      title={hint ? `${hint}. Mantené apretado para cambiarlo` : 'Mantené apretado para cambiarlo'}
+                      {...pressProps(slot, () => tapTab(slot))}
                     >
                       {folder ? <FolderIcon folderKey={folder.key} width={24} height={24} /> : <IconSearch width={24} height={24} />}
                       <span className="tab-label">{tabLabel(t)}</span>
+                      {alt && (
+                        <span className="tab-alt" aria-hidden="true">
+                          <i data-on={t === navTabs[i] || undefined} />
+                          <i data-on={t !== navTabs[i] || undefined} />
+                        </span>
+                      )}
                     </button>
                   );
                   return i === 0 ? [tab, homeTab] : [tab];

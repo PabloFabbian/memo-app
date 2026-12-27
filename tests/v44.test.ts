@@ -124,3 +124,16 @@ describe('manifest shortcut', () => {
     expect(manifest.shortcuts).toEqual([expect.objectContaining({ name: 'Semana', url: `/?f=${folder.id}` })]);
   });
 });
+
+describe('bottom bar pairs', () => {
+  it('offers Semana as the other face of Eventos, and back', async () => {
+    const { navAlt } = await import('@/lib/navTabs');
+    const valid = new Set(['eventos', 'semana', 'musica', 'search']);
+    expect(navAlt(['eventos', 'search'], 0, valid)).toBe('semana');
+    expect(navAlt(['semana', 'search'], 0, valid)).toBe('eventos');
+    expect(navAlt(['eventos', 'search'], 1, valid)).toBeNull();
+    expect(navAlt(['musica', 'search'], 0, valid)).toBeNull();
+    expect(navAlt(['eventos', 'semana'], 0, valid)).toBeNull();
+    expect(navAlt(['eventos', 'search'], 0, new Set(['eventos']))).toBeNull();
+  });
+});

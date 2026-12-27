@@ -4,6 +4,13 @@ export const SEARCH_TAB = 'search';
 export const DEFAULT_TABS: [string, string] = ['eventos', SEARCH_TAB];
 export const TABS_KEY = 'mn_tabs';
 
+export const NAV_PAIRS: Record<string, string> = { eventos: 'semana', semana: 'eventos' };
+
+export function navAlt(tabs: readonly string[], slot: number, valid: ReadonlySet<string>): string | null {
+  const alt = NAV_PAIRS[tabs[slot]];
+  return alt && valid.has(alt) && !tabs.includes(alt) ? alt : null;
+}
+
 export const tabToken = (f: Pick<FolderDto, 'id' | 'key'>): string => f.key ?? `id:${f.id}`;
 
 export const tabFolders = <T extends Pick<FolderDto, 'parentId' | 'key' | 'position'>>(folders: T[]): T[] =>
