@@ -382,4 +382,10 @@ export const MIGRATIONS: string[][] = [
   [`ALTER TABLE notes ADD COLUMN IF NOT EXISTS goal_pos integer`],
   [`ALTER TABLE notes ADD COLUMN IF NOT EXISTS song_pos integer`],
   [`ALTER TABLE notes ADD COLUMN IF NOT EXISTS done_at timestamptz`, `UPDATE notes SET done_at = updated_at WHERE done = true AND done_at IS NULL`],
+  [
+    `INSERT INTO folders (parent_id, key, name, color, position)
+     SELECT p.id, 'psicologa.procesos', 'Procesos', COALESCE(p.color, '#7E5BEF'), 10
+     FROM folders p WHERE p.key = 'psicologa'
+     ON CONFLICT (key) DO NOTHING`,
+  ],
 ];

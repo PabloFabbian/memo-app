@@ -141,7 +141,12 @@ async function receiveShare(request) {
   try {
     const form = await request.formData();
     const files = form.getAll('audio').filter((entry) => typeof entry !== 'string' && entry.size > 0);
-    if (files.length === 0) return back(0);
+    if (files.length === 0) {
+      const text = ['url', 'text', 'title'].map((name) => form.get(name)).filter((value) => typeof value === 'string').join(' ');
+      const found = text.match(/https?:\/\/[^\s<>"']+/);
+      if (found) return Response.redirect(new URL(`/?share=2&link=${encodeURIComponent(found[0])}`, self.location.origin).href, 303);
+      return back(0);
+    }
     await stashShared(files);
     return back(1);
   } catch {

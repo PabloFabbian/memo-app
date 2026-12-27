@@ -11,6 +11,7 @@ export const SEED_FOLDERS: SeedFolder[] = [
   { key: 'psicologa.temas', name: 'Temas', color: '#7E5BEF', parent: 'psicologa' },
   { key: 'psicologa.mensajes', name: 'Mensajes', color: '#7E5BEF', parent: 'psicologa' },
   { key: 'psicologa.ejercicios', name: 'Ejercicios', color: '#7E5BEF', parent: 'psicologa' },
+  { key: 'psicologa.procesos', name: 'Procesos', color: '#7E5BEF', parent: 'psicologa' },
   { key: 'objetivos', name: 'Objetivos', color: '#2FA866' },
   { key: 'objetivos.diarios', name: 'Diarios', color: '#2FA866', parent: 'objetivos' },
   { key: 'objetivos.materiales', name: 'Materiales', color: '#2FA866', parent: 'objetivos' },

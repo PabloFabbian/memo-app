@@ -182,6 +182,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
   const [quickOpen, setQuickOpen] = useState(false);
   const [audioFiles, setAudioFiles] = useState<File[] | null>(null);
   const [shared, setShared] = useState<File[] | null>(null);
+  const [sharedLink, setSharedLink] = useState<string | null>(null);
   const [googleOpen, setGoogleOpen] = useState(false);
   const [gcal, setGcal] = useState<GcalDto | null>(null);
   const [gcalBusy, setGcalBusy] = useState(false);
@@ -423,10 +424,16 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     shareChecked.current = true;
     const params = new URLSearchParams(window.location.search);
     const flagged = params.has('share');
+    const link = params.get('link');
     if (flagged) {
       params.delete('share');
+      params.delete('link');
       const rest = params.toString();
       window.history.replaceState(window.history.state, '', rest ? `/?${rest}` : '/');
+    }
+    if (link) {
+      setSharedLink(link);
+      return;
     }
     void takeSharedFiles().then((files) => {
       if (files.length > 0) setShared(files);
@@ -1968,6 +1975,44 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
         )}
 
         {burst && <DayBurst key={celebration} colors={burst} />}
+
+        {sharedLink && (
+          <Dialog title="Guardar link" onClose={() => setSharedLink(null)}>
+            <p className="m-0 line-clamp-3 text-[14px] leading-snug break-all text-muted">{sharedLink}</p>
+            <div className="mt-4 flex flex-col gap-2">
+              {folders.some((f) => f.key === 'psicologa.procesos') && (
+                <button
+                  type="button"
+                  className="btn-dark min-h-12"
+                  onClick={() => {
+                    const target = folders.find((f) => f.key === 'psicologa.procesos');
+                    const url = sharedLink;
+                    setSharedLink(null);
+                    if (target) {
+                      enqueue(url, target.id);
+                      showToast('Guardado en Procesos.');
+                    }
+                  }}
+                >
+                  Guardar en Procesos
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn-line min-h-12"
+                onClick={() => {
+                  const target = folders.find((f) => f.key === 'links');
+                  const url = sharedLink;
+                  setSharedLink(null);
+                  enqueue(url, target?.id ?? null);
+                  showToast('Guardado en Links.');
+                }}
+              >
+                Guardar en Links
+              </button>
+            </div>
+          </Dialog>
+        )}
 
         {navPick !== null && (
           <Dialog title={`Cambiar «${tabLabel(navTabs[navPick])}»`} onClose={() => setNavPick(null)}>

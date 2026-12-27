@@ -8,6 +8,7 @@ import { eventTitle } from '@/lib/eventTitle';
 import { idOfColor } from '@/lib/gcal/colors';
 import { dayAnchor, gcalAnchor, noteAnchor } from '@/lib/links';
 import { stripMarks } from '@/lib/format';
+import { extractUrls, stripUrls } from '@/lib/text';
 import { REFLECTION_MAX } from '@/lib/phrase';
 import { suggest } from '@/lib/suggest';
 import { addDays, DAYS_SHORT, dayKey, eventWhen, fromLocal, MONTHS, shortWhen, startOfDay, toLocal } from '@/lib/time';
@@ -20,6 +21,7 @@ import { ExerciseDetail, type ExerciseNoun } from './Exercise';
 import { flatTree } from './FolderDialog';
 import { GcalStrip } from './GcalStrip';
 import { NoteLinks } from './LinkedNotes';
+import { LinkPreviewCard } from './LinkPreviewCard';
 import { AddLine, Empty, MoreButton, Shell, rowBorder, type FolderViewProps } from './FolderViews';
 import { IconCalendar, IconCheck, IconChat, IconChevron, IconClose, IconLock, IconPlus, IconQuote } from './icons';
 import { Inline, Rich } from './Rich';
@@ -359,13 +361,17 @@ export function PsicologaView(p: FolderViewProps) {
   const temasFolder = child('temas');
   const ejerciciosFolder = child('ejercicios');
   const mensajesFolder = child('mensajes');
+  const procesosFolder = child('procesos');
 
   const partition = (folder: FolderDto | null, fallback: (n: NoteDto) => boolean) =>
     p.notes.filter((n) => (folder ? n.folderId === folder.id : fallback(n)));
   const ejercicios = partition(ejerciciosFolder, () => false);
   const mensajes = partition(mensajesFolder, () => false);
   const notas = useMemo(() => (notasFolder ? p.notes.filter((n) => n.folderId === notasFolder.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id) : []), [p.notes, notasFolder]);
-  const temas = p.notes.filter((n) => !ejercicios.includes(n) && !mensajes.includes(n) && !notas.includes(n) && !(n.eventAt && n.folderId === p.folder.id));
+  const procesos = useMemo(() => (procesosFolder ? p.notes.filter((n) => n.folderId === procesosFolder.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id) : []), [p.notes, procesosFolder]);
+  const procesosPending = procesos.filter((n) => !n.done);
+  const procesosDone = procesos.filter((n) => n.done);
+  const temas = p.notes.filter((n) => !ejercicios.includes(n) && !mensajes.includes(n) && !notas.includes(n) && !procesos.includes(n) && !(n.eventAt && n.folderId === p.folder.id));
   const pending = ejercicios.filter((n) => !n.done);
   const finished = ejercicios.filter((n) => n.done);
   const pendingTemas = temas.filter((n) => !n.done);
@@ -382,12 +388,15 @@ export function PsicologaView(p: FolderViewProps) {
     if (n.folderId === null || !tree.has(n.folderId)) return null;
     if (mensajesFolder && n.folderId === mensajesFolder.id) return null;
     if (notasFolder && n.folderId === notasFolder.id) return null;
+    if (procesosFolder && n.folderId === procesosFolder.id) return null;
     if (n.eventAt && n.folderId === p.folder.id) return null;
     return 'tema';
   };
 
   const [showFinished, setShowFinished] = useState(true);
   const [showFinishedTemas, setShowFinishedTemas] = useState(true);
+  const [showProcesosDone, setShowProcesosDone] = useState(false);
+  const [linkValue, setLinkValue] = useState('');
   const [copied, setCopied] = useState<number | null>(null);
   const copy = async (n: NoteDto) => {
     try {
@@ -400,6 +409,41 @@ export function PsicologaView(p: FolderViewProps) {
   };
 
   const target = (folder: FolderDto | null) => folder?.id ?? p.folder.id;
+
+  const onPreview = p.onPreview;
+  useEffect(() => {
+    for (const n of procesos) if (!n.link && extractUrls(n.body).length > 0) onPreview(n);
+  }, [procesos, onPreview]);
+
+  const saveLink = () => {
+    const body = linkValue.trim();
+    if (!body || !procesosFolder) return;
+    p.onAdd(procesosFolder.id, body);
+    setLinkValue('');
+  };
+
+  const procesoRow = (n: NoteDto) => {
+    const url = extractUrls(n.body)[0] ?? null;
+    const own = firstLine(stripUrls(n.body)).trim();
+    const title = n.link?.title || own;
+    return (
+      <SwipeRow key={n.clientId} note={n} className={rowBorder} onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
+        <div className="@container flex flex-col gap-3 py-4">
+          {own && n.link?.title && own !== n.link.title && (
+            <p className="m-0 text-[15px] leading-snug break-words">
+              <Inline text={own} />
+            </p>
+          )}
+          <LinkPreviewCard url={url} title={title} description={n.link?.description ?? ''} image={n.link?.image ?? null} caption={`guardado ${shortWhen(new Date(n.createdAt), p.now)}`} color={p.folder.color} />
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-line" disabled={!p.online} onClick={() => p.onPatch(n, { done: !n.done })}>
+              {n.done ? 'Volver a llevar' : 'Ya lo hablé'}
+            </button>
+          </div>
+        </div>
+      </SwipeRow>
+    );
+  };
 
   const idsKey = [...ejercicios, ...temas]
     .map((n) => n.id)
@@ -475,7 +519,7 @@ export function PsicologaView(p: FolderViewProps) {
   );
 
   return (
-    <Shell {...p} icon={<IconChat width={28} height={28} />} caption="Salud mental" title={p.folder.name} subtitle="4 listas">
+    <Shell {...p} icon={<IconChat width={28} height={28} />} caption="Salud mental" title={p.folder.name} subtitle="5 listas">
       <section className="tint mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-[var(--r)] p-5 md:p-6">
         <div className="flex min-w-0 max-w-full flex-col gap-1.5 md:max-w-[26rem]">
           <span className="ink text-[13px]">{focus ? (focus.kind === 'ejercicio' ? 'Ejercicio pendiente' : 'Tema para charlar') : 'Todo al día'}</span>
@@ -531,6 +575,54 @@ export function PsicologaView(p: FolderViewProps) {
             )}
             {notas.length === 0 && p.loading && <p className="m-0 text-[14px] text-faint">Cargando…</p>}
             <BulletInput label="Agregar nota" placeholder="Escribí un punto y apretá Enter" disabled={!p.online} onSubmit={(b) => p.onAdd(notasFolder.id, b)} />
+          </>
+        ) : (
+          <p className="m-0 text-[14px] text-faint">Esta sección se activa al actualizar la base. Recargá la página.</p>
+        )}
+      </section>
+
+      <section aria-labelledby="psico-procesos" className={`${panel} mb-5`}>
+        <div className="flex flex-col gap-1">
+          <h2 id="psico-procesos" className="text-[17px] leading-tight font-bold tracking-tight">
+            Procesos
+          </h2>
+          <span className="text-[13px] text-muted">{procesos.length === 0 ? 'Posts de Instagram para llevar a sesión' : procesosPending.length === 0 ? 'Todo hablado' : `${procesosPending.length} para llevar a sesión`}</span>
+        </div>
+        {procesosFolder ? (
+          <>
+            <form
+              className="flex gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveLink();
+              }}
+            >
+              <input
+                type="text"
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                aria-label="Nuevo link de Procesos"
+                data-plain
+                placeholder="Pegá un link…"
+                value={linkValue}
+                onChange={(e) => setLinkValue(e.target.value)}
+                className="pillinput min-h-12 min-w-0 flex-1 px-4 text-[16px]"
+                style={{ borderRadius: 'var(--rc)' }}
+              />
+              <button type="submit" disabled={!linkValue.trim() || !p.online} className="btn-dark px-6">
+                Guardar
+              </button>
+            </form>
+            <div className="flex flex-col">
+              {procesosPending.length === 0 && <p className="text-[14px] text-faint">{p.loading ? 'Cargando…' : procesos.length === 0 ? 'Compartí un post de Instagram a Memo o pegá su link acá.' : 'No te quedan posts por llevar.'}</p>}
+              {procesosPending.map(procesoRow)}
+            </div>
+            {procesosDone.length > 0 && (
+              <Finished id="procesos-hablados" title="Ya hablados" count={procesosDone.length} open={showProcesosDone} onToggle={() => setShowProcesosDone((v) => !v)}>
+                {procesosDone.map(procesoRow)}
+              </Finished>
+            )}
           </>
         ) : (
           <p className="m-0 text-[14px] text-faint">Esta sección se activa al actualizar la base. Recargá la página.</p>

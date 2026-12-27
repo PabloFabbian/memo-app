@@ -20,7 +20,7 @@ export function GET(request: Request) {
       action: '/share-target',
       method: 'POST',
       enctype: 'multipart/form-data',
-      params: { files: [{ name: 'audio', accept: ['audio/*'] }] },
+      params: { title: 'title', text: 'text', url: 'url', files: [{ name: 'audio', accept: ['audio/*'] }] },
     },
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
