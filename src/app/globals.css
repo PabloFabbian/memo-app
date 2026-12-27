@@ -888,6 +888,17 @@ dialog {
   }
 }
 
+@keyframes narrive {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes nrise {
   from {
     opacity: 0;
@@ -989,6 +1000,9 @@ div.gi:active:not(:disabled) {
   }
   .nrise {
     animation: nrise 0.18s ease-out;
+  }
+  .narrive {
+    animation: narrive 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
   [data-enter='next'] {
     animation: songnext 0.2s ease-out;

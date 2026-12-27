@@ -228,11 +228,19 @@ self.addEventListener('fetch', (event) => {
       }
       return res;
     });
-    const timeout = new Promise((resolve) => setTimeout(resolve, SLOW_MS, null));
+    const exact = () => (keep ? caches.match(key) : Promise.resolve(undefined));
+    const nearest = async () => (keep && ((await caches.match(key)) || (await caches.match(url.pathname)))) || undefined;
     event.respondWith(
-      Promise.race([network, timeout])
-        .then(async (res) => res || (keep && ((await caches.match(key)) || (await caches.match(url.pathname)))) || network)
-        .catch(async () => (keep && ((await caches.match(key)) || (await caches.match(url.pathname)))) || (await caches.match(OFFLINE))),
+      exact()
+        .then((hit) => {
+          if (hit) {
+            network.catch(() => {});
+            return hit;
+          }
+          const timeout = new Promise((resolve) => setTimeout(resolve, SLOW_MS, null));
+          return Promise.race([network, timeout]).then(async (res) => res || (await nearest()) || network);
+        })
+        .catch(async () => (await nearest()) || (await caches.match(OFFLINE))),
     );
     event.waitUntil(network.then(() => refreshPrecache(false)).catch(() => {}));
     return;

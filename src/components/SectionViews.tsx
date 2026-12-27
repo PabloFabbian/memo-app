@@ -108,6 +108,10 @@ export function FrasesView(p: FolderViewProps) {
   const [moving, setMoving] = useState<NoteDto | null>(null);
   const [more, setMore] = useState(false);
   const [adding, setAdding] = useState(false);
+  const firstSeen = useRef<Set<string> | null>(null);
+  if (firstSeen.current === null) firstSeen.current = new Set(p.notes.map((n) => n.clientId));
+  const known = firstSeen.current;
+  let arrivals = 0;
 
   const pending = useMemo(() => p.notes.filter((n) => !n.reviewed), [p.notes]);
   const reviewed = useMemo(() => p.notes.filter((n) => n.reviewed).sort(touched), [p.notes]);
@@ -162,9 +166,12 @@ export function FrasesView(p: FolderViewProps) {
     const isWriting = writing === n.id;
     const isMoving = moving?.id === n.id;
     const reflection = n.reflection ?? '';
+    const arrived = !known.has(n.clientId);
+    const delay = arrived ? Math.min(arrivals++, 8) * 70 : 0;
+    const style = isWriting || isMoving ? { borderColor: 'var(--a)' } : arrived ? { animationDelay: `${delay}ms` } : undefined;
     return (
       <SwipeRow key={n.clientId} note={n} className="rounded-[var(--r)]" onEdit={() => p.onEdit(n)} onDelete={() => p.onDelete(n)}>
-        <article className={`nrise flex min-w-0 flex-col gap-4 rounded-[var(--r)] border p-5 md:p-6 ${isWriting || isMoving ? 'tint' : 'border-line'}`} style={isWriting || isMoving ? { borderColor: 'var(--a)' } : undefined}>
+        <article className={`${arrived ? 'narrive' : 'nrise'} flex min-w-0 flex-col gap-4 rounded-[var(--r)] border p-5 md:p-6 ${isWriting || isMoving ? 'tint' : 'border-line'}`} style={style}>
           <p className="m-0 text-[22px] leading-tight font-medium tracking-[-0.02em] break-words md:text-[24px]">
             “<Inline text={unquote(n.body)} />”
           </p>
