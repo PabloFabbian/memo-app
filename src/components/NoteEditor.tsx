@@ -10,7 +10,7 @@ import { newClientId } from '@/lib/client/storage';
 import { prepareImage } from '@/lib/client/image';
 import type { EditorKind } from '@/lib/editor';
 import { LINK_MAX } from '@/lib/linkmeta';
-import { AUDIO_MAX_BYTES, AUDIO_MAX_LABEL, SONG_FRET_MAX, cleanSong, isEmptySong, songOfNote } from '@/lib/song';
+import { AUDIO_MAX_BYTES, AUDIO_MAX_LABEL, SONG_FRET_MAX, SONG_MAX, cleanSong, isEmptySong, songCoverUrl, songOfNote } from '@/lib/song';
 import { appendChord, shapeChordInput } from '@/lib/chords';
 import { extractUrls } from '@/lib/text';
 import { formatDuration } from '@/lib/time';
@@ -507,6 +507,10 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
   const [drawing, setDrawing] = useState(false);
   const [rating, setRating] = useState(initial.rating ?? 0);
   const [fret, setFret] = useState(initial.fret ? String(initial.fret) : '');
+  const [about, setAbout] = useState(initial.about ?? '');
+  const [studio, setStudio] = useState(initial.studio ?? '');
+  const [cover, setCover] = useState<CoverChoice>({ kind: 'keep' });
+  const coverPicker = useRef<HTMLInputElement>(null);
   const [audios, setAudios] = useState<AudioItem[]>(() => savedItems(note));
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(0);
@@ -515,14 +519,33 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
   const [status, setStatus] = useState('');
   const latest = useRef(audios);
   latest.current = audios;
+  const latestCover = useRef(cover);
+  latestCover.current = cover;
   const refocus = useRef<{ key: string; move: 'up' | 'down' } | null>(null);
 
   useEffect(
     () => () => {
       for (const item of latest.current) if (item.kind === 'new') URL.revokeObjectURL(item.url);
+      if (latestCover.current.kind === 'file') URL.revokeObjectURL(latestCover.current.url);
     },
     [],
   );
+
+  const swapCover = (next: CoverChoice) => {
+    if (cover.kind === 'file') URL.revokeObjectURL(cover.url);
+    setCover(next);
+  };
+
+  const chooseCover = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    try {
+      const blob = await prepareImage(file);
+      swapCover({ kind: 'file', blob, url: URL.createObjectURL(blob) });
+    } catch {
+      setError('No se pudo usar esa imagen. Probá con un JPG, PNG o WebP.');
+    }
+  };
 
   useEffect(() => {
     const target = refocus.current;
@@ -534,13 +557,16 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
     (same && !same.disabled ? same : other)?.focus();
   }, [audios]);
 
-  const draft = cleanSong({ title, lyrics, chords, rating, fret });
+  const draft = cleanSong({ title, lyrics, chords, rating, fret, about, studio });
+  const studioInvalid = studio.trim() !== '' && draft.studio === undefined;
+  const savedCover = note?.song?.cover ? songCoverUrl(note.id, note.song.cover) : null;
+  const shownCover = cover.kind === 'file' ? cover.url : cover.kind === 'remove' ? null : savedCover;
   const keptIds = audios.filter((item): item is SavedAudio => item.kind === 'saved' && !item.removed).map((item) => item.id);
   const reordered = keptIds.join(',') !== (note?.audios ?? []).map((a) => a.id).filter((id) => keptIds.includes(id)).join(',');
   const audioChanged = reordered || audios.some((item) => item.kind === 'new' || item.removed || renamed(item));
-  const fieldsChanged = !note || draft.title !== initial.title || draft.lyrics !== initial.lyrics || draft.chords !== initial.chords || (draft.rating ?? 0) !== (initial.rating ?? 0) || (draft.fret ?? 0) !== (initial.fret ?? 0);
-  const changed = fieldsChanged || audioChanged;
-  const ready = online && !busy && !isEmptySong(draft) && changed;
+  const fieldsChanged = !note || draft.title !== initial.title || draft.lyrics !== initial.lyrics || draft.chords !== initial.chords || (draft.rating ?? 0) !== (initial.rating ?? 0) || (draft.fret ?? 0) !== (initial.fret ?? 0) || (draft.about ?? '') !== (initial.about ?? '') || (draft.studio ?? '') !== (initial.studio ?? '');
+  const changed = fieldsChanged || audioChanged || cover.kind !== 'keep';
+  const ready = online && !busy && !isEmptySong(draft) && !studioInvalid && changed;
 
   const addAudios = (added: FreshAudio[]) => setAudios((list) => hoist([...list, ...added], added.map((item) => item.key)));
   const settleAudio = (key: string) =>
@@ -607,6 +633,14 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
     } catch (e) {
       queueNamed(saved);
       onSaved(saved, { created, warning: `Se guardó la canción, pero no todos los audios: ${audioFailure(e, 'falló la subida.').replace(/\.$/, '')}.` });
+      return;
+    }
+    try {
+      if (cover.kind === 'file') saved = await api.putImage(saved.id, cover.blob);
+      else if (cover.kind === 'remove' && saved.song?.cover) saved = await api.deleteSongCover(saved.id);
+    } catch (e) {
+      queueNamed(saved);
+      onSaved(saved, { created, warning: `Se guardó la canción, pero la portada no: ${failure(e, 'falló la subida.', IMAGE_TOO_LARGE).replace(/\.$/, '')}.` });
       return;
     }
     queueNamed(saved);
@@ -686,6 +720,66 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
           <span className="text-[13px] font-medium text-muted">Audios</span>
           <AudioField note={note} items={audios} disabled={busy} status={status} onAdd={addAudios} onRename={renameAudio} onSettle={settleAudio} onMove={moveAudio} onRemove={removeAudio} onRestore={restoreAudio} />
         </div>
+        <div className="flex flex-col gap-4 border-t border-line pt-4">
+          <span className="text-[13px] font-medium text-muted">Sobre la canción</span>
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex size-24 flex-none items-center justify-center overflow-hidden rounded-[var(--r)] border border-line bg-surface">
+              {shownCover ? <img src={shownCover} alt="Portada de la canción" className="size-full object-cover" /> : <span className="px-2 text-center text-[12px] text-faint">Sin portada</span>}
+            </div>
+            <div className="flex flex-col items-start gap-2">
+              <input
+                ref={coverPicker}
+                type="file"
+                hidden
+                accept="image/*"
+                aria-label="Archivo de portada"
+                onChange={(e) => {
+                  void chooseCover(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+              <button type="button" className={`${quietButton} gap-2`} disabled={busy} onClick={() => coverPicker.current?.click()}>
+                <IconUpload width={16} height={16} />
+                {shownCover ? 'Cambiar portada' : 'Subir portada'}
+              </button>
+              {shownCover && (
+                <button type="button" className={quietButton} disabled={busy} onClick={() => swapCover({ kind: 'remove' })}>
+                  Quitar portada
+                </button>
+              )}
+              {cover.kind !== 'keep' && (
+                <button type="button" className="text-[13px] text-muted underline underline-offset-2" onClick={() => swapCover({ kind: 'keep' })}>
+                  Deshacer
+                </button>
+              )}
+            </div>
+          </div>
+          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
+            Descripción
+            <AutoGrow value={about} minRows={3} maxLength={SONG_MAX.about} onChange={(e) => setAbout(e.target.value)} className={`${fieldClass} leading-relaxed`} placeholder="De qué trata, cómo nació, con quién la grabaste" />
+          </label>
+          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
+            Link de Studio
+            <input
+              type="url"
+              inputMode="url"
+              data-plain
+              value={studio}
+              maxLength={SONG_MAX.studio}
+              onChange={(e) => setStudio(e.target.value)}
+              className={fieldClass}
+              placeholder="https://…"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+            />
+            {studioInvalid && (
+              <span className="text-[12px] font-normal" style={{ color: 'var(--danger)' }}>
+                Tiene que empezar con https://
+              </span>
+            )}
+          </label>
+        </div>
         {!online && <p className="m-0 text-[13px] text-muted">Necesitás conexión para guardar canciones.</p>}
         {error && (
           <p role="alert" className="m-0 text-[13px] font-medium" style={{ color: 'var(--danger)' }}>
@@ -704,6 +798,8 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
     </Dialog>
   );
 }
+
+type CoverChoice = { kind: 'keep' } | { kind: 'remove' } | { kind: 'file'; blob: Blob; url: string };
 
 type ImageChoice = { kind: 'keep' } | { kind: 'remove' } | { kind: 'file'; blob: Blob; url: string } | { kind: 'url'; value: string };
 

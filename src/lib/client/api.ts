@@ -206,6 +206,8 @@ export const fetchPreview = (id: number, force = false) =>
 export const patchLink = (id: number, link: { title: string; description: string; image?: string | null }, body?: string) =>
   patchNote(id, { link, ...(body !== undefined ? { body } : {}) });
 
+export const deleteSongCover = (id: number) => request<{ note: NoteDto }>(`/api/notes/${id}/image`, { method: 'DELETE' }).then((r) => r.note);
+
 export async function putImage(id: number, blob: Blob): Promise<NoteDto> {
   let res: Response;
   try {

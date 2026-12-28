@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { asInt, fail, unlockedSet } from '@/lib/http';
 import { IMAGE_MAX_BYTES } from '@/lib/linkmeta';
-import { RepoError, getImage, readBlobRange, saveImage } from '@/lib/repo';
+import { RepoError, getImage, readBlobRange, removeSongCover, saveImage } from '@/lib/repo';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +33,15 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
     const id = await noteId(ctx);
     if (Number(req.headers.get('content-length') ?? 0) > IMAGE_MAX_BYTES) throw new RepoError('too_large', 'image too large');
     const note = await saveImage(id, req.headers.get('content-type') ?? '', Buffer.from(await req.arrayBuffer()), await unlockedSet());
+    return NextResponse.json({ note });
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function DELETE(_req: NextRequest, ctx: Ctx) {
+  try {
+    const note = await removeSongCover(await noteId(ctx), await unlockedSet());
     return NextResponse.json({ note });
   } catch (e) {
     return fail(e);

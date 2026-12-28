@@ -1,4 +1,5 @@
 import { audioUrl } from '../audios';
+import { songCoverUrl } from '../song';
 
 export const MEDIA_CACHE = 'mn-media-v1';
 const IMAGE = /^\/api\/(notes|albums|entries)\/\d+\/image\?v=[^"\s]+$/;
@@ -31,13 +32,16 @@ export function findMedia(data: unknown, out: Set<string>, depth = 0): void {
       if (typeof id === 'number') out.add(audioUrl(rec.id, id, rec.updatedAt));
     }
   }
+  if (typeof rec.id === 'number' && rec.song && typeof rec.song === 'object') {
+    const cover = (rec.song as { cover?: unknown }).cover;
+    if (typeof cover === 'string' && cover) out.add(songCoverUrl(rec.id, cover));
+  }
   for (const value of Object.values(rec)) {
     if (typeof value === 'string') {
       if (value.charCodeAt(0) === 47 && IMAGE.test(value)) out.add(value);
     } else findMedia(value, out, depth + 1);
   }
 }
-
 export function readOfflineState(): OfflineState {
   const idle: OfflineState = { at: null, total: 0, have: 0, failed: 0, bytes: null, running: false };
   try {

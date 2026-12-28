@@ -465,7 +465,7 @@ async function findByClientId(clientId: string): Promise<NoteDto | null> {
 }
 
 export async function createNote(p: CreateParams, preloaded?: FolderRow[]): Promise<CreateResult> {
-  const song = p.song ? cleanSong(p.song) : null;
+  const song = p.song ? cleanSong({ ...p.song, cover: undefined }) : null;
   if (song && isEmptySong(song)) throw new RepoError('invalid', 'empty song');
   const body = song ? composeSong(song) : clampText(p.body.replace(/\r\n?/g, '\n').trim(), MAX_BODY);
   if (!body) throw new RepoError('invalid', 'empty body');
@@ -586,7 +586,7 @@ export async function updateNote(id: number, p: UpdateParams): Promise<NoteDto> 
   const stored = async () => (link === undefined ? (link = await storedLinkOf(id)) : link);
 
   if (p.song !== undefined) {
-    const song = cleanSong(p.song);
+    const song = cleanSong({ ...p.song, cover: current.song?.cover });
     if (isEmptySong(song)) throw new RepoError('invalid', 'empty song');
     const composed = composeSong(song);
     set('body', composed);
@@ -926,9 +926,23 @@ export async function saveImage(id: number, mime: string, data: Buffer, unlocked
   if (data.length === 0) throw new RepoError('invalid', 'empty image');
   if (data.length > IMAGE_MAX_BYTES) throw new RepoError('too_large', 'image too large');
   const note = await assertNoteAccess(id, unlocked, await loadFolders());
+  if (note.song) {
+    await putBlob(id, 'image', type, data);
+    const rows = await query(`UPDATE notes SET song = $2::jsonb, updated_at = now() WHERE id = $1 RETURNING ${NOTE_COLUMNS}`, [id, JSON.stringify({ ...note.song, cover: new Date().toISOString() })]);
+    return toNote(rows[0]);
+  }
   const base = (await storedLinkOf(id)) ?? blankLink(note.body);
   await putBlob(id, 'image', type, data);
   const rows = await query(`UPDATE notes SET link = $2::jsonb, updated_at = now() WHERE id = $1 RETURNING ${NOTE_COLUMNS}`, [id, JSON.stringify({ ...base, image: 'local' })]);
+  return toNote(rows[0]);
+}
+
+export async function removeSongCover(id: number, unlocked: ReadonlySet<number>): Promise<NoteDto> {
+  const note = await assertNoteAccess(id, unlocked, await loadFolders());
+  if (!note.song) throw new RepoError('invalid', 'not a song');
+  await dropBlob(id, 'image');
+  const { cover: _cover, ...rest } = note.song;
+  const rows = await query(`UPDATE notes SET song = $2::jsonb, updated_at = now() WHERE id = $1 RETURNING ${NOTE_COLUMNS}`, [id, JSON.stringify(rest)]);
   return toNote(rows[0]);
 }
 

@@ -11,7 +11,7 @@ import { stripMarks } from '@/lib/format';
 import { noteAnchor } from '@/lib/links';
 import { AUDIO_ACCEPT } from '@/lib/audioFile';
 import { audioCount, audioLabel, audioUrl } from '@/lib/audios';
-import { chordCells, chordRows, neighbour, songOfNote, songTitle, sortSongs, swipeOf, type SongFields, type SwipeDirection } from '@/lib/song';
+import { chordCells, chordRows, neighbour, songCoverUrl, songOfNote, songTitle, sortSongs, swipeOf, type SongFields, type SwipeDirection } from '@/lib/song';
 import { normalize } from '@/lib/text';
 import { CONSULTA_TITLE_MAX } from '@/lib/consultas';
 import { dayKey, eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
@@ -782,6 +782,8 @@ function SongDetail({
   const capo = text.match(/\bcapo\s*(?:en\s*)?(\d{1,2})/i)?.[1];
   const bpm = text.match(/\b(\d{2,3})\s*bpm\b/i)?.[1];
   const position = fields.fret ? `Traste ${fields.fret}` : capo ? `Capo ${capo}` : null;
+  const cover = fields.cover ? songCoverUrl(note.id, fields.cover) : null;
+  const hasAbout = Boolean(cover || fields.about || fields.studio);
   const tags = [tonic ? `Tono ${tonic}` : null, hasChords ? null : position, bpm ? `${bpm} bpm` : null].filter((t): t is string => t !== null);
 
   return (
@@ -896,6 +898,25 @@ function SongDetail({
           </div>
         )}
       </div>
+
+      {hasAbout && (
+        <section aria-label="Sobre la canción" className="flex items-start gap-4 rounded-[var(--r)] border border-line p-4 @md/song:gap-5 @md/song:p-5 md:p-6">
+          {cover && <img src={cover} alt={`Portada de ${fields.title || 'la canción'}`} className="aspect-square w-28 flex-none rounded-[var(--r)] border border-line object-cover @md/song:w-40 @2xl/song:w-52" />}
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            {fields.about && (
+              <div className="m-0 text-[16px] leading-relaxed break-words @md/song:text-[17px]">
+                <Rich text={fields.about} />
+              </div>
+            )}
+            {fields.studio && (
+              <a href={fields.studio} target="_blank" rel="noopener noreferrer" className="btn-line gap-2 self-start">
+                <IconMusic width={16} height={16} />
+                Abrir en Studio
+              </a>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

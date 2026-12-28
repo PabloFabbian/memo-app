@@ -7,9 +7,12 @@ export interface SongFields {
   chords: string;
   rating?: number;
   fret?: number;
+  about?: string;
+  studio?: string;
+  cover?: string;
 }
 
-export const SONG_MAX = { title: 120, chords: 2000, lyrics: 16000 } as const;
+export const SONG_MAX = { title: 120, chords: 2000, lyrics: 16000, about: 1200, studio: 400 } as const;
 export const SONG_RATING_MAX = 7;
 export const SONG_FRET_MAX = 24;
 export const AUDIO_DIRECT_MAX_BYTES = 4 * 1024 * 1024;
@@ -31,16 +34,32 @@ function boundedInt(value: unknown, max: number): number {
 export const cleanRating = (value: unknown): number => boundedInt(value, SONG_RATING_MAX);
 export const cleanFret = (value: unknown): number => boundedInt(value, SONG_FRET_MAX);
 
-export function cleanSong(input: { title?: unknown; lyrics?: unknown; chords?: unknown; rating?: unknown; fret?: unknown }): SongFields {
+const STUDIO_URL = /^https?:\/\/[^\s<>"']+$/i;
+const COVER_STAMP = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
+
+export function cleanStudio(value: unknown): string {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  return raw.length <= SONG_MAX.studio && STUDIO_URL.test(raw) ? raw : '';
+}
+
+export const songCoverUrl = (noteId: number, cover: string): string => `/api/notes/${noteId}/image?v=${encodeURIComponent(cover)}`;
+
+export function cleanSong(input: { title?: unknown; lyrics?: unknown; chords?: unknown; rating?: unknown; fret?: unknown; about?: unknown; studio?: unknown; cover?: unknown }): SongFields {
   const text = (value: unknown, max: number) => (typeof value === 'string' ? unixLines(value).trim().slice(0, max) : '');
   const rating = cleanRating(input.rating);
   const fret = cleanFret(input.fret);
+  const about = text(input.about, SONG_MAX.about);
+  const studio = cleanStudio(input.studio);
+  const cover = typeof input.cover === 'string' && COVER_STAMP.test(input.cover) ? input.cover : '';
   return {
     title: text(input.title, SONG_MAX.title).replace(/\s*\n\s*/g, ' '),
     chords: text(input.chords, SONG_MAX.chords),
     lyrics: text(input.lyrics, SONG_MAX.lyrics),
     ...(rating > 0 ? { rating } : {}),
     ...(fret > 0 ? { fret } : {}),
+    ...(about ? { about } : {}),
+    ...(studio ? { studio } : {}),
+    ...(cover ? { cover } : {}),
   };
 }
 
