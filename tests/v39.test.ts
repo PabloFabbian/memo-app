@@ -44,7 +44,6 @@ describe('chord naming', () => {
   it('refuses what it cannot name', () => {
     expect(name(x, x, x, x, x, x)).toBeNull();
     expect(name(x, x, x, x, x, 3)).toBeNull();
-    expect(name(0, 0, 0, 0, 0, 0)).toBeNull();
     expect(name(0, 1, 2, 3, 4, 5)).toBeNull();
   });
 

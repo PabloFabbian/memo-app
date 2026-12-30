@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { nameChord, type FretState } from '@/lib/chordName';
+import { readChord, type FretState } from '@/lib/chordName';
 import { Dialog, primaryButton, quietButton } from './Dialog';
 
 const STRINGS = ['Mi grave', 'La', 'Re', 'Sol', 'Si', 'Mi agudo'];
@@ -13,7 +13,7 @@ const GAP = 36;
 const TOP = 58;
 const CELL = 46;
 const WIDTH = LEFT + GAP * 5 + 44;
-const HEIGHT = TOP + CELL * ROWS + 18;
+const HEIGHT = TOP + CELL * ROWS + 40;
 
 const stringX = (i: number) => LEFT + GAP * i;
 const rowY = (row: number) => TOP + CELL * row;
@@ -21,7 +21,10 @@ const rowY = (row: number) => TOP + CELL * row;
 export function ChordPad({ onAdd, onClose }: { onAdd: (name: string) => void; onClose: () => void }) {
   const [frets, setFrets] = useState<FretState[]>([0, 0, 0, 0, 0, 0]);
   const [base, setBase] = useState(1);
-  const name = useMemo(() => nameChord(frets), [frets]);
+  const reading = useMemo(() => readChord(frets), [frets]);
+  const name = reading.name;
+  const noteOf = (string: number) => reading.notes.find((n) => n.string === string)?.note ?? null;
+  const rootNote = reading.parts[0]?.note ?? null;
 
   const put = (string: number, fret: number) => setFrets((cur) => cur.map((f, i) => (i === string ? (f === fret ? 0 : fret) : f)));
   const flip = (string: number) => setFrets((cur) => cur.map((f, i) => (i === string ? (f === null ? 0 : null) : f)));
@@ -45,9 +48,26 @@ export function ChordPad({ onAdd, onClose }: { onAdd: (name: string) => void; on
   return (
     <Dialog title="Dibujar un acorde" onClose={onClose} wide>
       <div className="flex flex-col gap-4">
-        <div className="flex items-baseline gap-3" aria-live="polite">
-          <span className="text-[13px] font-medium text-muted">Acorde</span>
-          <strong className={`text-[34px] leading-none tracking-[-0.03em] ${name ? '' : 'text-faint'}`}>{name ?? 'Sin nombre'}</strong>
+        <div className="flex flex-col gap-2" aria-live="polite">
+          <div className="flex items-baseline gap-3">
+            <span className="text-[13px] font-medium text-muted">Acorde</span>
+            <strong className={`text-[34px] leading-none tracking-[-0.03em] ${name ? '' : 'text-faint'}`}>{name ?? 'Sin nombre'}</strong>
+          </div>
+          {name ? (
+            <>
+              <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0" aria-label="Notas del acorde y su función">
+                {reading.parts.map((part) => (
+                  <li key={part.note} className="flex items-baseline gap-1.5 rounded-full border border-line px-2.5 py-1 text-[13px]">
+                    <strong>{part.note}</strong>
+                    <span className="text-muted">{part.label}</span>
+                  </li>
+                ))}
+              </ul>
+              {reading.also.length > 0 && <p className="m-0 text-[13px] text-muted">También se lee como {reading.also.join(' o ')}.</p>}
+            </>
+          ) : (
+            <p className="m-0 text-[13px] text-muted">{reading.notes.length < 2 ? 'Marcá al menos dos notas distintas para que te diga el nombre.' : 'Con estas notas no encuentro un acorde conocido. Probá sacando o moviendo un dedo.'}</p>
+          )}
         </div>
 
         <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="mx-auto h-auto w-full max-w-[320px] touch-manipulation select-none" role="group" aria-label="Diagrama del mástil, seis cuerdas">
@@ -91,6 +111,15 @@ export function ChordPad({ onAdd, onClose }: { onAdd: (name: string) => void; on
               );
             }),
           )}
+
+          {frets.map((_, s) => {
+            const note = noteOf(s);
+            return note ? (
+              <text key={`n${s}`} x={stringX(s)} y={rowY(ROWS) + 26} textAnchor="middle" fontSize="15" fontWeight={note === rootNote ? 800 : 500} fill={note === rootNote ? 'var(--fg)' : 'var(--muted)'}>
+                {note}
+              </text>
+            ) : null;
+          })}
 
           {frets.map((state, s) => (
             <g

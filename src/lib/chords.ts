@@ -1,4 +1,4 @@
-const CHORD = /^[A-G](?:#|b)?(?:maj7|maj|min7|min|m7|m6|m9|m|dim7|dim|aug|sus2|sus4|sus|add9|7|9|11|13|6|5)?(?:\/[A-G](?:#|b)?)?$/;
+const CHORD = /^[A-G](?:#|b)?(?:maj|min|dim|aug|m|sus)?(?:\d{1,2})?(?:[#b]\d{1,2}|sus[24]?|add\d{1,2}|maj\d{1,2}|m\d{1,2})*(?:\/[A-G](?:#|b)?)?$/;
 const SEPARATORS = new Set(['-', '–', '|', '/']);
 
 export function isChord(token: string): boolean {
