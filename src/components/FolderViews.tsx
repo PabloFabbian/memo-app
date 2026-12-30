@@ -1,5 +1,6 @@
 'use client';
 
+import { ChordHint } from './ChordHint';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { albumCover, albumOfSong, albumTag, type AlbumDto } from '@/lib/albums';
 import * as api from '@/lib/client/api';
@@ -884,9 +885,7 @@ function SongDetail({
                   <div key={r} className="flex flex-wrap items-center gap-1 @md/song:gap-1.5">
                     {row.map((c, i) =>
                       c.kind === 'chord' ? (
-                        <span key={i} className="tint ink flex min-w-8 items-center justify-center rounded-[var(--rc)] px-1 py-1.5 text-[15px] font-bold @md/song:min-w-9 @md/song:px-1.5 @2xl/song:min-w-10 @2xl/song:px-2 @2xl/song:py-2 @2xl/song:text-[17px]">
-                          {c.text}
-                        </span>
+                        <ChordHint key={i} chord={c.text} className="tint ink flex min-w-8 items-center justify-center rounded-[var(--rc)] px-1 py-1.5 text-[15px] font-bold @md/song:min-w-9 @md/song:px-1.5 @2xl/song:min-w-10 @2xl/song:px-2 @2xl/song:py-2 @2xl/song:text-[17px]" />
                       ) : (
                         <span key={i} className="rep ink">
                           <span aria-hidden="true">×{c.times}</span>
