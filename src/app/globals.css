@@ -2356,9 +2356,26 @@ div.gi:active:not(:disabled) {
     background: transparent;
     cursor: zoom-out;
   }
+  .cover-zoom:not([data-ready]) img {
+    opacity: 0;
+  }
   .cover-zoom::backdrop {
     background: rgb(0 0 0 / 0.82);
     backdrop-filter: blur(6px);
+  }
+  .cover-zoom[data-phase='in']::backdrop {
+    animation: zoom-backdrop var(--zoom-dur, 340ms) ease both;
+  }
+  .cover-zoom[data-phase='out']::backdrop {
+    animation: zoom-backdrop var(--zoom-dur, 240ms) ease reverse both;
+  }
+  @keyframes zoom-backdrop {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
   }
   .cover-zoom img {
     display: block;

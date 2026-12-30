@@ -55,16 +55,76 @@ export function useAlbums(stamp: number, online: boolean): { albums: AlbumDto[] 
 
 const sameSet = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((id) => b.includes(id));
 
-export function CoverZoom({ src, onClose, label = 'Foto del álbum' }: { src: string; onClose: () => void; label?: string }) {
+export function CoverZoom({ src, onClose, label = 'Foto del álbum', from }: { src: string; onClose: () => void; label?: string; from?: DOMRect | null }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const img = useRef<HTMLImageElement>(null);
+  const closing = useRef(false);
+
+  const pose = useCallback(() => {
+    const el = img.current;
+    if (!el) return null;
+    const to = el.getBoundingClientRect();
+    if (!from || to.width === 0 || to.height === 0) return { x: 0, y: 0, scale: 0.6 };
+    return {
+      x: from.left + from.width / 2 - (to.left + to.width / 2),
+      y: from.top + from.height / 2 - (to.top + to.height / 2),
+      scale: Math.max(0.05, from.width / to.width),
+    };
+  }, [from]);
+
+  const play = useCallback(
+    (opening: boolean, done?: () => void) => {
+      const el = img.current;
+      const box = ref.current;
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const at = pose();
+      if (box) box.dataset.ready = '';
+      if (!el || !box || !at || reduced || typeof el.animate !== 'function') {
+        done?.();
+        return;
+      }
+      const small = `translate(${at.x}px, ${at.y}px) scale(${at.scale})`;
+      const frames = opening ? [{ transform: small, opacity: 0.4 }, { transform: 'none', opacity: 1 }] : [{ transform: 'none', opacity: 1 }, { transform: small, opacity: 0 }];
+      const timing: KeyframeAnimationOptions = { duration: opening ? 340 : 240, easing: opening ? 'cubic-bezier(0.2, 0.8, 0.2, 1)' : 'cubic-bezier(0.4, 0, 1, 1)', fill: 'both' };
+      box.style.setProperty('--zoom-dur', `${timing.duration}ms`);
+      box.dataset.phase = opening ? 'in' : 'out';
+      el.animate(frames, timing).onfinish = () => done?.();
+    },
+    [pose],
+  );
+
   useEffect(() => {
     const el = ref.current;
     if (el && !el.open) el.showModal();
-    return () => el?.close();
-  }, []);
+    const image = img.current;
+    const start = () => play(true);
+    if (image?.complete && image.naturalWidth > 0) start();
+    else image?.addEventListener('load', start, { once: true });
+    return () => {
+      image?.removeEventListener('load', start);
+      el?.close();
+    };
+  }, [play]);
+
+  const dismiss = () => {
+    if (closing.current) return;
+    closing.current = true;
+    play(false, onClose);
+  };
+
   return (
-    <dialog ref={ref} className="cover-zoom" aria-label={label} onClose={onClose} onClick={onClose}>
-      <img src={src} alt="" />
+    <dialog
+      ref={ref}
+      className="cover-zoom"
+      aria-label={label}
+      onCancel={(e) => {
+        e.preventDefault();
+        dismiss();
+      }}
+      onClose={onClose}
+      onClick={dismiss}
+    >
+      <img ref={img} src={src} alt="" />
     </dialog>
   );
 }
@@ -131,7 +191,7 @@ function AlbumDialog({
   const [filter, setFilter] = useState('');
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
-  const [zoom, setZoom] = useState(false);
+  const [zoom, setZoom] = useState<DOMRect | null | false>(false);
   const needle = normalize(filter.trim());
   const sorted = useMemo(() => [...songs].sort((a, b) => normalize(a.title).localeCompare(normalize(b.title), 'es')), [songs]);
   const shown = needle ? sorted.filter((s) => normalize(s.title).includes(needle)) : sorted;
@@ -181,7 +241,7 @@ function AlbumDialog({
         />
         {preview ? (
           <div className="flex items-center gap-4">
-            <button type="button" className="alb-cover h-32 w-32 flex-none cursor-zoom-in" aria-label="Ver la foto en grande" onClick={() => setZoom(true)}>
+            <button type="button" className="alb-cover h-32 w-32 flex-none cursor-zoom-in" aria-label="Ver la foto en grande" onClick={(e) => setZoom(e.currentTarget.getBoundingClientRect())}>
               <img src={preview} alt="" />
             </button>
             <div className="flex min-w-0 flex-col items-start gap-1">
@@ -203,7 +263,7 @@ function AlbumDialog({
             </button>
           </div>
         )}
-        {zoom && preview && <CoverZoom src={preview} onClose={() => setZoom(false)} />}
+        {zoom !== false && preview && <CoverZoom src={preview} from={zoom} onClose={() => setZoom(false)} />}
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor={`${uid}-name`} className="text-[13px] text-muted">
