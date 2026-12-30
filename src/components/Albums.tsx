@@ -55,7 +55,7 @@ export function useAlbums(stamp: number, online: boolean): { albums: AlbumDto[] 
 
 const sameSet = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((id) => b.includes(id));
 
-function CoverZoom({ src, onClose }: { src: string; onClose: () => void }) {
+export function CoverZoom({ src, onClose, label = 'Foto del álbum' }: { src: string; onClose: () => void; label?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -63,7 +63,7 @@ function CoverZoom({ src, onClose }: { src: string; onClose: () => void }) {
     return () => el?.close();
   }, []);
   return (
-    <dialog ref={ref} className="cover-zoom" aria-label="Foto del álbum" onClose={onClose} onClick={onClose}>
+    <dialog ref={ref} className="cover-zoom" aria-label={label} onClose={onClose} onClick={onClose}>
       <img src={src} alt="" />
     </dialog>
   );

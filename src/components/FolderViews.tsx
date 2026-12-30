@@ -17,7 +17,7 @@ import { CONSULTA_TITLE_MAX } from '@/lib/consultas';
 import { dayKey, eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
 import type { SemanaDto } from '@/lib/semana';
 import type { FolderDto, GcalDto, GcalEventDto, NoteDto } from '@/lib/types';
-import { AlbumDescription, AlbumStrip, useAlbumEditor, useAlbums, type AlbumTrack } from './Albums';
+import { AlbumDescription, AlbumStrip, CoverZoom, useAlbumEditor, useAlbums, type AlbumTrack } from './Albums';
 import { BarrasPanel } from './Barras';
 import { DateTile } from './DateTile';
 import { EventDialog } from './EventDialog';
@@ -783,6 +783,8 @@ function SongDetail({
   const bpm = text.match(/\b(\d{2,3})\s*bpm\b/i)?.[1];
   const position = fields.fret ? `Traste ${fields.fret}` : capo ? `Capo ${capo}` : null;
   const cover = fields.cover ? songCoverUrl(note.id, fields.cover) : null;
+  const [zoom, setZoom] = useState(false);
+  const aboutBesideCover = Boolean(cover && hasChords && fields.about);
   const hasAbout = Boolean(cover || fields.about || fields.studio);
   const tags = [tonic ? `Tono ${tonic}` : null, hasChords ? null : position, bpm ? `${bpm} bpm` : null].filter((t): t is string => t !== null);
 
@@ -897,8 +899,15 @@ function SongDetail({
               </div>
             </section>
             {cover && (
-              <figure className="m-0 hidden rounded-[var(--r)] border border-line p-2 @xl/song:block @xl/song:p-3 @2xl/song:p-4">
-                <img src={cover} alt={`Portada de ${fields.title || 'la canción'}`} className="block h-auto w-full rounded-[var(--r)]" />
+              <figure className="m-0 hidden flex-col gap-3 rounded-[var(--r)] border border-line p-2 @xl/song:flex @xl/song:p-3 @2xl/song:p-4">
+                <button type="button" className="block w-full cursor-zoom-in rounded-[var(--r)]" aria-label="Ver la foto en grande" onClick={() => setZoom(true)}>
+                  <img src={cover} alt={`Portada de ${fields.title || 'la canción'}`} className="block h-auto w-full rounded-[var(--r)]" />
+                </button>
+                {fields.about && (
+                  <div className="m-0 text-[14px] leading-relaxed break-words @2xl/song:text-[15px]">
+                    <Rich text={fields.about} />
+                  </div>
+                )}
               </figure>
             )}
             </div>
@@ -907,11 +916,15 @@ function SongDetail({
       </div>
 
       {hasAbout && (
-        <section aria-label="Sobre la canción" className={`flex flex-col gap-4 ${cover && hasChords && !fields.about && !fields.studio ? '@xl/song:hidden ' : ''} rounded-[var(--r)] border border-line p-4 @md/song:gap-5 @md/song:p-5 md:p-6`}>
-          {cover && <img src={cover} alt={`Portada de ${fields.title || 'la canción'}`} className={`h-auto max-h-[32rem] w-auto max-w-full self-start rounded-[var(--r)] border border-line ${hasChords ? '@xl/song:hidden' : ''}`} />}
+        <section aria-label="Sobre la canción" className={`flex flex-col gap-4 ${cover && hasChords && !fields.studio ? '@xl/song:hidden ' : ''} rounded-[var(--r)] border border-line p-4 @md/song:gap-5 @md/song:p-5 md:p-6`}>
+          {cover && (
+            <button type="button" className={`self-start cursor-zoom-in rounded-[var(--r)] ${hasChords ? '@xl/song:hidden' : ''}`} aria-label="Ver la foto en grande" onClick={() => setZoom(true)}>
+              <img src={cover} alt={`Portada de ${fields.title || 'la canción'}`} className="block h-auto max-h-[32rem] w-auto max-w-full rounded-[var(--r)] border border-line" />
+            </button>
+          )}
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             {fields.about && (
-              <div className="m-0 text-[16px] leading-relaxed break-words @md/song:text-[17px]">
+              <div className={`m-0 text-[16px] leading-relaxed break-words @md/song:text-[17px] ${aboutBesideCover ? '@xl/song:hidden' : ''}`}>
                 <Rich text={fields.about} />
               </div>
             )}
@@ -924,6 +937,7 @@ function SongDetail({
           </div>
         </section>
       )}
+      {zoom && cover && <CoverZoom src={cover} label={`Portada de ${fields.title || 'la canción'}`} onClose={() => setZoom(false)} />}
     </div>
   );
 }
