@@ -724,7 +724,7 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
           <span className="text-[13px] font-medium text-muted">Sobre la canción</span>
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex size-24 flex-none items-center justify-center overflow-hidden rounded-[var(--r)] border border-line bg-surface">
-              {shownCover ? <img src={shownCover} alt="Portada de la canción" className="size-full object-cover" /> : <span className="px-2 text-center text-[12px] text-faint">Sin portada</span>}
+              {shownCover ? <img src={shownCover} alt="Portada de la canción" className="size-full object-contain" /> : <span className="px-2 text-center text-[12px] text-faint">Sin portada</span>}
             </div>
             <div className="flex flex-col items-start gap-2">
               <input

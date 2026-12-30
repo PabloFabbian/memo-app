@@ -900,8 +900,8 @@ function SongDetail({
       </div>
 
       {hasAbout && (
-        <section aria-label="Sobre la canción" className="flex items-start gap-4 rounded-[var(--r)] border border-line p-4 @md/song:gap-5 @md/song:p-5 md:p-6">
-          {cover && <img src={cover} alt={`Portada de ${fields.title || 'la canción'}`} className="aspect-square w-28 flex-none rounded-[var(--r)] border border-line object-cover @md/song:w-40 @2xl/song:w-52" />}
+        <section aria-label="Sobre la canción" className="flex flex-col gap-4 rounded-[var(--r)] border border-line p-4 @md/song:gap-5 @md/song:p-5 md:p-6">
+          {cover && <img src={cover} alt={`Portada de ${fields.title || 'la canción'}`} className="h-auto max-h-[32rem] w-auto max-w-full self-start rounded-[var(--r)] border border-line" />}
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             {fields.about && (
               <div className="m-0 text-[16px] leading-relaxed break-words @md/song:text-[17px]">
