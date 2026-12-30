@@ -868,9 +868,10 @@ function SongDetail({
 
         {hasChords && (
           <div className="min-w-0">
+            <div className="scroll-thin sticky top-3 flex max-h-[calc(var(--room,100dvh)-6rem)] flex-col gap-2.5 overflow-y-auto pointer-coarse:touch-pan-y pointer-coarse:touch-pinch-zoom @2xl/song:top-6 @2xl/song:gap-3">
             <section
               aria-label="Acordes"
-              className="scroll-thin sticky top-3 flex max-h-[calc(var(--room,100dvh)-6rem)] flex-col gap-2 overflow-y-auto rounded-[var(--r)] border border-line p-2 pointer-coarse:touch-pan-y pointer-coarse:touch-pinch-zoom @md/song:gap-2.5 @md/song:p-3 @xl/song:p-4 @2xl/song:top-6 @2xl/song:gap-3 @2xl/song:p-5"
+              className="flex flex-col gap-2 rounded-[var(--r)] border border-line p-2 @md/song:gap-2.5 @md/song:p-3 @xl/song:p-4 @2xl/song:gap-3 @2xl/song:p-5"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                 <h2 className="text-[14px] leading-tight font-bold tracking-tight @2xl/song:text-[17px]">Acordes</h2>
@@ -894,8 +895,13 @@ function SongDetail({
                   </div>
                 ))}
               </div>
-              {cover && <img src={cover} alt={`Portada de ${fields.title || 'la canción'}`} className="mt-1 hidden h-auto w-full rounded-[var(--r)] border border-line @xl/song:block" />}
             </section>
+            {cover && (
+              <figure className="m-0 hidden rounded-[var(--r)] border border-line p-2 @xl/song:block @xl/song:p-3 @2xl/song:p-4">
+                <img src={cover} alt={`Portada de ${fields.title || 'la canción'}`} className="block h-auto w-full rounded-[var(--r)]" />
+              </figure>
+            )}
+            </div>
           </div>
         )}
       </div>
