@@ -276,6 +276,9 @@ export const createFolder = (body: { name: string; parentId: number | null; colo
 export const updateFolder = (id: number, patch: Record<string, unknown>) =>
   request<{ folders: FolderDto[] }>(`/api/folders/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }).then((r) => r.folders);
 
+export const reorderFolders = (ids: number[]) =>
+  request<{ folders: FolderDto[] }>('/api/folders/order', { method: 'PUT', body: JSON.stringify({ ids }) }).then((r) => r.folders);
+
 export const deleteFolder = (id: number) => request<{ folders: FolderDto[] }>(`/api/folders/${id}`, { method: 'DELETE' }).then((r) => r.folders);
 
 export const unlockFolder = (id: number, password: string) =>

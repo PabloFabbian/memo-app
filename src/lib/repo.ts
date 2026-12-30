@@ -1,3 +1,4 @@
+import { mergeOrder } from './folderOrder';
 import { folderMode, isAside, lockedIds, scopeIds, subtreeIds, type FolderAccessRow } from './access';
 import { AUDIO_MAX_COUNT, audioBlobKind, cleanAudioName, isMainAudio, parseAudios, publicAudio } from './audios';
 import { classify, customClientId, customCollectionId, customDisciplineId, type Classified } from './classify';
@@ -1005,6 +1006,15 @@ export async function createFolder(p: CreateFolderParams): Promise<{ id: number;
     hash,
   ]);
   return { id: Number(rows[0].id), protected: hash !== null };
+}
+
+export async function reorderRoots(ids: unknown): Promise<void> {
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 200 || !ids.every((x) => Number.isInteger(x))) throw new RepoError('invalid', 'ids');
+  const folders = await loadFolders();
+  const roots = folders.filter((f) => f.parentId === null).map((f) => f.id);
+  const next = mergeOrder(roots, ids as number[]);
+  if (!next) throw new RepoError('invalid', 'ids');
+  await query('UPDATE folders SET position = v.pos FROM unnest($1::int[], $2::int[]) AS v(id, pos) WHERE folders.id = v.id', [next, next.map((_, i) => i + 1)]);
 }
 
 export interface UpdateFolderParams {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useReorder } from './useReorder';
 import { UNFILED_COLOR } from '@/lib/seed';
 import type { FolderDto, HomeDto, StatsDto } from '@/lib/types';
 import { FolderIcon } from './folderIcon';
@@ -21,6 +22,7 @@ export interface SidebarProps {
   onHome: () => void;
   onUnfiled: () => void;
   onFolder: (f: FolderDto) => void;
+  onReorder: (ids: number[]) => void;
   onNewFolder: () => void;
   onTheme: () => void;
   onLockAll: () => void;
@@ -58,22 +60,38 @@ export function Sidebar(p: SidebarProps) {
     while (cursor && cursor.parentId !== null) cursor = p.folders.find((f) => f.id === cursor?.parentId);
     return cursor?.id ?? null;
   }, [p.folders, p.folderId]);
+  const rootIds = useMemo(() => roots.map((f) => f.id), [roots]);
+  const reorder = useReorder(rootIds, 'sidebar', p.onReorder);
+  const ordered = useMemo(() => reorder.order.map((id) => roots.find((f) => f.id === id)).filter((f): f is FolderDto => f !== undefined), [reorder.order, roots]);
   const inGoals = goalsRoot !== undefined && activeRoot === goalsRoot.id;
   const unfiledCount = p.stats?.unfiled ?? 0;
   const foot = 'ni !min-h-10 !text-[14px] text-muted';
 
   return (
     <nav aria-label="Principal" data-collapsed={collapsed} className="flex h-full min-h-0 flex-col gap-3 px-3.5 pt-5 pb-5">
-      <div className="scroll-hidden flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto">
-        <div className="flex flex-col gap-0.5">
+      <div data-rscroll className="scroll-hidden flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto">
+        <div data-rlist="sidebar" className="flex flex-col gap-0.5">
           <Nav label="Inicio" collapsed={collapsed} className="ni" aria-current={p.atHome || (inGoals && !p.unfiled)} onClick={p.onHome}>
             <span className={slot}>
               <IconHome width={22} height={22} />
             </span>
             {!collapsed && <span className="truncate">Inicio</span>}
           </Nav>
-          {roots.map((f) => (
-            <Nav key={f.id} label={f.name} collapsed={collapsed} className="ni tinted" aria-current={activeRoot === f.id && !p.unfiled} style={paint(f.color)} onClick={() => p.onFolder(f)}>
+          {ordered.map((f) => (
+            <Nav
+              key={f.id}
+              label={f.name}
+              collapsed={collapsed}
+              className="ni tinted"
+              aria-current={activeRoot === f.id && !p.unfiled}
+              style={paint(f.color)}
+              data-ritem={f.id}
+              data-dragging={reorder.dragId === f.id || undefined}
+              onPointerDown={(e) => reorder.begin(e, f.id, f.name)}
+              onClick={() => {
+                if (!reorder.swallowed()) p.onFolder(f);
+              }}
+            >
               <span className={`${slot} deep`}>
                 <FolderIcon folderKey={f.key} width={22} height={22} />
               </span>

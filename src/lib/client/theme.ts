@@ -1,6 +1,7 @@
 import { THEMES, THEME_COOKIE, THEME_STORAGE, isTheme, type ThemeId } from '../themes';
 
 export function currentTheme(): ThemeId {
+  if (typeof document === 'undefined') return 'blanco';
   const attr = document.documentElement.dataset.theme;
   return isTheme(attr) ? attr : 'blanco';
 }

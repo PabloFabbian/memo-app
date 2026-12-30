@@ -38,6 +38,7 @@ export interface HomeProps {
   onReorderGoal: (folderId: number, before: number[], after: number[]) => void;
   onUnfiled: () => void;
   onFolder: (f: FolderDto) => void;
+  onReorder: (ids: number[]) => void;
   onKey: (key: string) => void;
   onNewFolder: () => void;
   onTheme: () => void;
@@ -139,7 +140,7 @@ export function Home(p: HomeProps) {
           {history}
           {recapDialog}
           {offlineDialog}
-          <Dial folders={p.folders.filter((f) => f.parentId === null && f.key !== 'objetivos' && !p.navTabs.includes(tabToken(f))).sort((a, b) => a.position - b.position)} unfiled={unfiled} onFolder={p.onFolder} onUnfiled={p.onUnfiled} onNew={p.onNew} />
+          <Dial folders={p.folders.filter((f) => f.parentId === null && f.key !== 'objetivos' && !p.navTabs.includes(tabToken(f))).sort((a, b) => a.position - b.position)} unfiled={unfiled} onFolder={p.onFolder} onReorder={p.onReorder} onUnfiled={p.onUnfiled} onNew={p.onNew} />
         </div>
       </>
     );

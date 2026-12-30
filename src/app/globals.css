@@ -1657,6 +1657,9 @@ div.gi:active:not(:disabled) {
     white-space: nowrap;
     will-change: transform;
   }
+  .ni[data-dragging] {
+    opacity: 0.35;
+  }
   body.dragging,
   body.dragging * {
     cursor: grabbing !important;
@@ -2227,6 +2230,27 @@ div.gi:active:not(:disabled) {
       font-size: 14px;
       font-weight: 500;
       white-space: nowrap;
+      box-shadow: 0 3px 12px rgb(0 0 0 / 0.07);
+    }
+    .dial-grip {
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      color: var(--muted);
+      pointer-events: auto;
+      touch-action: none;
+      -webkit-touch-callout: none;
+      user-select: none;
+    }
+    .dial[data-open] .dial-row[data-dragging] {
+      opacity: 0.35;
+    }
+    .dial-grip {
+      border: 1px solid var(--line-strong);
+      background: var(--bg);
       box-shadow: 0 3px 12px rgb(0 0 0 / 0.07);
     }
     .dial-ic {

@@ -1,5 +1,6 @@
 'use client';
 
+import { mergeOrder } from '@/lib/folderOrder';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { lockedIds, scopeIds, subtreeIds } from '@/lib/access';
 import * as api from '@/lib/client/api';
@@ -1625,6 +1626,25 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     }
   };
 
+  const reorderRoots = async (ids: number[]) => {
+    const before = foldersRef.current;
+    const roots = before
+      .filter((f) => f.parentId === null)
+      .sort((a, b) => a.position - b.position || a.id - b.id)
+      .map((f) => f.id);
+    const merged = mergeOrder(roots, ids);
+    if (!merged) return;
+    const slot = new Map(merged.map((id, i) => [id, i + 1]));
+    setFolders(before.map((f) => (slot.has(f.id) ? { ...f, position: slot.get(f.id) as number } : f)));
+    try {
+      setFolders(await api.reorderFolders(ids));
+      touch();
+    } catch (e) {
+      setFolders(before);
+      showToast(errorText(e));
+    }
+  };
+
   const sidebarProps = {
     folders,
     stats,
@@ -1635,6 +1655,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     onHome: openHome,
     onUnfiled: openUnfiled,
     onFolder: openFolder,
+    onReorder: (ids: number[]) => void reorderRoots(ids),
     onNewFolder: () => setFolderDialog({ editing: null, parent: null }),
     onTheme: () => setThemeOpen(true),
     onLockAll: lockEverything,
@@ -1728,6 +1749,7 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
                   onReorderGoal={reorderGoal}
                   onUnfiled={openUnfiled}
                   onFolder={openFolder}
+                  onReorder={sidebarProps.onReorder}
                   onKey={openKey}
                   onOpenSemana={() => openKey('semana')}
                   onNewFolder={sidebarProps.onNewFolder}
