@@ -21,7 +21,7 @@ import { isDue, reminderPreview, reminderWhen, type ReminderDto } from '@/lib/re
 import { reportText } from '@/lib/gcal/messages';
 import { assignTab, navAlt, parseTabs, SEARCH_TAB, tabFolders, tabToken, TABS_KEY } from '@/lib/navTabs';
 import { SEED_FOLDERS, UNFILED_COLOR } from '@/lib/seed';
-import { cleanSong } from '@/lib/song';
+import { cleanSong, type SongDraft } from '@/lib/song';
 import { normalize } from '@/lib/text';
 import { dayKey, dayLabel, formatTime } from '@/lib/time';
 import type { ObjetivosDto, FolderDto, GcalDto, GcalEventDto, GcalSyncReportDto, GcalTestDto, HomeDto, LinkDto, NoteDto, PickDto, StateDto, StatsDto } from '@/lib/types';
@@ -943,9 +943,9 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     setEditor({ note, kind: editorKind(note, section), folderId: note.folderId });
   }
 
-  function openNewSong() {
+  function openNewSong(draft?: SongDraft) {
     const music = folders.find((f) => f.key === 'musica');
-    setEditor({ note: null, kind: 'song', folderId: music?.id ?? null });
+    setEditor({ note: null, kind: 'song', folderId: music?.id ?? null, draft });
   }
 
   function savedFromEditor(note: NoteDto, info: SavedInfo) {

@@ -12,6 +12,13 @@ export interface SongFields {
   cover?: string;
 }
 
+export interface SongDraft {
+  title: string;
+  chords: string;
+  lyrics: string;
+  about: string;
+}
+
 export const SONG_MAX = { title: 120, chords: 2000, lyrics: 16000, about: 1200, studio: 400 } as const;
 export const SONG_RATING_MAX = 7;
 export const SONG_FRET_MAX = 24;

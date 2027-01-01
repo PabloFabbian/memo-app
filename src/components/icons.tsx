@@ -303,3 +303,10 @@ export const IconBell = (p: SVGProps<SVGSVGElement>) => (
     <path d="M10.2 20.5a2 2 0 0 0 3.6 0" />
   </Svg>
 );
+
+export const IconFlask = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M9.5 3.5h5M10.5 3.5v5.2L5.2 17.6A2.2 2.2 0 0 0 7.1 21h9.8a2.2 2.2 0 0 0 1.9-3.4l-5.3-8.9V3.5" />
+    <path d="M7.6 14.5h8.8" />
+  </Svg>
+);

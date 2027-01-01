@@ -12,7 +12,7 @@ import { stripMarks } from '@/lib/format';
 import { noteAnchor } from '@/lib/links';
 import { AUDIO_ACCEPT } from '@/lib/audioFile';
 import { audioCount, audioLabel, audioUrl } from '@/lib/audios';
-import { chordCells, chordRows, neighbour, songCoverUrl, songOfNote, songTitle, sortSongs, swipeOf, type SongFields, type SwipeDirection } from '@/lib/song';
+import { chordCells, chordRows, neighbour, songCoverUrl, songOfNote, songTitle, sortSongs, swipeOf, type SongDraft, type SongFields, type SwipeDirection } from '@/lib/song';
 import { normalize } from '@/lib/text';
 import { CONSULTA_TITLE_MAX } from '@/lib/consultas';
 import { dayKey, eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
@@ -21,9 +21,10 @@ import type { FolderDto, GcalDto, GcalEventDto, NoteDto } from '@/lib/types';
 import { AlbumDescription, AlbumStrip, CoverZoom, useAlbumEditor, useAlbums, type AlbumTrack } from './Albums';
 import { BarrasPanel } from './Barras';
 import { DateTile } from './DateTile';
+import { LabDialog, type LabSong } from './Lab';
 import { EventDialog } from './EventDialog';
 import { HistorialSection, useHistorial, type Historial } from './HistorialClinico';
-import { IconBack, IconBriefcase, IconCheck, IconChevron, IconHandle, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconShare, IconUpload } from './icons';
+import { IconBack, IconBriefcase, IconCheck, IconChevron, IconFlask, IconHandle, IconLines, IconMusic, IconPencil, IconPlus, IconSearch, IconShare, IconUpload } from './icons';
 import { NoteLinks } from './LinkedNotes';
 import { Inline, Rich } from './Rich';
 import { PlayBar, PlayButton, takePlay, useSongPlayer } from './SongPlayer';
@@ -95,7 +96,7 @@ export interface FolderViewProps {
   onEditEvent: (note: NoteDto, edit: EventEdit) => void;
   onEditGoogle: (event: GcalEventDto, edit: EventEdit) => void;
   onDelete: (note: NoteDto) => void;
-  onNewSong: () => void;
+  onNewSong: (draft?: SongDraft) => void;
   onImportAudio: (files: File[]) => void;
   onPreview: (note: NoteDto) => void;
   session: NoteDto | null;
@@ -986,6 +987,7 @@ export function MusicaView(p: FolderViewProps) {
   const [gridRoom, gridRoomPx] = useRoom();
   const [panel, setPanel] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [lab, setLab] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLElement>(null);
@@ -995,6 +997,13 @@ export function MusicaView(p: FolderViewProps) {
   const [listening, setListening] = useState<number | null>(null);
   const followed = listening !== null && selected === listening ? (songs.find((s) => s.note.id === listening) ?? null) : null;
   const active = followed ?? pool.find((s) => s.note.id === selected) ?? (inArea ? sortSongs(pool, 'manual')[0] : pool[0]) ?? null;
+  const labSongs: LabSong[] = useMemo(() => songs.map((s) => ({ id: s.note.id, title: s.title, chords: s.fields.chords, lyrics: s.fields.lyrics, hasAudio: s.note.audios.length > 0 })), [songs]);
+  const openFromLab = (id: number) => {
+    setLab(false);
+    const album = albums?.find((a) => a.songIds.includes(id));
+    if (!inArea && album) p.onOpenItem(album.id);
+    setSelected(id);
+  };
   const topId = songs[0]?.note.id ?? null;
   const previousTop = useRef(topId);
 
@@ -1287,6 +1296,10 @@ export function MusicaView(p: FolderViewProps) {
               <span className="text-[13px] opacity-70">{barras.count}</span>
             </button>
           )}
+          <button type="button" className="btn-line gap-2" onClick={() => setLab(true)}>
+            <IconFlask width={16} height={16} />
+            Lab
+          </button>
           <input
             ref={picker}
             type="file"
@@ -1304,7 +1317,7 @@ export function MusicaView(p: FolderViewProps) {
             <IconUpload width={16} height={16} />
             Subir audios
           </button>
-          <button type="button" className="btn-dark gap-2" onClick={p.onNewSong}>
+          <button type="button" className="btn-dark gap-2" onClick={() => p.onNewSong()}>
             <IconPlus width={18} height={18} />
             Nueva canción
           </button>
@@ -1317,9 +1330,23 @@ export function MusicaView(p: FolderViewProps) {
           label="Acciones de música"
           actions={[
             ...(barras ? [{ key: 'barras', label: 'Barras sueltas', icon: <IconLines width={20} height={20} />, badge: barras.count, onClick: () => showPanel(!panel) }] : []),
+            { key: 'lab', label: 'Lab', icon: <IconFlask width={20} height={20} />, onClick: () => setLab(true) },
             { key: 'audios', label: 'Subir audios', icon: <IconUpload width={20} height={20} />, onClick: chooseAudio },
-            { key: 'song', label: 'Nueva canción', icon: <IconPlus width={20} height={20} />, onClick: p.onNewSong },
+            { key: 'song', label: 'Nueva canción', icon: <IconPlus width={20} height={20} />, onClick: () => p.onNewSong() },
           ]}
+        />
+      )}
+      {lab && (
+        <LabDialog
+          songs={labSongs}
+          partial={p.hasMore}
+          online={p.online}
+          onClose={() => setLab(false)}
+          onOpen={openFromLab}
+          onTry={(draft) => {
+            setLab(false);
+            p.onNewSong(draft);
+          }}
         />
       )}
       {inArea && hold && (

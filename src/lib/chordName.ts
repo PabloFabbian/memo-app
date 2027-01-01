@@ -2,7 +2,7 @@ export type FretState = number | null;
 
 export const OPEN_STRINGS = [40, 45, 50, 55, 59, 64] as const;
 
-const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
+export const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
 
 interface Shape {
   suffix: string;

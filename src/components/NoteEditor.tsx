@@ -10,7 +10,7 @@ import { newClientId } from '@/lib/client/storage';
 import { prepareImage } from '@/lib/client/image';
 import type { EditorKind } from '@/lib/editor';
 import { LINK_MAX } from '@/lib/linkmeta';
-import { AUDIO_MAX_BYTES, AUDIO_MAX_LABEL, SONG_FRET_MAX, SONG_MAX, cleanSong, isEmptySong, songCoverUrl, songOfNote } from '@/lib/song';
+import { AUDIO_MAX_BYTES, AUDIO_MAX_LABEL, SONG_FRET_MAX, SONG_MAX, cleanSong, isEmptySong, songCoverUrl, songOfNote, type SongDraft, type SongFields } from '@/lib/song';
 import { appendChord, shapeChordInput } from '@/lib/chords';
 import { extractUrls } from '@/lib/text';
 import { formatDuration } from '@/lib/time';
@@ -27,6 +27,7 @@ export interface EditorTarget {
   note: NoteDto | null;
   kind: EditorKind;
   folderId: number | null;
+  draft?: SongDraft;
 }
 
 export interface SavedInfo {
@@ -500,7 +501,8 @@ function AudioField({
 
 function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
   const note = target.note;
-  const initial = useMemo(() => (note ? songOfNote(note) : { title: '', chords: '', lyrics: '' }), [note]);
+  const seed = target.draft;
+  const initial: SongFields = useMemo(() => (note ? songOfNote(note) : seed ? cleanSong(seed) : { title: '', chords: '', lyrics: '' }), [note, seed]);
   const [title, setTitle] = useState(initial.title);
   const [lyrics, setLyrics] = useState(initial.lyrics);
   const [chords, setChords] = useState(initial.chords);
