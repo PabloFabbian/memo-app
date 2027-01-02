@@ -1623,6 +1623,93 @@ div.gi:active:not(:disabled) {
     cursor: grab;
     touch-action: none;
   }
+  .hbar-wrap {
+    position: sticky;
+    top: -20px;
+    z-index: 10;
+    margin: 0 -20px;
+    padding: 8px 20px 4px;
+    background: var(--bg);
+  }
+  .hbar {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 14px;
+  }
+  .hring {
+    position: relative;
+    flex: none;
+    width: 46px;
+    height: 46px;
+  }
+  .hring-n {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .hsec {
+    min-width: 0;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--a) calc(var(--tint-pct) * 0.55), var(--bg));
+    border: 1px solid color-mix(in srgb, var(--a) 24%, var(--line));
+    border-radius: var(--r);
+  }
+  .hsec-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 56px;
+    padding: 10px 6px 10px 14px;
+    text-align: left;
+  }
+  .hsec-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0 6px 10px 8px;
+  }
+  .hsec .grl {
+    align-items: center;
+    gap: 2px;
+  }
+  .hsec .grl + .grl {
+    border-top: 1px solid color-mix(in srgb, var(--a) 16%, var(--line));
+  }
+  .hsec .grl .gi {
+    align-items: center;
+    min-height: 48px;
+    padding: 8px 0 8px 6px;
+  }
+  .hsec .ggrip {
+    width: 24px;
+    height: 48px;
+    margin-top: 0;
+  }
+  .hsec-open {
+    align-self: flex-start;
+    min-height: 36px;
+    padding: 0 6px;
+    color: var(--muted);
+    font-size: 13px;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .cbr {
+    border-width: 1.8px;
+    border-color: color-mix(in srgb, var(--muted) 70%, var(--bg));
+    border-radius: 999px;
+  }
+  .cbr[aria-checked='true'] {
+    background: var(--a);
+    border-color: var(--a);
+  }
   .grl[data-dragging='true'],
   .hslot[data-dragging='true'] {
     opacity: 0.35;

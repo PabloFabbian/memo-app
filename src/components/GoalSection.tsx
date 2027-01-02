@@ -6,9 +6,9 @@ import { moveId, shiftId } from '@/lib/goalOrder';
 import type { FolderDto, HomeList, NoteDto, PickDto, TodayDto } from '@/lib/types';
 import { GoalItem } from './GoalItem';
 import { clearField } from '@/lib/client/ime';
-import { IconCheck, IconGrip } from './icons';
+import { IconCheck, IconChevron, IconGrip } from './icons';
 import { Inline } from './Rich';
-import { TodayCard } from './TodayCard';
+import { TodayCard, TodayCompact } from './TodayCard';
 import { useGoalDrag, type DragSource } from './useGoalDrag';
 
 export interface GoalSectionProps {
@@ -70,9 +70,10 @@ interface BodyProps {
   onDelete: (note: NoteDto) => void;
   onMore: () => void;
   wide?: boolean;
+  round?: boolean;
 }
 
-function Body({ wide, list, queued, dragId, draggable, slot, swallowed, onBegin, onShift, onToggle, onAdd, onEdit, onDelete, onMore }: BodyProps) {
+function Body({ wide, round, list, queued, dragId, draggable, slot, swallowed, onBegin, onShift, onToggle, onAdd, onEdit, onDelete, onMore }: BodyProps) {
   const [value, setValue] = useState('');
   const pending = list.items.filter((n) => !n.done);
   const rest = pending.filter((n) => n.id !== dragId);
@@ -118,7 +119,7 @@ function Body({ wide, list, queued, dragId, draggable, slot, swallowed, onBegin,
                   role="checkbox"
                   aria-checked={n.done}
                   aria-label={stripMarks(firstLine(n.body))}
-                  className="cb relative after:absolute after:-inset-3 after:content-['']"
+                  className={`cb relative after:absolute after:-inset-3 after:content-['']${round ? ' cbr' : ''}`}
                   onClick={() => {
                     if (!swallowed()) onToggle(n);
                   }}
@@ -144,9 +145,9 @@ function Body({ wide, list, queued, dragId, draggable, slot, swallowed, onBegin,
           ))}
         </ul>
       )}
-      {list.total > list.items.length && (
+      {(round ? list.total - list.done > pending.length : list.total > list.items.length) && (
         <button type="button" className="px-1.5 text-left text-[13px] text-muted underline underline-offset-2" onClick={onMore}>
-          Ver las {list.total}
+          Ver las {round ? list.total - list.done : list.total}
         </button>
       )}
       <form
@@ -174,8 +175,49 @@ function Body({ wide, list, queued, dragId, draggable, slot, swallowed, onBegin,
   );
 }
 
+interface FoldProps {
+  list: HomeList;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}
+
+function Fold({ list, open, onToggle, children }: FoldProps) {
+  const next = list.items.find((n) => !n.done);
+  const pct = list.total > 0 ? Math.round((list.done / list.total) * 100) : 0;
+  const id = `fold-${list.folderId}`;
+  return (
+    <section className="hsec" data-open={open || undefined} style={{ ['--a' as string]: list.color }}>
+      <button type="button" className="hsec-head" aria-expanded={open} aria-controls={id} onClick={onToggle}>
+        <span className="kd" />
+        <span className="flex min-w-0 flex-1 flex-col text-left">
+          <span className="truncate text-[16px] leading-tight font-bold tracking-tight">{list.name}</span>
+          {!open && <span className="truncate pt-0.5 text-[13px] font-normal hm">{next ? `Próxima: ${stripMarks(firstLine(next.body))}` : list.total > 0 ? 'Todo hecho' : 'Sin objetivos todavía'}</span>}
+        </span>
+        {open && list.total > 0 && (
+          <span className="gbar flex-none" style={{ width: 54 }} aria-hidden="true">
+            <span style={{ width: `${pct}%` }} />
+          </span>
+        )}
+        {list.total > 0 && (
+          <span className="flex-none text-[13px] font-medium hm">
+            {list.done}/{list.total}
+          </span>
+        )}
+        <IconChevron width={16} height={16} className="flex-none hm" style={{ transform: `rotate(${open ? -90 : 90}deg)`, transition: 'transform 0.2s' }} />
+      </button>
+      {open && (
+        <div id={id} className="hsec-body">
+          {children}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function GoalSection(p: GoalSectionProps) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [folded, setFolded] = useState<Record<string, boolean>>({});
   const reorder = (folderId: number, id: number, move: (ids: number[]) => number[]) => {
     const list = p.lists.find((l) => l.folderId === folderId);
     if (!list) return;
@@ -232,24 +274,26 @@ export function GoalSection(p: GoalSectionProps) {
   const done = p.lists.reduce((n, l) => n + l.done, 0) + p.today.picks.filter((x) => x.note.done).length;
   const total = p.lists.reduce((n, l) => n + l.total, 0) + p.today.picks.length;
 
-  const card = (
-    <TodayCard
-      desktop={p.desktop}
-      date={p.date}
-      accent={accent}
-      today={p.today}
-      celebration={p.celebration}
-      done={done}
-      total={total}
-      swallowed={swallowed}
-      onToggle={p.onToggle}
-      onUnpick={p.onUnpick}
-      onEdit={p.onEdit}
-      onDelete={p.onDelete}
-      onHistory={() => p.onOpenKey('objetivos')}
-      onAll={() => p.onOpenKey('objetivos')}
-      habit={p.habit}
-    >
+  const common = {
+    desktop: p.desktop,
+    date: p.date,
+    accent,
+    today: p.today,
+    celebration: p.celebration,
+    done,
+    total,
+    swallowed,
+    onToggle: p.onToggle,
+    onUnpick: p.onUnpick,
+    onEdit: p.onEdit,
+    onDelete: p.onDelete,
+    onHistory: () => p.onOpenKey('objetivos'),
+    onAll: () => p.onOpenKey('objetivos'),
+    habit: p.habit,
+  };
+
+  const card = p.desktop ? (
+    <TodayCard {...common}>
       <div className="hgroups">
         {shown.map((list) => (
           <div key={list.key} className={`hgroup${list.key === 'objetivos.diarios' ? ' hgroup-wide' : ''}`} style={{ ['--a' as string]: list.color }}>
@@ -259,6 +303,20 @@ export function GoalSection(p: GoalSectionProps) {
         ))}
       </div>
     </TodayCard>
+  ) : (
+    <TodayCompact {...common}>
+      {shown.map((list) => {
+        const isOpen = folded[list.key] ?? list.key === 'objetivos.diarios';
+        return (
+          <Fold key={list.key} list={list} open={isOpen} onToggle={() => setFolded((prev) => ({ ...prev, [list.key]: !isOpen }))}>
+            <Body {...bodyProps} list={list} slot={drag?.folderId === list.folderId ? drag.index : null} queued={queuedOf(list)} draggable={false} round onMore={() => openList(list)} />
+            <button type="button" className="hsec-open" onClick={() => openList(list)}>
+              Abrir {list.name.toLowerCase()}
+            </button>
+          </Fold>
+        );
+      })}
+    </TodayCompact>
   );
 
   return (
