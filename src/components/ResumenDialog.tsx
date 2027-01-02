@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { fetchResumen } from '@/lib/client/api';
-import { dayNumber, monthLabel, shiftMonth, shortDay, WEEK_HEAD, weekdayIndex } from '@/lib/resumen';
+import { dayNumber, monthLabel, recapHeadline, recapRows, shiftMonth, shortDay, WEEK_HEAD, weekdayIndex } from '@/lib/resumen';
 import type { RecapDto, RecapList } from '@/lib/types';
 import { Dialog } from './Dialog';
 import { IconChevron } from './icons';
@@ -53,39 +53,112 @@ function MonthGrid({ data }: { data: RecapDto }) {
 }
 
 function GoalBlock({ list }: { list: RecapList }) {
-  const total = list.doneTotal + list.pending.filter((p) => !p.later).length;
+  const rest = list.pending;
   return (
     <section className="mt-5">
       <h3 className="m-0 flex items-center gap-2 text-[14px] font-semibold">
         <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: list.color }} />
         {list.name}
-        <span className="ml-auto text-[12.5px] font-normal text-muted tabular-nums">
-          {list.summary ? `${list.doneTotal} hechos` : `${list.doneTotal}/${total}`}
-        </span>
+        <span className="ml-auto text-[12.5px] font-normal text-muted tabular-nums">{list.doneTotal === 1 ? '1 hecho' : `${list.doneTotal} hechos`}</span>
       </h3>
       {list.summary ? null : (
-        <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0">
-          {list.done.map((it) => (
-            <li key={`d${it.id}`} className="flex items-start gap-2 text-[14px] leading-snug">
-              <span aria-label="Hecha" className="mt-px w-4 flex-none text-center font-bold" style={{ color: list.color }}>
-                ✓
-              </span>
-              <span className="min-w-0 flex-1">{it.body}</span>
-              {it.day && <span className="flex-none text-[12px] text-faint tabular-nums">{shortDay(it.day)}</span>}
-            </li>
-          ))}
-          {list.pending.map((it) => (
-            <li key={`p${it.id}`} className={`flex items-start gap-2 text-[14px] leading-snug ${it.later ? '' : 'text-muted'}`}>
-              <span aria-label={it.later ? 'Hecha después' : 'Pendiente'} className={`mt-px w-4 flex-none text-center font-bold ${it.later ? 'text-faint' : 'text-[#D4533B]'}`}>
-                {it.later ? '✓' : '✗'}
-              </span>
-              <span className="min-w-0 flex-1">{it.body}</span>
-              {it.later && it.day && <span className="flex-none text-[12px] text-faint">hecha {shortDay(it.day)}</span>}
-            </li>
-          ))}
-        </ul>
+        <>
+          {list.done.length > 0 && (
+            <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0">
+              {list.done.map((it) => (
+                <li key={`d${it.id}`} className="flex items-start gap-2 text-[14px] leading-snug">
+                  <span aria-label="Hecha" className="mt-px w-4 flex-none text-center font-bold" style={{ color: list.color }}>
+                    ✓
+                  </span>
+                  <span className="min-w-0 flex-1">{it.body}</span>
+                  {it.day && <span className="flex-none text-[12px] text-faint tabular-nums">{shortDay(it.day)}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {rest.length > 0 && (
+            <details className="mt-2 text-[13px] text-muted">
+              <summary className="cursor-pointer select-none">{rest.length === 1 ? 'Sigue 1 en camino' : `Siguen ${rest.length} en camino`}</summary>
+              <ul className="m-0 mt-1.5 flex list-none flex-col gap-1.5 p-0">
+                {rest.map((it) => (
+                  <li key={`p${it.id}`} className="flex items-start gap-2 text-[14px] leading-snug">
+                    <span aria-label={it.later ? 'Hecha después' : 'En camino'} className="mt-px w-4 flex-none text-center font-bold text-faint">
+                      {it.later ? '✓' : '○'}
+                    </span>
+                    <span className="min-w-0 flex-1">{it.body}</span>
+                    {it.later && it.day && <span className="flex-none text-[12px] text-faint">hecha {shortDay(it.day)}</span>}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
       )}
     </section>
+  );
+}
+
+function Versus({ data }: { data: RecapDto }) {
+  const prev = data.previous;
+  if (!prev) return null;
+  const rows = recapRows(data, prev);
+  if (rows.length === 0) return null;
+  const before = capital(monthLabel(prev.month, false));
+  const now = capital(monthLabel(data.month, false));
+  return (
+    <section className="mt-5" aria-label={`${now} contra ${before}`}>
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="m-0 text-[14px] font-semibold">Vos contra {before}</h3>
+        <span className="flex items-center gap-3 text-[12px] text-muted">
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#2FA866]" />
+            {now}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-line-strong" />
+            {before}
+          </span>
+        </span>
+      </div>
+      <ul className="m-0 mt-2.5 flex list-none flex-col gap-3 p-0">
+        {rows.map((r) => {
+          const peak = Math.max(r.now, r.before, 1);
+          const diff = r.now - r.before;
+          return (
+            <li key={r.key} className="flex flex-col gap-1">
+              <div className="flex items-baseline justify-between gap-2 text-[13.5px]">
+                <span>{r.label}</span>
+                <span className="flex items-baseline gap-2 tabular-nums">
+                  <b className="font-bold">{r.now}</b>
+                  <span className="text-[12px] text-faint">{r.before}</span>
+                  {diff > 0 && <span className="rounded-full bg-[#2FA866]/15 px-1.5 text-[12px] font-semibold text-[#2FA866]">+{diff}</span>}
+                  {diff === 0 && <span className="text-[12px] text-muted">igual</span>}
+                </span>
+              </div>
+              <div className="flex flex-col gap-1" aria-hidden="true">
+                <span className="h-1.5 rounded-full bg-[#2FA866]" style={{ width: `${Math.max(2, (r.now / peak) * 100)}%` }} />
+                <span className="h-1.5 rounded-full bg-line-strong" style={{ width: `${Math.max(2, (r.before / peak) * 100)}%` }} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function Headline({ data }: { data: RecapDto }) {
+  const h = recapHeadline(data, data.previous);
+  return (
+    <div className="mt-3 rounded-[var(--r)] border border-line-strong bg-surface p-4">
+      <p className="m-0 text-[21px] leading-tight font-bold tracking-tight">{h.title}</p>
+      {h.note && <p className="m-0 mt-1.5 text-[14.5px] leading-snug text-muted">{h.note}</p>}
+      {h.wins > 0 && (
+        <p className="m-0 mt-2.5 inline-block rounded-full bg-[#2FA866]/15 px-2.5 py-0.5 text-[12.5px] font-semibold text-[#2FA866]">
+          Ganaste en {h.wins} de {h.rows} {h.rows === 1 ? 'categoría' : 'categorías'}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -109,7 +182,7 @@ export function ResumenDialog({ onClose }: { onClose: () => void }) {
   const go = (delta: number) => data && setMonth(shiftMonth(data.month, delta));
   const nav = 'grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface disabled:opacity-30';
   const stale = data !== null && month !== undefined && data.month !== month;
-  const nothing = data !== null && data.totals.done + data.totals.pending + data.totals.events + data.totals.songs + data.totals.entries === 0;
+  const nothing = data !== null && data.totals.done + data.totals.events + data.totals.songs + data.totals.entries === 0;
 
   return (
     <Dialog title="Resumen del mes" onClose={onClose} wide>
@@ -135,18 +208,25 @@ export function ResumenDialog({ onClose }: { onClose: () => void }) {
         <p className="m-0 mt-4 text-[14px] text-faint">Cargando…</p>
       ) : (
         <div className={stale ? 'opacity-50 transition-opacity' : 'transition-opacity'}>
-          <div className="mt-3 flex gap-2">
-            <Stat value={data.totals.done} label="Hechas" />
-            <Stat value={data.totals.pending} label="Pendientes" />
-            <Stat value={data.totals.events} label="Eventos" />
-            <Stat value={data.totals.songs} label="Canciones" />
-          </div>
           {nothing ? (
-            <p className="m-0 mt-5 text-[14px] text-muted">No hay nada registrado en este mes.</p>
+            <p className="m-0 mt-5 text-[14px] text-muted">Todavía no hay nada registrado en este mes. Cada cosa que completes suma.</p>
           ) : (
             <>
+              <Headline data={data} />
+              <div className="mt-3 flex gap-2">
+                <Stat value={data.totals.done} label="Hechas" />
+                <Stat value={data.totals.events} label="Eventos" />
+                <Stat value={data.totals.songs} label="Canciones" />
+                <Stat value={data.stats.activeDays} label="Días activos" />
+              </div>
+              <Versus data={data} />
               <div className="mt-5">
                 <MonthGrid data={data} />
+                {data.stats.bestDay && data.stats.bestDay.score > 1 && (
+                  <p className="m-0 mt-2 text-[13px] text-muted">
+                    Tu mejor día fue el {shortDay(data.stats.bestDay.day)}, con {data.stats.bestDay.score} cosas.
+                  </p>
+                )}
               </div>
               {data.lists.map((l) => (
                 <GoalBlock key={l.key} list={l} />

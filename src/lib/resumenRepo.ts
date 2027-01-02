@@ -3,11 +3,11 @@ import { query, type Row } from './db';
 import { eventTitle } from './eventTitle';
 import { GOAL_ORDER_SQL } from './goalOrder';
 import { loadFolders, RepoError } from './repo';
-import { isMonthKey, monthKeyOf, monthLabel, monthRange, shiftMonth } from './resumen';
+import { isMonthKey, monthKeyOf, monthLabel, monthRange, recapStats, shiftMonth } from './resumen';
 import { parseSong, songTitle } from './song';
 import { parseAudios } from './audios';
 import { dayKey, formatTime } from './time';
-import type { RecapDay, RecapDto, RecapEvent, RecapItem, RecapList, RecapSong } from './types';
+import type { RecapDay, RecapDto, RecapEvent, RecapItem, RecapList, RecapPrevious, RecapSong } from './types';
 
 const GOAL_ORDER = ['diarios', 'semanales', 'mensuales', 'anuales', 'materiales', 'sociales', 'extras'];
 const ITEMS_LIMIT = 120;
@@ -28,6 +28,16 @@ export function defaultMonth(now: Date): string {
 export async function resumen(rawMonth: unknown, unlocked: ReadonlySet<number>, now: Date = new Date()): Promise<RecapDto> {
   const month = rawMonth === undefined || rawMonth === null || rawMonth === '' ? defaultMonth(now) : rawMonth;
   if (!isMonthKey(month) || month > monthKeyOf(now)) throw new RepoError('invalid', 'month');
+  const current = await build(month, unlocked, now);
+  let previous: RecapPrevious | null = null;
+  if (current.first < month) {
+    const before = await build(shiftMonth(month, -1), unlocked, now);
+    previous = { month: before.month, label: before.label, totals: before.totals, stats: before.stats };
+  }
+  return { ...current, previous };
+}
+
+async function build(month: string, unlocked: ReadonlySet<number>, now: Date): Promise<Omit<RecapDto, 'previous'>> {
   const { start, end, days } = monthRange(month);
 
   const folders = await loadFolders();
@@ -119,13 +129,16 @@ export async function resumen(rawMonth: unknown, unlocked: ReadonlySet<number>, 
   const firstRows: Row[] = await query('SELECT min(created_at) AS at FROM notes');
   const first = firstRows[0]?.at ? monthKeyOf(asDate(firstRows[0].at)) : monthKeyOf(now);
 
+  const dayList = days.map((d) => perDay.get(d) as RecapDay);
+
   return {
     month,
     label: monthLabel(month),
     first: first > month ? month : first,
     last: monthKeyOf(now),
     totals: { done: doneTotal, pending: pendingTotal, events: events.length, songs: songs.length, entries: Number(entryRows[0]?.n ?? 0) },
-    days: days.map((d) => perDay.get(d) as RecapDay),
+    days: dayList,
+    stats: recapStats(dayList),
     lists,
     events,
     songs,

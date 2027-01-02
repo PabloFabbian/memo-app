@@ -42,7 +42,7 @@ export function RecapCard({ now, onOpen }: { now: Date; onOpen: () => void }) {
         <IconCalendar width={20} height={20} className="flex-none" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-semibold">Resumen de {monthLabel(shiftMonth(current, -1), false)}</span>
-          <span className="block truncate text-[13px] text-muted">Mirá lo que hiciste el mes pasado</span>
+          <span className="block truncate text-[13px] text-muted">Mirá lo que lograste y compará con el mes anterior</span>
         </span>
         <IconChevron width={16} height={16} className="flex-none text-muted" />
       </button>

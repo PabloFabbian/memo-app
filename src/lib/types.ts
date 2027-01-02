@@ -280,12 +280,35 @@ export interface RecapDay {
   songs: number;
 }
 
+export interface RecapTotals {
+  done: number;
+  pending: number;
+  events: number;
+  songs: number;
+  entries: number;
+}
+
+export interface RecapStats {
+  activeDays: number;
+  bestStreak: number;
+  bestDay: { day: string; score: number } | null;
+}
+
+export interface RecapPrevious {
+  month: string;
+  label: string;
+  totals: RecapTotals;
+  stats: RecapStats;
+}
+
 export interface RecapDto {
   month: string;
   label: string;
   first: string;
   last: string;
-  totals: { done: number; pending: number; events: number; songs: number; entries: number };
+  totals: RecapTotals;
+  stats: RecapStats;
+  previous: RecapPrevious | null;
   days: RecapDay[];
   lists: RecapList[];
   events: RecapEvent[];

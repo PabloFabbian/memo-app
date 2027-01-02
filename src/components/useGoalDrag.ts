@@ -68,7 +68,7 @@ export function useGoalDrag(onDrop: (id: number, from: DragSource) => void, onRe
     [],
   );
 
-  const begin = useCallback((e: ReactPointerEvent<HTMLElement>, id: number, from: DragSource, label: string, folderId: number | null = null) => {
+  const begin = useCallback((e: ReactPointerEvent<HTMLElement>, id: number, from: DragSource, label: string, folderId: number | null = null, immediate = false) => {
     const touch = e.pointerType === 'touch';
     if ((e.pointerType !== 'mouse' && !touch) || e.button !== 0 || stop.current) return;
     if (touch && (from !== 'list' || folderId === null)) return;
@@ -174,7 +174,8 @@ export function useGoalDrag(onDrop: (id: number, from: DragSource) => void, onRe
     window.addEventListener('keydown', key);
     window.addEventListener('blur', cancel);
     stop.current = () => finish(false);
-    hold = setTimeout(arm, HOLD_MS);
+    if (immediate) arm();
+    else hold = setTimeout(arm, HOLD_MS);
   }, []);
 
   const swallowed = useCallback(() => swallow.current, []);

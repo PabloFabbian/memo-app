@@ -79,6 +79,19 @@ describe('monthly recap (pglite)', () => {
     expect(r.first <= '2026-11').toBe(true);
   });
 
+  it('compares a month with the one before it and reports activity stats', async () => {
+    const a = await goal('rc-cmp-a', 'Hecha de octubre', '2026-10-02T12:00:00Z');
+    await repo.updateNote(a, { done: true, now: new Date('2026-10-05T15:00:00Z'), unlocked: none });
+    const r = await recap.resumen('2026-11', none, NOW);
+    expect(r.previous?.month).toBe('2026-10');
+    expect(r.previous?.totals.done).toBeGreaterThanOrEqual(1);
+    expect(r.stats.activeDays).toBeGreaterThanOrEqual(1);
+    expect(r.stats.bestStreak).toBeGreaterThanOrEqual(1);
+    expect(r.stats.bestDay?.score).toBeGreaterThanOrEqual(1);
+    const first = await recap.resumen(r.first, none, NOW);
+    expect(first.previous).toBeNull();
+  });
+
   it('defaults to the previous month and rejects future or malformed months', async () => {
     expect((await recap.resumen(undefined, none, NOW)).month).toBe('2026-11');
     await expect(recap.resumen('2027-01', none, NOW)).rejects.toThrow();

@@ -1623,11 +1623,6 @@ div.gi:active:not(:disabled) {
     cursor: grab;
     touch-action: none;
   }
-  @media (hover: hover) and (pointer: fine) {
-    .ggrip {
-      display: none;
-    }
-  }
   .grl[data-dragging='true'],
   .hslot[data-dragging='true'] {
     opacity: 0.35;

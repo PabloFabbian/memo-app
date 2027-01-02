@@ -62,7 +62,7 @@ interface BodyProps {
   draggable: boolean;
   slot: number | null;
   swallowed: () => boolean;
-  onBegin: (e: ReactPointerEvent<HTMLElement>, id: number, from: DragSource, label: string, folderId?: number | null) => void;
+  onBegin: (e: ReactPointerEvent<HTMLElement>, id: number, from: DragSource, label: string, folderId?: number | null, immediate?: boolean) => void;
   onShift: (folderId: number, id: number, delta: number) => void;
   onToggle: (note: NoteDto) => void;
   onAdd: (folderId: number, body: string) => void;
@@ -97,7 +97,22 @@ function Body({ wide, list, queued, dragId, draggable, slot, swallowed, onBegin,
               data-dragging={dragId === n.id || undefined}
               onPointerDown={draggable && !n.done ? (e) => onBegin(e, n.id, 'list', stripMarks(firstLine(n.body)), list.folderId) : undefined}
             >
+              {!n.done && (
+                <span
+                  className="ggrip"
+                  aria-hidden="true"
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    onBegin(e, n.id, 'list', stripMarks(firstLine(n.body)), list.folderId, true);
+                  }}
+                >
+                  <IconGrip width={16} height={16} />
+                </span>
+              )}
               <div className="gi">
+                <span className={`line-clamp-2 min-w-0 flex-1 text-[15px] leading-snug transition-colors duration-200 ${n.done ? 'text-faint line-through' : ''}`}>
+                  <Inline text={firstLine(n.body)} />
+                </span>
                 <button
                   type="button"
                   role="checkbox"
@@ -115,22 +130,7 @@ function Body({ wide, list, queued, dragId, draggable, slot, swallowed, onBegin,
                 >
                   {n.done && <IconCheck width={14} height={14} strokeWidth={3} />}
                 </button>
-                <span className={`line-clamp-2 min-w-0 flex-1 text-[15px] leading-snug transition-colors duration-200 ${n.done ? 'text-faint line-through' : ''}`}>
-                  <Inline text={firstLine(n.body)} />
-                </span>
               </div>
-              {!n.done && !draggable && (
-                <span
-                  className="ggrip"
-                  aria-hidden="true"
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    onBegin(e, n.id, 'list', stripMarks(firstLine(n.body)), list.folderId);
-                  }}
-                >
-                  <IconGrip width={16} height={16} />
-                </span>
-              )}
             </GoalItem>
           ))}
           {queued.map((body, i) => (
@@ -181,7 +181,7 @@ export function GoalSection(p: GoalSectionProps) {
     if (!list) return;
     const ids = list.items.filter((n) => !n.done).map((n) => n.id);
     const next = move(ids);
-    if (next !== ids) p.onReorder(folderId, ids, next);
+    if (next.join(',') !== ids.join(',')) p.onReorder(folderId, ids, next);
   };
   const { drag, begin, swallowed } = useGoalDrag(
     () => undefined,

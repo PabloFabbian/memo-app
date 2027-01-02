@@ -51,6 +51,7 @@ import { MoveDialog } from './MoveDialog';
 import { NoteEditor, type EditorTarget, type SavedInfo } from './NoteEditor';
 import { copyText, NoteToolsContext, type NoteTools } from './NoteMenu';
 import { QuickNote } from './QuickNote';
+import { quickSections, quickStart } from '@/lib/quickSections';
 import { ReminderBanner, ReminderDialog, type ReminderTarget } from './Reminders';
 import { NoteRow, type RowActions, type RowColors, type RowNote } from './NoteRow';
 import { Sidebar } from './Sidebar';
@@ -691,6 +692,8 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
     stickBottom.current = true;
     void flush();
   };
+
+  const quickList = useMemo(() => quickSections(folders), [folders]);
 
   const submit = (body: string) => {
     enqueue(body, view.folderId);
@@ -2118,7 +2121,17 @@ export function Workspace({ appName, initialView, initial, initialNow, initialDe
           />
         )}
         {googleOpen && <GoogleDialog gcal={gcal} busy={gcalBusy} now={now} onSave={saveGcal} onSync={syncGcal} onTest={testGcal} onClose={() => setGoogleOpen(false)} />}
-        {quickOpen && <QuickNote onClose={() => setQuickOpen(false)} onSubmit={submit} />}
+        {quickOpen && (
+          <QuickNote
+            sections={quickList}
+            start={quickStart(quickList, view.home ? null : view.folderId)}
+            onClose={() => setQuickOpen(false)}
+            onSubmit={(body, section) => {
+              enqueue(body, section.id);
+              showToast(`Guardada en ${section.name}.`);
+            }}
+          />
+        )}
         {audioFiles && <AudioImportDialog appName={appName} files={audioFiles} folderId={folders.find((f) => f.key === 'musica')?.id ?? null} online={online} onClose={() => setAudioFiles(null)} onDone={audioDone} />}
         {folderDialog && (
           <FolderDialog
