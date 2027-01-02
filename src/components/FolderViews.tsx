@@ -15,7 +15,7 @@ import { audioCount, audioLabel, audioUrl } from '@/lib/audios';
 import { chordCells, chordRows, neighbour, songCoverUrl, songOfNote, songTitle, sortSongs, swipeOf, type SongDraft, type SongFields, type SwipeDirection } from '@/lib/song';
 import { normalize } from '@/lib/text';
 import { CONSULTA_TITLE_MAX } from '@/lib/consultas';
-import { dayKey, eventWhen, formatDuration, fromInputValue, shortWhen, toInputValue, untilLabel } from '@/lib/time';
+import { dayKey, eventWhen, formatDuration, fromInputValue, madeOn, shortWhen, toInputValue, untilLabel } from '@/lib/time';
 import type { SemanaDto } from '@/lib/semana';
 import type { FolderDto, GcalDto, GcalEventDto, NoteDto } from '@/lib/types';
 import { AlbumDescription, AlbumStrip, CoverZoom, useAlbumEditor, useAlbums, type AlbumTrack } from './Albums';
@@ -1240,13 +1240,18 @@ export function MusicaView(p: FolderViewProps) {
                     </span>
                   )}
                 </span>
-                <span className="truncate text-[13px] text-muted">
-                  {hit ??
-                    (chosen
-                      ? s.caption
-                      : [s.caption, albumNames.get(s.note.id)]
-                          .filter(Boolean)
-                          .join(' · '))}
+                <span className="flex items-baseline gap-2">
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-muted">
+                    {hit ??
+                      (chosen
+                        ? s.caption
+                        : [s.caption, albumNames.get(s.note.id)]
+                            .filter(Boolean)
+                            .join(' · '))}
+                  </span>
+                  <time dateTime={s.note.createdAt} className="flex-none text-[12px] text-faint">
+                    {madeOn(new Date(s.note.createdAt), p.now)}
+                  </time>
                 </span>
               </button>
               {arranging && (

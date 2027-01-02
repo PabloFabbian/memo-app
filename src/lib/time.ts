@@ -119,6 +119,12 @@ export function shortWhen(date: Date, now: Date): string {
   return `${p.d} ${MONTHS[p.m - 1].slice(0, 3)}`;
 }
 
+export function madeOn(date: Date, now: Date): string {
+  const p = toLocal(date);
+  const base = `${p.d} ${MONTHS[p.m - 1].slice(0, 3)}`;
+  return p.y === toLocal(now).y ? base : `${base} ${p.y}`;
+}
+
 export function toInputValue(date: Date): string {
   const p = toLocal(date);
   return `${p.y}-${two(p.m)}-${two(p.d)}T${two(p.hh)}:${two(p.mm)}`;
