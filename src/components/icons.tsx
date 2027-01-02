@@ -310,3 +310,11 @@ export const IconFlask = (p: SVGProps<SVGSVGElement>) => (
     <path d="M7.6 14.5h8.8" />
   </Svg>
 );
+
+export const IconFretboard = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M6 3.5v17M10.7 3.5v17M15.3 3.5v17M20 3.5v17M5 7h16M5 12h16M5 17h16" strokeWidth="1.5" />
+    <circle cx="10.7" cy="9.5" r="1.4" fill="currentColor" stroke="none" />
+    <circle cx="15.3" cy="14.5" r="1.4" fill="currentColor" stroke="none" />
+  </Svg>
+);

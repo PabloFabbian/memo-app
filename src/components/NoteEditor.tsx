@@ -18,7 +18,7 @@ import type { NoteDto } from '@/lib/types';
 import { AutoGrow } from './AutoGrow';
 import { ChordPad } from './ChordPad';
 import { Dialog, fieldClass, primaryButton, quietButton } from './Dialog';
-import { IconChevron, IconMic, IconStop, IconTrash, IconUpload } from './icons';
+import { IconChevron, IconFretboard, IconMic, IconStop, IconTrash, IconUpload } from './icons';
 import { LinkPreviewCard } from './LinkPreviewCard';
 import { PlayBar, PlayButton, queuePlay, useSongPlayer } from './SongPlayer';
 import { Rating } from './Rating';
@@ -507,6 +507,7 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
   const [lyrics, setLyrics] = useState(initial.lyrics);
   const [chords, setChords] = useState(initial.chords);
   const [drawing, setDrawing] = useState(false);
+  const [more, setMore] = useState(false);
   const [rating, setRating] = useState(initial.rating ?? 0);
   const [fret, setFret] = useState(initial.fret ? String(initial.fret) : '');
   const [about, setAbout] = useState(initial.about ?? '');
@@ -563,6 +564,8 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
   const studioInvalid = studio.trim() !== '' && draft.studio === undefined;
   const savedCover = note?.song?.cover ? songCoverUrl(note.id, note.song.cover) : null;
   const shownCover = cover.kind === 'file' ? cover.url : cover.kind === 'remove' ? null : savedCover;
+  const hasMore = about.trim() !== '' || studio.trim() !== '' || shownCover !== null;
+  const open = more || studioInvalid;
   const keptIds = audios.filter((item): item is SavedAudio => item.kind === 'saved' && !item.removed).map((item) => item.id);
   const reordered = keptIds.join(',') !== (note?.audios ?? []).map((a) => a.id).filter((id) => keptIds.includes(id)).join(',');
   const audioChanged = reordered || audios.some((item) => item.kind === 'new' || item.removed || renamed(item));
@@ -666,9 +669,17 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
           Letra
           <AutoGrow value={lyrics} minRows={8} onChange={(e) => setLyrics(e.target.value)} className={`${fieldClass} leading-relaxed`} placeholder="Escribí o pegá la letra" />
         </label>
-        <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
-          Acordes
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="song-chords" className="text-[13px] font-medium text-muted">
+              Acordes
+            </label>
+            <button type="button" onClick={() => setDrawing(true)} title="Dibujar un acorde" aria-label="Dibujar un acorde" className="-my-1.5 flex size-8 items-center justify-center rounded-[var(--rc)] text-muted hover:bg-surface hover:text-fg">
+              <IconFretboard width={18} height={18} />
+            </button>
+          </div>
           <AutoGrow
+            id="song-chords"
             value={chords}
             minRows={2}
             data-plain
@@ -690,10 +701,7 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
             spellCheck={false}
           />
           <span className="text-[12px] font-normal text-faint">Al tocar espacio se agrega « - » solo. Una línea por parte si querés. Con (x2) o (x3) marcás cuántas veces se repite.</span>
-        </label>
-        <button type="button" onClick={() => setDrawing(true)} className={`${quietButton} -mt-1 self-start`}>
-          Dibujar un acorde
-        </button>
+        </div>
         {drawing && <ChordPad onClose={() => setDrawing(false)} onAdd={(name) => setChords((cur) => appendChord(cur, name))} />}
         <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
           <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">
@@ -722,8 +730,14 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
           <span className="text-[13px] font-medium text-muted">Audios</span>
           <AudioField note={note} items={audios} disabled={busy} status={status} onAdd={addAudios} onRename={renameAudio} onSettle={settleAudio} onMove={moveAudio} onRemove={removeAudio} onRestore={restoreAudio} />
         </div>
-        <div className="flex flex-col gap-4 border-t border-line pt-4">
-          <span className="text-[13px] font-medium text-muted">Sobre la canción</span>
+        <div className="flex flex-col gap-4 border-t border-line pt-3">
+          <button type="button" aria-expanded={open} onClick={() => setMore((v) => !v)} className="-ml-1 flex items-center gap-1.5 self-start rounded-[var(--rc)] px-1 py-1 text-[13px] font-medium text-muted hover:text-fg">
+            <IconChevron width={14} height={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
+            Portada, descripción y Studio
+            {!open && hasMore && <span aria-label="Tiene contenido" className="size-1.5 rounded-full bg-[var(--a,currentColor)]" />}
+          </button>
+          {open && (
+          <>
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex size-24 flex-none items-center justify-center overflow-hidden rounded-[var(--r)] border border-line bg-surface">
               {shownCover ? <img src={shownCover} alt="Portada de la canción" className="size-full object-contain" /> : <span className="px-2 text-center text-[12px] text-faint">Sin portada</span>}
@@ -781,6 +795,8 @@ function SongEditor({ target, online, onClose, onSaved }: EditorProps) {
               </span>
             )}
           </label>
+          </>
+          )}
         </div>
         {!online && <p className="m-0 text-[13px] text-muted">Necesitás conexión para guardar canciones.</p>}
         {error && (

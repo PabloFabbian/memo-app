@@ -898,6 +898,9 @@ function SongDetail({
                 ))}
               </div>
             </section>
+            <time dateTime={note.createdAt} className="px-1 text-[12px] text-faint">
+                Creada el {madeOn(new Date(note.createdAt), new Date())}
+              </time>
             {cover && (
               <figure className="m-0 hidden flex-col gap-3 rounded-[var(--r)] border border-line p-2 @xl/song:flex @xl/song:p-3 @2xl/song:p-4">
                 <button type="button" className="block w-full cursor-zoom-in rounded-[var(--r)]" aria-label="Ver la foto en grande" onClick={(e) => setZoom(e.currentTarget.getBoundingClientRect())}>
@@ -914,6 +917,12 @@ function SongDetail({
           </div>
         )}
       </div>
+
+      {!hasChords && (
+        <time dateTime={note.createdAt} className="-mt-3 px-1 text-[12px] text-faint">
+                Creada el {madeOn(new Date(note.createdAt), new Date())}
+              </time>
+      )}
 
       {hasAbout && (
         <section aria-label="Sobre la canción" className={`flex flex-col gap-4 ${cover && hasChords && !fields.studio ? '@xl/song:hidden ' : ''} rounded-[var(--r)] border border-line p-4 @md/song:gap-5 @md/song:p-5 md:p-6`}>
@@ -1240,18 +1249,13 @@ export function MusicaView(p: FolderViewProps) {
                     </span>
                   )}
                 </span>
-                <span className="flex items-baseline gap-2">
-                  <span className="min-w-0 flex-1 truncate text-[13px] text-muted">
-                    {hit ??
-                      (chosen
-                        ? s.caption
-                        : [s.caption, albumNames.get(s.note.id)]
-                            .filter(Boolean)
-                            .join(' · '))}
-                  </span>
-                  <time dateTime={s.note.createdAt} className="flex-none text-[12px] text-faint">
-                    {madeOn(new Date(s.note.createdAt), p.now)}
-                  </time>
+                <span className="truncate text-[13px] text-muted">
+                  {hit ??
+                    (chosen
+                      ? s.caption
+                      : [s.caption, albumNames.get(s.note.id)]
+                          .filter(Boolean)
+                          .join(' · '))}
                 </span>
               </button>
               {arranging && (
