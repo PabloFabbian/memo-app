@@ -59,6 +59,31 @@ async function load(url: string): Promise<Blob> {
   return blob;
 }
 
+export const ARTIST = 'Pablo Fabbian';
+
+export function songFileName(title: string, mime: string, take?: string): string {
+  const name = (title.trim() || 'Canción').toLocaleUpperCase('es-AR');
+  return audioFileName(`${name}${take ? ` (${take})` : ''} - ${ARTIST}`, mime);
+}
+
+function save(file: File) {
+  const href = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = href;
+  link.download = file.name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 10000);
+}
+
+export async function downloadSong(url: string, title: string, take?: string): Promise<void> {
+  const blob = await fetchWhole(url);
+  save(new File([blob], songFileName(title, blob.type, take), { type: blob.type }));
+}
+
+export const onDesktop = (): boolean => typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
 export async function shareAudio(url: string, label: string): Promise<ShareResult> {
   const blob = await load(url);
   const file = new File([blob], audioFileName(label, blob.type), { type: blob.type });
@@ -73,13 +98,6 @@ export async function shareAudio(url: string, label: string): Promise<ShareResul
       throw error;
     }
   }
-  const href = URL.createObjectURL(file);
-  const link = document.createElement('a');
-  link.href = href;
-  link.download = file.name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(href), 10000);
+  save(file);
   return 'saved';
 }

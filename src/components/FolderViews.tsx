@@ -28,7 +28,7 @@ import { IconBack, IconBriefcase, IconCheck, IconChevron, IconFlask, IconHandle,
 import { NoteLinks } from './LinkedNotes';
 import { Inline, Rich } from './Rich';
 import { PlayBar, PlayButton, takePlay, useSongPlayer } from './SongPlayer';
-import { shareAudio } from '@/lib/client/shareAudio';
+import { downloadSong, onDesktop, shareAudio } from '@/lib/client/shareAudio';
 import { copyText } from './NoteMenu';
 import { FloatActions } from './FloatActions';
 import { useHoldReorder } from './useHoldReorder';
@@ -750,6 +750,13 @@ function SongDetail({
     const lyrics = fields.lyrics.replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '');
     const copying = lyrics === '' ? Promise.resolve(false) : copyText(fields.title ? `${fields.title}\n\n${lyrics}` : lyrics);
     try {
+      if (onDesktop()) {
+        const take = audios.length > 1 && active !== audios[0] ? audioLabel(active, audios.indexOf(active)) : undefined;
+        await downloadSong(audioUrl(note.id, active.id, note.updatedAt), fields.title, take);
+        const copied = await copying;
+        onToast(copied ? 'Se descargó el audio y se copió la letra.' : 'Se descargó el audio.');
+        return;
+      }
       const result = await shareAudio(audioUrl(note.id, active.id, note.updatedAt), label);
       const copied = await copying;
       if (result === 'saved') onToast(copied ? 'Se descargó el audio y se copió la letra.' : 'Se descargó el audio.');
